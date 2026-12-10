@@ -29,6 +29,8 @@ Scripts live in `package.json`; `pnpm lint && pnpm typecheck && pnpm format:chec
 - One test by acceptance criterion: `pnpm test path/to/file.test.ts -t "US-05-AC2"`.
 - Vitest runs in Node by default; a component test starts with `// @vitest-environment jsdom`. Vitest globals are off, so import `describe`/`it`/`expect` from `vitest`.
 - After `pnpm dlx shadcn@latest add <component>`, run `pnpm format` (shadcn emits code without semicolons).
+- Local Postgres: `docker compose up -d` (data persists in a volume; `docker compose down -v` wipes it). Copy `.env.example` to `.env.local`.
+- After changing `src/db/schema.ts`: `pnpm db:generate` writes a SQL migration to `src/db/migrations` (review and commit it), then `pnpm db:migrate` applies it. Do not use `drizzle-kit push`.
 - `pnpm typecheck` runs `next typegen` first so route types like `LayoutProps` exist on a fresh clone.
 
 ## Planned stack
