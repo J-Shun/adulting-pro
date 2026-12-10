@@ -2,6 +2,9 @@ pnpm-lock.yaml
 .next/
 coverage/
 
+# Written by drizzle-kit; reformatting would fight the generator.
+src/db/migrations/
+
 # Specs and agent instructions are hand-formatted; keep Prettier out of them.
 docs/
 CLAUDE.md
