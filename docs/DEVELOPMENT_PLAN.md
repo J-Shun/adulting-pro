@@ -1,0 +1,160 @@
+# Development Plan｜Adulting Pro
+
+- **開發者**：1 人，前端約 3 年經驗（React、TypeScript、Vitest），中斷約 1 年，後端視為新手
+- **時程**：6 週（每週約 20～25 小時）
+- **雙重目標**：完成可上線的 MVP，同時累積「資深前端／偏前端全端」的作品集亮點
+
+## 1. 技術選型
+
+| 層級 | 選擇 | 選它的理由 |
+| :--- | :--- | :--- |
+| 全端框架 | **Next.js（App Router）＋TypeScript** | 台灣前端職缺最常見；前後端同一個 repo，部署與驗證的複雜度比另架 Express／NestJS 低一半 |
+| API | **Route Handlers（`/api/**`）寫 REST API** | 刻意不全用 Server Actions，練習明確的 API 設計（路由、狀態碼、錯誤格式、ownership 驗證），也讓 Service Worker 的 `/api/**` 規則清楚 |
+| 資料庫 | **PostgreSQL（Neon 或 Supabase 免費方案）** | 交易、唯一鍵、FK cascade 都是本專案的核心規則 |
+| ORM | **Drizzle ORM＋drizzle-kit migration** | 寫法接近 SQL，能真正學到 schema 與 migration；型別推導完整 |
+| 登入 | **Better Auth（Google provider）** | Auth.js 已併入 Better Auth，新專案直接採用；session 存 DB，方便刪帳號時一併清除 |
+| 驗證 | **Zod** | 前後端共用 schema（表單驗證＝API 驗證） |
+| 伺服器狀態 | **TanStack Query** | 樂觀更新（標記完成）、失敗回滾、快取失效；面試常問 |
+| 表單 | **React Hook Form＋Zod resolver** | 共用抽屜表單、逐項設定時的連續編輯 |
+| UI | **Tailwind CSS＋shadcn/ui（Radix）** | Drawer／Dialog 的焦點管理與鍵盤操作有可靠基礎 |
+| 日期 | **自寫日曆日模組（`YYYY-MM-DD` 字串）＋`date-fns`／`@date-fns/tz` 輔助** | 日期引擎是作品集亮點，核心邏輯自己寫、自己測 |
+| PWA | **Serwist** | Next.js 生態的 Service Worker 方案；版本化 cache 整批替換 |
+| 寄信 | **Resend＋React Email** | 用 React 寫信件模板，前端技能直接延伸 |
+| 排程 | **Vercel Cron（Hobby）** | 每日 1 次、誤差最多 59 分鐘，符合「下午前收到」的要求 |
+| 測試 | **Vitest＋Testing Library＋MSW**、**fast-check**（property-based）、**Playwright** | 單元／元件／E2E 三層 |
+| 本機環境 | **Docker Compose 跑 Postgres** | 重新熟悉 Docker，但不在正式部署使用 |
+| CI | **GitHub Actions**：lint、typecheck、unit、E2E（PR 時） | |
+| 部署 | **Vercel** | |
+
+## 2. 架構概覽
+
+```
+Browser（React + TanStack Query；個人資料只暫存在瀏覽器記憶體，不落地）
+  │        └─ Service Worker（Serwist）：只快取靜態資源與 /emergency/**；/api/** network-only
+  ▼
+Next.js on Vercel
+  ├─ App Router 頁面（/、/auth、/about、/emergency、/dashboard、/reminders、/vault、/settings；歡迎視窗、使用模板與 Starter Pack 為儀表板上的 modal）
+  ├─ Route Handlers /api/**（Zod 驗證 → ownership 檢查 → Drizzle）
+  ├─ /api/cron/digest（00:00 UTC）、/api/cron/digest-retry（03:00 UTC），以 CRON_SECRET 保護
+  └─ lib/date（純函式：computeStatus、nextDueDate、evaluateNodes）← 前後端共用
+  ▼
+PostgreSQL（Neon / Supabase）        Resend（寄信）
+```
+
+### 目錄結構（建議）
+
+```
+src/
+  app/                 頁面與 Route Handlers
+  features/            reminders、starter-pack、vault、emergency、settings（各自的元件、hooks、API client）
+  lib/date/            日期引擎（純函式＋測試）
+  lib/digest/          節點判定、信件組裝、寄送與重試
+  db/                  Drizzle schema、migrations、seed
+  content/
+    emergency/*.md     手冊（frontmatter：version、region、source_url、verified_at）
+    templates/*.json   模板（預填欄位、依據、來源、查證日期、next_step）
+    packs/*.json       模板包（題目、出現條件、預設勾選；MVP 只有 starter）
+emails/                React Email 模板
+e2e/                   Playwright
+```
+
+## 3. 資料模型
+
+> Better Auth 會自動產生 `user`、`session`、`account`、`verification` 四張表；以下為在 `user` 上擴充的欄位與業務表。所有業務表皆以 `user_id` FK `ON DELETE CASCADE`。
+
+**user（擴充欄位）**
+- `lead_days_default` int，預設 7
+- `welcome_seen_at` timestamp，可空（空值代表尚未看過歡迎視窗；視窗一出現就寫入）
+- `email_paused` bool，預設 false
+- `status` enum `active | deleting`
+
+**maintenance_items**
+- `id`、`user_id`
+- `title`、`category`、`note`
+- `kind` enum `one_time | recurring`
+- `recurrence_mode` enum `fixed_due_date | completion_based`，可空
+- `interval_value` int、`interval_unit` enum `day | week | month | year`，可空（週期項目為空時狀態為待設定）
+- `next_due_date` date，可空（空值即待設定）
+- `anchor_day` smallint、`anchor_month` smallint，可空
+- `lead_days` int，可空（空值即沿用全域）
+- `email_enabled` bool
+- `lifecycle` enum `active | completed | disabled`
+- `created_at`、`updated_at`
+
+**maintenance_logs**
+- `id`、`item_id`（FK cascade）、`user_id`
+- `completed_on` date
+- `due_before` date、`due_after` date（供復原使用）
+- `created_at`
+
+**digests**
+- `id`、`user_id`
+- `digest_date` date
+- `status` enum `pending | accepted | failed`
+- `attempts` int、`provider_message_id`、`last_error`
+- UNIQUE `(user_id, digest_date)`
+
+**digest_nodes**
+- `id`、`digest_id`、`item_id`（FK cascade）
+- `due_date` date
+- `node` enum `lead | due | overdue_1 | overdue_8`
+- UNIQUE `(item_id, due_date, node)`
+
+**vault_entries**
+- `id`、`user_id`
+- `category` enum
+- `title`、`contact_name`、`phone`、`email`、`location`、`note`
+- `is_sensitive` bool
+- `created_at`、`updated_at`
+
+**starter_pack_batches**
+- `id`（client 產生的 idempotency key）、`user_id`
+- `created_item_ids` uuid[]
+- `created_at`
+
+> 狀態（6 種）不存 DB，由 `computeStatus(item, todayTaipei)` 計算。查詢「需處理」時以 `next_due_date <= today + lead_days` 範圍查詢。
+
+## 4. 關鍵實作重點
+
+1. **日期引擎（`lib/date`）**：
+   - `todayInTaipei()`、`addPeriod(date, value, unit, anchor)`、`nextDueAfterCompletion(item, completedOn)`、`computeStatus(item, today)`、`evaluateNodes(item, today)`。
+   - 全部是純函式，100% 單元測試。
+   - fast-check 驗證不變量，例如「基準日 31 的月週期，結果必為該月最後一天或 31 日」。
+2. **完成與復原**：使用 Drizzle transaction，同時寫入 log 並更新 item；復原時刪除最新一筆 log 並還原 `due_before`。前端以 TanStack Query 做樂觀更新，失敗時回滾。
+3. **摘要排程**：
+   - 每次執行先 upsert `digests`（唯一鍵保證冪等），再 insert `digest_nodes`（`ON CONFLICT DO NOTHING`），只有新插入的節點才進信件。
+   - 寄送前再次檢查 `user.status`。
+   - Resend 呼叫時帶 idempotency key（`digest:{user_id}:{date}`）。
+4. **Service Worker**：`/api/**` 一律 network-only；手冊 cache 名稱帶內容版本（`emergency-v{hash}`），整批下載成功後才刪除舊 cache。
+5. **帳號刪除**：
+   - 確認重新驗證時間在 5 分鐘內 → `status = deleting` → 單一交易刪除 `user`（cascade）。
+   - 前端 `queryClient.clear()` 後導回首頁，不清除手冊 cache。
+
+## 5. 六週計畫
+
+| 週 | 交付內容 | 學習重點 |
+| :-: | :--- | :--- |
+| 1 | 專案骨架、CI、Docker Postgres、Drizzle schema＋migration、Better Auth Google 登入、**日期引擎＋完整測試** | 重新熟悉 TS／Vitest；第一次寫 schema 與 migration |
+| 2 | 提醒 API（CRUD、完成、復原、停用、重新啟用、刪除）＋清單與抽屜表單 | REST 設計、交易、ownership 驗證、TanStack Query 樂觀更新 |
+| 3 | 儀表板（列出全部進行中提醒、依狀態分組排序）、歡迎視窗、使用模板（模板包＋單一模板）、Starter Pack（modal 內 4 題引導、勾選確認、批次建立防連點）、「待設定」區與逐項設定 | idempotency、內容驅動 UI |
+| 4 | 每日摘要排程、React Email 模板、寄送紀錄、通知設定頁、站內失敗提示 | 冪等排程、外部服務整合、cron 安全 |
+| 5 | 緊急手冊（Markdown 內容、步驟卡片）＋PWA 離線、Life Vault 最小版 | Service Worker 生命週期、cache 策略 |
+| 6 | 帳號刪除、a11y 檢查（axe＋鍵盤巡覽）、Playwright E2E、部署、README 展示（截圖、架構圖、排程時序圖） | 收尾與文件 |
+
+**緩衝原則**：時程落後時，依序縮減 Life Vault（最先砍）→ Starter Pack 保養類模板 → 手冊篇數維持 3 篇。日期引擎、摘要排程、離線手冊不砍。
+
+## 6. 測試策略
+
+- **對應原則**：USER_STORIES.md 的每條驗收條件（`US-xx-ACn`）對應一個測試，測試名稱標上編號；新增驗收條件就新增測試。
+- **單元**：日期引擎、節點判定、信件內容組裝。涵蓋月底、閏年、基準日、狀態邊界（`d = 0`、`d = N`）、跨時區的「今天」。
+- **元件**：抽屜表單（焦點進出、`Esc` 關閉）、狀態徽章（文字＋圖示）、完成預覽。
+- **API 整合**：以測試用 Postgres 驗證 ownership、交易、唯一鍵與冪等。
+- **E2E（Playwright）**：登入（測試帳號 mock）→ Starter Pack 建立 → 標記完成並復原 → 離線讀取手冊 → 刪除帳號。
+
+## 7. 作品集展示重點（README 要寫出來）
+
+1. 日期引擎的設計與測試（含 property-based test）。
+2. 冪等每日排程：唯一鍵設計、重試與補寄、時序圖。
+3. PWA 離線邊界：為什麼個人資料不離線、手冊如何原子更新。
+4. 無障礙：狀態不只靠顏色、抽屜焦點管理、axe 報告。
+5. 隱私設計：資料最小化、帳號刪除流程。

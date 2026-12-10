@@ -1,0 +1,46 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## How to work with me
+
+- I'm relearning after a year away and want to understand every change. Work in small steps; after each step, stop, explain what you did and why, and wait for my confirmation before continuing.
+- Before writing code for a task, show a short plan first.
+- Never commit, push or open a PR unless I ask. When I ask, propose a Conventional Commits message.
+- Reply in Traditional Chinese (Taiwan). Code, identifiers and commit messages stay in English.
+
+## Project state
+
+Adulting Pro (超越初級大人) is a Taiwan-focused personal life-maintenance app: recurring/one-time reminders, a Starter Pack of 16 Taiwan templates, a daily email digest, an offline-readable emergency handbook, and a minimal Life Vault. **The repo currently contains only specs in `docs/`; no code, package.json or commands exist yet.** When scaffolding, follow `docs/DEVELOPMENT_PLAN.md` (stack, directory layout, data model, 6-week order). Update this file with real commands (dev, lint, typecheck, single Vitest test, Playwright) when they exist.
+
+Spec docs (Traditional Chinese; the product UI is zh-TW first):
+- `docs/PRODUCT_REQUIREMENTS.md`: business rules (fields, the 6 statuses, recurrence, digest nodes, offline boundary)
+- `docs/USER_STORIES.md`: acceptance criteria numbered `US-xx-ACn`
+- `docs/USER_FLOWS.md`, `docs/UI_SPECIFICATION.md`: flows, routes and access, a11y rules
+- `docs/DEVELOPMENT_PLAN.md`: stack, architecture, schema, test strategy
+
+## Planned stack
+
+Next.js App Router + TypeScript, PostgreSQL + Drizzle ORM (drizzle-kit migrations), Better Auth (Google only), Zod (shared client/server schemas), TanStack Query, React Hook Form, Tailwind + shadcn/ui, Serwist (PWA), Resend + React Email, Vercel Cron, Vitest + Testing Library + MSW + fast-check, Playwright. Postgres runs locally via Docker Compose; deploy target is Vercel.
+
+## Architecture rules that span the specs
+
+- **REST via Route Handlers (`/api/**`)**, not mainly Server Actions. Each handler: Zod validate → ownership check (`user_id`) → Drizzle.
+- **Date engine `src/lib/date`** is pure functions on `YYYY-MM-DD` calendar-day strings, shared by client and server: `todayInTaipei`, `addPeriod`, `nextDueAfterCompletion`, `computeStatus`, `evaluateNodes`. "Today" is always `Asia/Taipei`. Aim for 100% unit coverage plus fast-check invariants.
+- **Status is never stored.** The DB stores only `lifecycle` (`active | completed | disabled`). `computeStatus` derives 6 statuses in priority order: disabled → completed (one-time) → needs-setup (no due date, or recurring with no interval) → overdue (`d < 0`) → due-soon (`0 ≤ d ≤ N`) → normal. `N` is the item's `lead_days` or the user's `lead_days_default`.
+- **Recurrence:** `fixed_due_date` advances from the previous due date and never skips periods for late completion. `completion_based` advances from the completion date and resets the anchor. For month/year units use `min(anchor_day, days in month)`; the anchor itself never changes. Day/week units ignore the anchor. A manual edit of the date or interval resets the anchor.
+- **Complete/undo** run in one transaction: write a `maintenance_logs` row with `due_before`/`due_after` and update the item. Only the latest completion can be undone. The client applies optimistic updates with rollback.
+- **Digest cron** (`/api/cron/digest` at 00:00 UTC, `/api/cron/digest-retry` at 03:00 UTC, protected by `CRON_SECRET`) must be idempotent. Upsert `digests` (UNIQUE `user_id, digest_date`), insert `digest_nodes` with `ON CONFLICT DO NOTHING` (UNIQUE `item_id, due_date, node`), email only newly inserted nodes, re-check `user.status` before sending, and pass the Resend idempotency key `digest:{user_id}:{date}`. Nodes are `lead | due | overdue_1 | overdue_8`. Needs-setup items never trigger.
+- **Privacy/offline boundary:** personal data lives only in Postgres and in browser memory (TanStack Query). Never persist it to localStorage, IndexedDB or SW caches. The Service Worker is network-only for `/api/**` and caches only static assets and `/emergency/**`. Handbook caches are versioned (`emergency-v{hash}`) and the old cache is deleted only after the new one fully downloads. Logout and account deletion keep the handbook cache.
+- **Account deletion:** requires re-auth within 5 minutes, then `status = deleting`, then one transaction deleting `user`. Every business table FKs `user_id ON DELETE CASCADE`. The client then calls `queryClient.clear()`.
+- **Starter Pack** creates only the items the user checked, in one batch with a client-generated idempotency key (`starter_pack_batches`). Templates live in `content/templates/*.json`. Template packs live in `content/packs/*.json`; the Starter Pack is the only pack in MVP, opened from the dashboard's "使用模板". Handbooks live in `content/emergency/*.md` with frontmatter `version, region, source_url, verified_at`.
+- **Status badges** always show color + icon + text, never color alone.
+- Tax, medical, pet-care and equipment intervals must cite a source and must not be stated as absolute rules.
+
+## Testing convention
+
+Each acceptance criterion in `docs/USER_STORIES.md` maps to exactly one test whose name carries the ID, e.g. `it('US-05-AC2 …')`. Adding a criterion means adding a test. Date tests must cover month ends, leap years, anchor days, the status boundaries `d = 0` and `d = N`, and timezone edges of "today".
+
+## Scope guards (MVP)
+
+Personal use only (no family sharing). Google login only. Digest goes only to the Google account email. Life Vault is not a password manager: no file upload, no export. AI assistant is post-MVP and must never write data on its own.
