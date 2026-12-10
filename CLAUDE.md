@@ -11,13 +11,25 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project state
 
-Adulting Pro (超越初級大人) is a Taiwan-focused personal life-maintenance app: recurring/one-time reminders, a Starter Pack of 16 Taiwan templates, a daily email digest, an offline-readable emergency handbook, and a minimal Life Vault. **The repo currently contains only specs in `docs/`; no code, package.json or commands exist yet.** When scaffolding, follow `docs/DEVELOPMENT_PLAN.md` (stack, directory layout, data model, 6-week order). Update this file with real commands (dev, lint, typecheck, single Vitest test, Playwright) when they exist.
+Adulting Pro (超越初級大人) is a Taiwan-focused personal life-maintenance app: recurring/one-time reminders, a Starter Pack of 16 Taiwan templates, a daily email digest, an offline-readable emergency handbook, and a minimal Life Vault. The base scaffold exists (Next.js, Vitest, shadcn/ui, CI). Database, auth and features follow `docs/DEVELOPMENT_PLAN.md` (stack, directory layout, data model, 6-week order).
+
+Next.js 16 differs from older App Router knowledge (Cache Components is on: pages are dynamic unless marked `"use cache"`). Before writing Next.js code, read the version-matched docs that `AGENTS.md` points to.
 
 Spec docs (Traditional Chinese; the product UI is zh-TW first):
 - `docs/PRODUCT_REQUIREMENTS.md`: business rules (fields, the 6 statuses, recurrence, digest nodes, offline boundary)
 - `docs/USER_STORIES.md`: acceptance criteria numbered `US-xx-ACn`
 - `docs/USER_FLOWS.md`, `docs/UI_SPECIFICATION.md`: flows, routes and access, a11y rules
 - `docs/DEVELOPMENT_PLAN.md`: stack, architecture, schema, test strategy
+
+## Commands
+
+Scripts live in `package.json`; `pnpm lint && pnpm typecheck && pnpm format:check && pnpm test` is what CI runs. The non-obvious parts:
+
+- pnpm comes from `packageManager` via corepack. Node 25+ no longer bundles corepack: `npm i -g corepack && corepack enable`.
+- One test by acceptance criterion: `pnpm test path/to/file.test.ts -t "US-05-AC2"`.
+- Vitest runs in Node by default; a component test starts with `// @vitest-environment jsdom`. Vitest globals are off, so import `describe`/`it`/`expect` from `vitest`.
+- After `pnpm dlx shadcn@latest add <component>`, run `pnpm format` (shadcn emits code without semicolons).
+- `pnpm typecheck` runs `next typegen` first so route types like `LayoutProps` exist on a fresh clone.
 
 ## Planned stack
 
