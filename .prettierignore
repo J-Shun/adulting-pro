@@ -1,0 +1,8 @@
+pnpm-lock.yaml
+.next/
+coverage/
+
+# Specs and agent instructions are hand-formatted; keep Prettier out of them.
+docs/
+CLAUDE.md
+AGENTS.md
