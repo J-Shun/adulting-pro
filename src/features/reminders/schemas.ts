@@ -222,6 +222,7 @@ export type CreateReminderInput = z.input<typeof createReminderSchema>;
 export const updateReminderSchema = z.strictObject(reminderFields).partial();
 
 export type UpdateReminderInput = z.input<typeof updateReminderSchema>;
+export type ReminderPatch = z.output<typeof updateReminderSchema>;
 
 /**
  * POST /api/reminders/[id]/complete. The completion date defaults to today

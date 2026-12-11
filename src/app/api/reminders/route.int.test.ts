@@ -1,13 +1,5 @@
 import { eq } from "drizzle-orm";
-import {
-  afterAll,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { db } from "@/db";
 import { maintenanceItems } from "@/db/schema";
@@ -23,21 +15,13 @@ import type {
 import { addDays, evaluateNode } from "@/lib/date";
 import { apiRequest, bodyOf, errorOf } from "@/test/api/test-requests";
 import { signInAsNewUser, signOut } from "@/test/api/test-session";
+import { freezeToday, TODAY } from "@/test/api/test-today";
 
 import { GET, POST } from "./route";
 
 vi.mock("@/lib/session", () => import("@/test/api/test-session"));
 
-// Noon in Taipei on 2026-04-10. Only Date is faked, so pg's own timers and
-// sockets keep working.
-const TODAY = "2026-04-10";
-beforeAll(() => {
-  vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(new Date("2026-04-10T04:00:00Z"));
-});
-afterAll(() => {
-  vi.useRealTimers();
-});
+freezeToday();
 
 beforeEach(() => {
   signOut();
