@@ -36,7 +36,7 @@ Next.js on Vercel
   ├─ App Router 頁面（/、/auth、/about、/emergency、/dashboard、/reminders、/vault、/settings；歡迎視窗、使用模板與 Starter Pack 為儀表板上的 modal）
   ├─ Route Handlers /api/**（Zod 驗證 → ownership 檢查 → Drizzle）
   ├─ /api/cron/digest（00:00 UTC）、/api/cron/digest-retry（03:00 UTC），以 CRON_SECRET 保護
-  └─ lib/date（純函式：computeStatus、nextDueDate、evaluateNodes）← 前後端共用
+  └─ lib/date（純函式：computeStatus、nextDueAfterCompletion、evaluateNode）← 前後端共用
   ▼
 PostgreSQL（Neon / Supabase）        Resend（寄信）
 ```
@@ -112,12 +112,12 @@ e2e/                   Playwright
 - `created_item_ids` uuid[]
 - `created_at`
 
-> 狀態（6 種）不存 DB，由 `computeStatus(item, todayTaipei)` 計算。查詢「需處理」時以 `next_due_date <= today + lead_days` 範圍查詢。
+> 狀態（6 種）不存 DB，由 `computeStatus(item, todayTaipei, leadDaysDefault)` 計算。查詢「需處理」時以 `next_due_date <= today + lead_days` 範圍查詢。
 
 ## 4. 關鍵實作重點
 
 1. **日期引擎（`lib/date`）**：
-   - `todayInTaipei()`、`addPeriod(date, value, unit, anchor)`、`nextDueAfterCompletion(item, completedOn)`、`computeStatus(item, today)`、`evaluateNodes(item, today)`。
+   - `todayInTaipei(now?)`、`addPeriod(date, value, unit, anchorDay?)`、`nextDueAfterCompletion(item, completedOn)`（搭配 `canComplete(item)`）、`computeStatus(item, today, leadDaysDefault)`、`evaluateNode(item, today, leadDaysDefault)`（同一天最多踩中一個節點，回傳該節點或 `null`）。
    - 全部是純函式，100% 單元測試。
    - fast-check 驗證不變量，例如「基準日 31 的月週期，結果必為該月最後一天或 31 日」。
 2. **完成與復原**：使用 Drizzle transaction，同時寫入 log 並更新 item；復原時刪除最新一筆 log 並還原 `due_before`。前端以 TanStack Query 做樂觀更新，失敗時回滾。
