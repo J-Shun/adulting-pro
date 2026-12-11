@@ -23,7 +23,7 @@ Spec docs (Traditional Chinese; the product UI is zh-TW first):
 
 ## Commands
 
-Scripts live in `package.json`; `pnpm lint && pnpm typecheck && pnpm format:check && pnpm test` is what CI runs. The non-obvious parts:
+Scripts live in `package.json`; `pnpm lint && pnpm typecheck && pnpm format:check && pnpm test:coverage` is what CI runs (`test:coverage` is `test` plus the coverage thresholds). The non-obvious parts:
 
 - pnpm comes from `packageManager` via corepack. Node 25+ no longer bundles corepack: `npm i -g corepack && corepack enable`.
 - One test by acceptance criterion: `pnpm test path/to/file.test.ts -t "US-05-AC2"`.
