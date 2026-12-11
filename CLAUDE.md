@@ -23,7 +23,7 @@ Spec docs (Traditional Chinese; the product UI is zh-TW first):
 
 ## Commands
 
-Scripts live in `package.json`; `pnpm lint && pnpm typecheck && pnpm format:check && pnpm test` is what CI runs. The non-obvious parts:
+Scripts live in `package.json`; `pnpm lint && pnpm typecheck && pnpm format:check && pnpm test:coverage` is what CI runs (`test:coverage` is `test` plus the coverage thresholds). The non-obvious parts:
 
 - pnpm comes from `packageManager` via corepack. Node 25+ no longer bundles corepack: `npm i -g corepack && corepack enable`.
 - One test by acceptance criterion: `pnpm test path/to/file.test.ts -t "US-05-AC2"`.
@@ -40,7 +40,7 @@ Next.js App Router + TypeScript, PostgreSQL + Drizzle ORM (drizzle-kit migration
 ## Architecture rules that span the specs
 
 - **REST via Route Handlers (`/api/**`)**, not mainly Server Actions. Each handler: Zod validate → ownership check (`user_id`) → Drizzle.
-- **Date engine `src/lib/date`** is pure functions on `YYYY-MM-DD` calendar-day strings, shared by client and server: `todayInTaipei`, `addPeriod`, `nextDueAfterCompletion`, `computeStatus`, `evaluateNodes`. "Today" is always `Asia/Taipei`. Aim for 100% unit coverage plus fast-check invariants.
+- **Date engine `src/lib/date`** is pure functions on `YYYY-MM-DD` calendar-day strings, shared by client and server: `todayInTaipei`, `addPeriod`, `nextDueAfterCompletion` (with `canComplete`), `computeStatus`, `evaluateNode` (at most one digest node per day). Import from `@/lib/date`. "Today" is always `Asia/Taipei`. `pnpm test:coverage` enforces 100% coverage of `src/lib/date`; add fast-check invariants for new rules.
 - **Status is never stored.** The DB stores only `lifecycle` (`active | completed | disabled`). `computeStatus` derives 6 statuses in priority order: disabled → completed (one-time) → needs-setup (no due date, or recurring with no interval) → overdue (`d < 0`) → due-soon (`0 ≤ d ≤ N`) → normal. `N` is the item's `lead_days` or the user's `lead_days_default`.
 - **Recurrence:** `fixed_due_date` advances from the previous due date and never skips periods for late completion. `completion_based` advances from the completion date and resets the anchor. For month/year units use `min(anchor_day, days in month)`; the anchor itself never changes. Day/week units ignore the anchor. A manual edit of the date or interval resets the anchor.
 - **Complete/undo** run in one transaction: write a `maintenance_logs` row with `due_before`/`due_after` and update the item. Only the latest completion can be undone. The client applies optimistic updates with rollback.

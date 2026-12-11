@@ -16,7 +16,18 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       include: ["src/**/*.{ts,tsx}"],
-      exclude: ["src/**/*.test.{ts,tsx}"],
+      // test-*.ts are test-only helpers (fast-check generators, item builders).
+      exclude: ["src/**/*.test.{ts,tsx}", "src/**/test-*.ts"],
+      thresholds: {
+        // The date engine decides every status and email: keep it fully
+        // covered. `pnpm test:coverage` fails if any of these drop.
+        "src/lib/date/**": {
+          statements: 100,
+          branches: 100,
+          functions: 100,
+          lines: 100,
+        },
+      },
     },
   },
 });
