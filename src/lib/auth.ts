@@ -1,7 +1,7 @@
 // Better Auth server instance: the single source of auth configuration.
 // The route handler (src/app/api/auth/[...all]/route.ts) serves it, server
-// code reads sessions through `auth.api`, and the Better Auth CLI reads this
-// file to generate the Drizzle tables in src/db/auth-schema.ts.
+// code reads sessions through `auth.api`. Options that shape tables live in
+// ./auth-options.ts, which the CLI also reads (see ./auth.cli.ts).
 //
 // BETTER_AUTH_SECRET and BETTER_AUTH_URL are read from the environment by
 // Better Auth itself.
@@ -12,6 +12,8 @@ import { nextCookies } from "better-auth/next-js";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
 
+import { authOptions } from "./auth-options";
+
 function requireEnv(name: string): string {
   const value = process.env[name];
   if (!value) {
@@ -21,6 +23,9 @@ function requireEnv(name: string): string {
 }
 
 export const auth = betterAuth({
+  // uuid ids and the extra user columns: shared with the CLI instance.
+  ...authOptions,
+
   database: drizzleAdapter(db, { provider: "pg", schema }),
 
   // Google is the only sign-in method (US-01-AC5). Email and password stay
@@ -32,43 +37,6 @@ export const auth = betterAuth({
       // Always show the account picker, so a shared computer does not sign
       // in silently with whichever Google account is active.
       prompt: "select_account",
-    },
-  },
-
-  advanced: {
-    // Postgres generates uuid ids (gen_random_uuid()), matching the uuid
-    // user_id columns of the business tables.
-    database: { generateId: "uuid" },
-  },
-
-  user: {
-    // Extra columns on `user` (docs/DEVELOPMENT_PLAN.md section 3).
-    // input: false means the sign-up request cannot set them; only server
-    // code changes them.
-    additionalFields: {
-      leadDaysDefault: {
-        type: "number",
-        required: false,
-        defaultValue: 7,
-        input: false,
-      },
-      welcomeSeenAt: {
-        type: "date",
-        required: false,
-        input: false,
-      },
-      emailPaused: {
-        type: "boolean",
-        required: false,
-        defaultValue: false,
-        input: false,
-      },
-      status: {
-        type: ["active", "deleting"],
-        required: false,
-        defaultValue: "active",
-        input: false,
-      },
     },
   },
 
