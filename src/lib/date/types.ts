@@ -1,7 +1,11 @@
 // Shared types of the date engine. Type-only imports from the Drizzle schema
 // keep the enums defined in one place; they are erased at compile time, so
 // client bundles that use the engine never pull in drizzle-orm.
-import type { intervalUnit, maintenanceItems } from "@/db/schema";
+import type {
+  digestNodeKind,
+  intervalUnit,
+  maintenanceItems,
+} from "@/db/schema";
 
 /**
  * A calendar day as "YYYY-MM-DD", with no time and no timezone.
@@ -17,6 +21,9 @@ export interface DayParts {
 }
 
 export type IntervalUnit = (typeof intervalUnit.enumValues)[number];
+
+/** A digest reminder point: d = N, d = 0, d = −1 or d = −8 (PRD 7). */
+export type DigestNode = (typeof digestNodeKind.enumValues)[number];
 
 type MaintenanceItem = typeof maintenanceItems.$inferSelect;
 
