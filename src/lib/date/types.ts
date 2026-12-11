@@ -33,3 +33,16 @@ export type DateEngineItem = Pick<
   | "lifecycle"
   | "emailEnabled"
 >;
+
+/**
+ * One of the 6 display statuses (PRD 5.2), computed and never stored.
+ * The day counts exist only on the statuses that show them, so "due today",
+ * "overdue 1 day" and similar labels can be built from the value alone.
+ */
+export type ItemStatus =
+  | { status: "disabled" }
+  | { status: "completed" }
+  | { status: "needs_setup" }
+  | { status: "overdue"; daysOverdue: number } // d < 0, daysOverdue = −d ≥ 1
+  | { status: "due_soon"; daysLeft: number } // 0 ≤ d ≤ N
+  | { status: "normal"; daysLeft: number }; // d > N
