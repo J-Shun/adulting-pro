@@ -1,11 +1,5 @@
 // @vitest-environment jsdom
-import {
-  act,
-  fireEvent,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -53,6 +47,14 @@ async function renderList(items: ReminderDto[]) {
 
 const completeButton = (title: string) =>
   screen.getByRole("button", { name: `完成「${title}」` });
+const confirm = () => screen.getByRole("button", { name: "確認完成" });
+
+// Both presses: the button of the row, then the one in the panel.
+async function completeNow(title: string) {
+  await userEvent.click(completeButton(title));
+  await userEvent.click(confirm());
+}
+
 const title = (name: string) => screen.getByRole("heading", { name });
 const group = (name: string) => screen.getByRole("region", { name });
 
@@ -70,13 +72,13 @@ function listStopsAnswering() {
   api.use(http.get("/api/reminders", () => delay("infinite")));
 }
 
-describe("completing with one click", () => {
+describe("completing today", () => {
   it("US-07-AC7 offers to undo for 5 seconds, and undoing restores the reminder", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.setSystemTime(NOW);
     const server = await renderList([rent]);
 
-    await userEvent.click(completeButton("繳房租"));
+    await completeNow("繳房租");
     expect(await screen.findByText("已完成「繳房租」")).toBeInTheDocument();
     expect(title("繳房租").closest("li")).toHaveTextContent("5/7（四）");
 
@@ -89,7 +91,7 @@ describe("completing with one click", () => {
     await waitFor(() => expect(server.items).toEqual([rent]));
 
     // Not pressed, the offer ends after 5 seconds.
-    await userEvent.click(completeButton("繳房租"));
+    await completeNow("繳房租");
     await screen.findByRole("button", { name: "復原" });
     await act(() => vi.advanceTimersByTimeAsync(4_000));
     expect(screen.getByRole("button", { name: "復原" })).toBeInTheDocument();
@@ -99,19 +101,22 @@ describe("completing with one click", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("leaves the day to the server and sends the due date it saw", async () => {
+  it("sends the day and the due date the user saw", async () => {
     const server = await renderList([rent]);
 
-    await userEvent.click(completeButton("繳房租"));
+    await completeNow("繳房租");
 
     await waitFor(() => expect(server.requests).toHaveLength(1));
-    expect(server.requests[0]!.body).toEqual({ expectedDueDate: "2026-04-07" });
+    expect(server.requests[0]!.body).toEqual({
+      completedOn: TODAY,
+      expectedDueDate: "2026-04-07",
+    });
   });
 
   it("says so when the next period is overdue too", async () => {
     await renderList([monthly("繳房租", "2026-03-01")]);
 
-    await userEvent.click(completeButton("繳房租"));
+    await completeNow("繳房租");
 
     expect(
       await screen.findByText("下一次 4/1（三）・下一期仍逾期"),
@@ -122,7 +127,7 @@ describe("completing with one click", () => {
     await renderList([rent, insurance]);
     completeFails(() => delay("infinite").then(() => HttpResponse.error()));
 
-    await userEvent.click(completeButton("繳房租"));
+    await completeNow("繳房租");
 
     await waitFor(() =>
       expect(within(group("正常 1 項")).getByText("繳房租")).toBeVisible(),
@@ -145,7 +150,7 @@ describe("completing with one click", () => {
       "請先完成設定",
     );
 
-    await userEvent.click(completeButton("洗冷氣"));
+    await completeNow("洗冷氣");
     expect(await screen.findByText("下一次 5/10（日）")).toBeInTheDocument();
   });
 });
@@ -162,8 +167,8 @@ describe("when completing fails", () => {
       });
     }, rent.id);
 
-    await userEvent.click(completeButton("繳房租"));
-    await userEvent.click(completeButton("繳保費"));
+    await completeNow("繳房租");
+    await completeNow("繳保費");
     expect(await screen.findByText("無法完成「繳房租」")).toBeInTheDocument();
 
     expect(
@@ -181,7 +186,7 @@ describe("when completing fails", () => {
     const server = await renderList([rent]);
     completeFails(() => HttpResponse.error(), rent.id, true);
 
-    await userEvent.click(completeButton("繳房租"));
+    await completeNow("繳房租");
     await userEvent.click(
       await screen.findByRole("button", { name: "再試一次" }),
     );
@@ -201,7 +206,7 @@ describe("when completing fails", () => {
         }),
       ),
     );
-    await userEvent.click(completeButton("繳房租"));
+    await completeNow("繳房租");
     await userEvent.click(await screen.findByRole("button", { name: "復原" }));
 
     expect(await screen.findByText("無法復原「繳房租」")).toBeInTheDocument();
@@ -220,8 +225,8 @@ describe("completing several in a row", () => {
       }),
     );
 
-    await userEvent.click(completeButton("繳房租"));
-    await userEvent.click(completeButton("繳保費"));
+    await completeNow("繳房租");
+    await completeNow("繳保費");
     await screen.findByText("已完成「繳房租」");
     await act(() => delay(50));
 
@@ -233,21 +238,25 @@ describe("completing several in a row", () => {
 });
 
 describe("pressing twice", () => {
+  // Still overdue afterwards, so the row and its button stay in place.
+  const longOverdue = monthly("繳房租", "2026-01-01");
+
   it("completes one period when both presses come at once", async () => {
-    const server = await renderList([monthly("繳房租", "2026-01-01")]);
+    const server = await renderList([longOverdue]);
+    await userEvent.click(completeButton("繳房租"));
 
     act(() => {
-      completeButton("繳房租").click();
-      completeButton("繳房租").click();
+      const button = confirm();
+      button.click();
+      button.click();
     });
 
     await screen.findByText("已完成「繳房租」");
     expect(server.requests).toHaveLength(1);
   });
 
-  it("completes one period while the first request is on its way", async () => {
-    // Still overdue afterwards, so the row and its button stay in place.
-    const server = await renderList([monthly("繳房租", "2026-01-01")]);
+  it("does not open the panel again while the request is on its way", async () => {
+    const server = await renderList([longOverdue]);
     let calls = 0;
     api.use(
       http.post("/api/reminders/:id/complete", async () => {
@@ -262,7 +271,9 @@ describe("pressing twice", () => {
     await waitFor(() =>
       expect(completeButton("繳房租")).toHaveAttribute("aria-disabled", "true"),
     );
+    await waitFor(() => expect(completeButton("繳房租")).toHaveFocus());
     await userEvent.keyboard("{Enter}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
     await screen.findByText("已完成「繳房租」");
     expect(calls).toBe(1);
@@ -270,24 +281,30 @@ describe("pressing twice", () => {
     expect(completeButton("繳房租")).toHaveFocus();
   });
 
-  it("ignores the second click of a double click, whatever it hits", async () => {
-    const server = await renderList([rent, insurance]);
+  it("ignores the second click of a double click", async () => {
+    await renderList([rent]);
 
-    await userEvent.click(completeButton("繳房租"));
-    await screen.findByText("已完成「繳房租」");
-    // Browsers count clicks by place and time: the second one lands on the
-    // row that moved up, with detail 2.
-    fireEvent.click(completeButton("繳保費"), { detail: 2 });
-    await act(() => delay(50));
+    await userEvent.dblClick(completeButton("繳房租"));
 
-    expect(server.requests.map(({ id }) => id)).toEqual([rent.id]);
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("needs a second press of Enter, not a long one", async () => {
+    const server = await renderList([rent]);
+    act(() => completeButton("繳房租").focus());
+
+    // ">3" holds the key: one press, then repeats.
+    await userEvent.keyboard("{Enter>3/}");
+
+    expect(confirm()).toHaveFocus();
+    expect(server.requests).toEqual([]);
   });
 });
 
 describe("focus after completing", () => {
   async function completeByKeyboard(name: string) {
     act(() => completeButton(name).focus());
-    await userEvent.keyboard("{Enter}");
+    await userEvent.keyboard("{Enter}{Enter}");
     await screen.findByText(`已完成「${name}」`);
   }
 

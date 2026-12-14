@@ -40,7 +40,7 @@ async function openPanel(items: ReminderDto[], title = items[0]!.title) {
   const server = serveReminders(api, items);
   const result = renderWithQuery(view);
   await userEvent.click(
-    await screen.findByRole("button", { name: `改日期完成「${title}」` }),
+    await screen.findByRole("button", { name: `完成「${title}」` }),
   );
   return { server, ...result, panel: screen.getByRole("dialog") };
 }
@@ -49,7 +49,7 @@ const setDate = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const confirm = () => screen.getByRole("button", { name: "確認完成" });
 
-describe("completing on another day", () => {
+describe("the completion date", () => {
   it("starts with today and previews every change", async () => {
     const { server, panel } = await openPanel([airFilter]);
     expect(panel).toHaveAccessibleName("完成「洗冷氣濾網」");
@@ -148,7 +148,7 @@ describe("the panel and the page", () => {
     expect(panel).not.toBeInTheDocument();
     await waitFor(() =>
       expect(
-        screen.getByRole("button", { name: "改日期完成「繳房租」" }),
+        screen.getByRole("button", { name: "完成「繳房租」" }),
       ).toHaveFocus(),
     );
   });
@@ -183,7 +183,7 @@ describe("the panel and the page", () => {
     const { queryClient, rerender } = renderWithQuery(null);
     rerender(page("visible"));
     await userEvent.click(
-      await screen.findByRole("button", { name: "改日期完成「繳房租」" }),
+      await screen.findByRole("button", { name: "完成「繳房租」" }),
     );
     expect(screen.getByRole("dialog")).toBeInTheDocument();
 

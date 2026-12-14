@@ -44,54 +44,6 @@ async function openDrawer(items: ReminderDto[]) {
   return { server, drawer, inDrawer: within(drawer) };
 }
 
-describe("completing in the drawer", () => {
-  it("closes the drawer and moves on to the next reminder", async () => {
-    const { drawer, inDrawer } = await openDrawer([rent, insurance]);
-
-    await userEvent.click(
-      inDrawer.getByRole("button", { name: "完成「繳房租」" }),
-    );
-
-    expect(await screen.findByText("已完成「繳房租」")).toBeInTheDocument();
-    expect(drawer).not.toBeInTheDocument();
-    await waitFor(() =>
-      expect(screen.getByRole("heading", { name: "繳保費" })).toHaveFocus(),
-    );
-  });
-
-  it("completes on another day without saving the form", async () => {
-    const { server, inDrawer } = await openDrawer([rent]);
-
-    await userEvent.click(
-      inDrawer.getByRole("button", { name: "改日期完成「繳房租」" }),
-    );
-    await userEvent.click(screen.getByRole("button", { name: "確認完成" }));
-
-    // A PATCH would fail the test: the server above does not know it.
-    await screen.findByText("已完成「繳房租」");
-    expect(server.requests.map(({ action }) => action)).toEqual(["complete"]);
-  });
-
-  it("waits until changes in the form are saved or dropped", async () => {
-    const { server, drawer, inDrawer } = await openDrawer([rent]);
-
-    await userEvent.type(inDrawer.getByLabelText("備註"), "匯款");
-
-    expect(inDrawer.getByText(/有未儲存的變更/)).toBeInTheDocument();
-    await userEvent.click(
-      inDrawer.getByRole("button", { name: "完成「繳房租」" }),
-    );
-    await userEvent.click(
-      inDrawer.getByRole("button", { name: "改日期完成「繳房租」" }),
-    );
-    expect(server.requests).toEqual([]);
-    expect(screen.getAllByRole("dialog")).toEqual([drawer]);
-
-    await userEvent.clear(inDrawer.getByLabelText("備註"));
-    expect(inDrawer.queryByText(/有未儲存的變更/)).not.toBeInTheDocument();
-  });
-});
-
 describe("disabling", () => {
   it("takes the reminder off the list and moves on to the next", async () => {
     const { server, drawer, inDrawer } = await openDrawer([rent, insurance]);
@@ -143,10 +95,6 @@ describe("making active again", () => {
       reminderOn(TODAY, { ...rent, lifecycle: "disabled" }),
       "已停用",
     );
-    expect(
-      inDrawer.queryByRole("button", { name: /^完成/ }),
-    ).not.toBeInTheDocument();
-
     await userEvent.click(inDrawer.getByRole("button", { name: "重新啟用" }));
     const panel = within(screen.getByRole("dialog", { name: "重新啟用" }));
     const date = panel.getByLabelText("下一次到期日");

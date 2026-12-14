@@ -5,9 +5,7 @@ import { Button } from "@/components/ui/button";
 import { errorMessage } from "@/lib/api/client";
 
 import type { ReminderDto } from "../types";
-import type { CompleteVariables } from "../use-complete-reminder";
 import { useReminderLifecycle } from "../use-reminder-lifecycle";
-import { CompleteActions } from "./complete-actions";
 import { DeleteDialog } from "./delete-dialog";
 import { EnablePopover } from "./enable-popover";
 
@@ -20,7 +18,6 @@ export function ReminderDrawerActions({
   leadDaysDefault,
   unsaved,
   saving,
-  onComplete,
   onChange,
   onDone,
 }: {
@@ -29,7 +26,6 @@ export function ReminderDrawerActions({
   /** The form has changes that these actions would throw away. */
   unsaved: boolean;
   saving: boolean;
-  onComplete: (variables: CompleteVariables) => void;
   /** Just before disabling, enabling or deleting shows in the list. */
   onChange: (id: string) => void;
   /** After one of those has worked. */
@@ -47,16 +43,6 @@ export function ReminderDrawerActions({
       <p role="status" className="text-sm font-medium empty:hidden">
         {unsaved && "有未儲存的變更，請先儲存或取消，才能使用下方的操作。"}
       </p>
-      {item.lifecycle === "active" && (
-        <Section title="標記完成">
-          <CompleteActions
-            item={item}
-            leadDaysDefault={leadDaysDefault}
-            disabled={locked}
-            onComplete={onComplete}
-          />
-        </Section>
-      )}
       <Section title="其他操作">
         <div className="flex flex-wrap gap-2">
           {item.lifecycle === "active" ? (

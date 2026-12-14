@@ -7,7 +7,7 @@ import { formatDueDate } from "@/lib/date-format";
 import { scheduleSummary } from "../labels";
 import type { ReminderDto } from "../types";
 import type { CompleteVariables } from "../use-complete-reminder";
-import { CompleteActions } from "./complete-actions";
+import { CompletePopover } from "./complete-popover";
 import { StatusBadge } from "./status-badge";
 
 /** One reminder in the list (UI spec 4.1). Renders an <li>. */
@@ -80,7 +80,7 @@ export function ReminderRow({
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {item.lifecycle === "active" && (
-          <CompleteActions
+          <CompletePopover
             item={item}
             leadDaysDefault={leadDaysDefault}
             onComplete={onComplete}

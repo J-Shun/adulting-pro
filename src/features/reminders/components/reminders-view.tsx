@@ -247,10 +247,6 @@ export function RemindersView({
           closeDrawer();
           setHiddenSave(matchesFilters(saved, filters) ? null : saved);
         }}
-        onComplete={(variables) => {
-          closeDrawer();
-          complete(variables);
-        }}
         onLifecycleChange={focus.keepPlace}
         onReturnFocus={() => {
           const opener = openerRef.current;

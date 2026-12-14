@@ -24,9 +24,7 @@ import type { ReminderDto, ReminderLogDto } from "./types";
 export interface CompleteVariables {
   /** The reminder as the user saw it when they pressed the button. */
   item: ReminderDto;
-  /** Left out for "today", which the server then decides: the clock of the
-   *  device may be wrong. */
-  completedOn?: CalendarDay;
+  completedOn: CalendarDay;
   /** The user's own next due date (see canReplaceNextDue). */
   nextDueDate?: CalendarDay;
 }
@@ -129,15 +127,14 @@ export function useCompleteReminder({
         expectedDueDate: item.nextDueDate,
       }),
     onMutate: ({ item, completedOn, nextDueDate }) => {
-      const today = todayInTaipei();
       onChange(item.id, "complete");
       return showAtOnce(queryClient, item.id, (current) =>
         // A retry can find the reminder changed; the server will refuse.
         current.canComplete
           ? completeItem(
               current,
-              { completedOn: completedOn ?? today, nextDueDate },
-              today,
+              { completedOn, nextDueDate },
+              todayInTaipei(),
               leadDaysDefault,
             )
           : current,
