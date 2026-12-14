@@ -5,6 +5,7 @@ import { db } from "@/db";
 import { maintenanceItems } from "@/db/schema";
 import type { CreateReminderInput } from "@/features/reminders/schemas";
 import { completeReminder } from "@/features/reminders/server/completion";
+import { disableReminder } from "@/features/reminders/server/lifecycle";
 import type { ReminderResponse } from "@/features/reminders/types";
 import { addDays, evaluateNode } from "@/lib/date";
 import {
@@ -34,7 +35,7 @@ const enable = (id: string, body?: unknown) =>
     routeContext({ id }),
   );
 
-async function enabled(id: string, nextDueDate: string) {
+async function enabled(id: string, nextDueDate: string | null) {
   const response = await enable(id, { nextDueDate });
   expect(response.status).toBe(200);
   return (await bodyOf<ReminderResponse>(response)).item;
@@ -136,6 +137,26 @@ describe("POST /api/reminders/[id]/enable", () => {
     expect((await enabled(item.id, "2026-05-01")).status).toEqual({
       status: "needs_setup",
     });
+  });
+
+  it("takes no date only for an item that was disabled without one", async () => {
+    const owner = await signInAsNewUser();
+    const before = await itemOf(owner, { ...monthly, nextDueDate: null });
+    await disableReminder(owner.id, before.id);
+    const dated = await disabledItem(owner, monthly);
+
+    expect((await enabled(before.id, null)).status).toEqual({
+      status: "needs_setup",
+    });
+    expect(await storedItem(before.id)).toEqual({
+      ...before,
+      updatedAt: expect.any(Date),
+    });
+
+    const response = await enable(dated.id, { nextDueDate: null });
+    expect(response.status).toBe(422);
+    expect((await errorOf(response)).fieldErrors).toHaveProperty("nextDueDate");
+    expect(await storedItem(dated.id)).toEqual(dated);
   });
 
   it("refuses an active item and keeps its date", async () => {

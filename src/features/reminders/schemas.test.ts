@@ -259,14 +259,14 @@ describe("action and query schemas", () => {
     ).toBe(true);
   });
 
-  it("enable needs a next due date", () => {
+  it("enable needs a next due date, or null to say there is none", () => {
     expect(enableReminderSchema.safeParse({}).success).toBe(false);
-    expect(enableReminderSchema.safeParse({ nextDueDate: null }).success).toBe(
-      false,
-    );
-    expect(
-      enableReminderSchema.safeParse({ nextDueDate: "2026-05-01" }).success,
-    ).toBe(true);
+    // The server takes null only for an item that was disabled without one.
+    for (const nextDueDate of ["2026-05-01", null]) {
+      expect(enableReminderSchema.safeParse({ nextDueDate }).success).toBe(
+        true,
+      );
+    }
   });
 
   it("list filters by a known lifecycle only", () => {
