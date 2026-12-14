@@ -6,7 +6,7 @@ import {
   categoriesOf,
   DEFAULT_FILTERS,
   matchesFilters,
-  NO_FILTERS,
+  SHOW_ALL,
   type ReminderFilters,
 } from "./filters";
 
@@ -37,16 +37,22 @@ const items = [
 
 function titles(filters: Partial<ReminderFilters>) {
   return items
-    .filter((item) => matchesFilters(item, { ...NO_FILTERS, ...filters }))
+    .filter((item) => matchesFilters(item, { ...SHOW_ALL, ...filters }))
     .map(({ title }) => title);
 }
 
 describe("matchesFilters", () => {
-  it("starts with what needs attention: overdue and due soon", () => {
-    expect(titles(DEFAULT_FILTERS)).toEqual(["繳房租", "iPass 加值"]);
+  it("starts with everything in progress", () => {
+    expect(titles(DEFAULT_FILTERS)).toEqual([
+      "繳房租",
+      "iPass 加值",
+      "換護照",
+      "報稅",
+    ]);
   });
 
   it.each([
+    ["needs_attention", ["繳房租", "iPass 加值"]],
     ["needs_setup", ["換護照"]],
     ["overdue", ["繳房租"]],
     ["due_soon", ["iPass 加值"]],
@@ -57,7 +63,7 @@ describe("matchesFilters", () => {
     expect(titles({ status })).toEqual(expected);
   });
 
-  it("shows everything once filters are cleared", () => {
+  it("can show everything", () => {
     expect(titles({})).toHaveLength(items.length);
   });
 
