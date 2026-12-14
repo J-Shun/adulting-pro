@@ -27,7 +27,7 @@ export default function AboutPage() {
         <Section title="這是什麼">
           <p>超越初級大人幫住在台灣的成年人，記住重要但容易忘記的生活責任。</p>
           <ul className="flex list-disc flex-col gap-2 pl-5">
-            <li>提醒：報稅、繳費、換證件、保養設備，到期後自動排好下一次。</li>
+            <li>提醒：報稅、繳費、換證件、保養設備，完成後自動排好下一次。</li>
             <li>
               每日摘要信：把當天該處理的事寄到你的信箱。
               <InProgress />
