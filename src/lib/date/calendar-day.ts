@@ -58,6 +58,11 @@ function fromDayNumber(dayNumber: number): CalendarDay {
   });
 }
 
+/** Day of the week: 0 is Sunday, 6 is Saturday, as in Date#getUTCDay. */
+export function dayOfWeek(date: CalendarDay): number {
+  return new Date(toDayNumber(date) * MS_PER_DAY).getUTCDay();
+}
+
 /** `date` moved by `days` calendar days (negative moves back). */
 export function addDays(date: CalendarDay, days: number): CalendarDay {
   return fromDayNumber(toDayNumber(date) + days);
