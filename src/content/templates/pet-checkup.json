@@ -1,0 +1,22 @@
+{
+  "id": "pet-checkup",
+  "title": "寵物健檢",
+  "category": "寵物",
+  "schedule": {
+    "kind": "recurring",
+    "recurrenceMode": "completion_based",
+    "interval": {
+      "value": 1,
+      "unit": "year"
+    }
+  },
+  "leadDays": 14,
+  "basis": "美國動物醫院協會建議至少每年看診 1 次，高齡或有慢性病的寵物需要更頻繁。這不是台灣的官方規定，請依獸醫師建議調整。",
+  "sources": [
+    {
+      "name": "美國動物醫院協會（AAHA，英文）",
+      "url": "https://www.aaha.org/resources/why-are-regular-veterinary-visits-important/"
+    }
+  ],
+  "verifiedAt": "2026-12-14"
+}

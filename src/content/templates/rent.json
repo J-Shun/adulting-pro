@@ -1,0 +1,14 @@
+{
+  "id": "rent",
+  "title": "房租繳納",
+  "category": "租屋",
+  "schedule": {
+    "kind": "recurring",
+    "recurrenceMode": "fixed_due_date",
+    "interval": null
+  },
+  "leadDays": 7,
+  "basis": "繳款週期與日期依租約為準。",
+  "sources": [],
+  "verifiedAt": "2026-12-14"
+}

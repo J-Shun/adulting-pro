@@ -1,0 +1,22 @@
+{
+  "id": "ac-filter",
+  "title": "冷氣濾網清潔",
+  "category": "居家",
+  "schedule": {
+    "kind": "recurring",
+    "recurrenceMode": "completion_based",
+    "interval": {
+      "value": 3,
+      "unit": "week"
+    }
+  },
+  "leadDays": 0,
+  "basis": "能源署建議夏季每 2–3 週清潔一次濾網。不常開冷氣的季節可以自行拉長週期或停用這個提醒。清潔方式依製造商說明書。",
+  "sources": [
+    {
+      "name": "經濟部能源署：節能常見問題",
+      "url": "https://www.moeaea.gov.tw/ECW/populace/QuestionAnswer/QuestionAnswer.aspx?kind=12&menu_id=22033"
+    }
+  ],
+  "verifiedAt": "2026-12-14"
+}

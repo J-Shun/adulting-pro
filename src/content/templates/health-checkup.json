@@ -1,0 +1,19 @@
+{
+  "id": "health-checkup",
+  "title": "成人健檢",
+  "category": "健康",
+  "schedule": {
+    "kind": "recurring",
+    "recurrenceMode": "completion_based",
+    "interval": null
+  },
+  "leadDays": 30,
+  "basis": "國民健康署補助的成人健康檢查：\n・30–39 歲：每 5 年 1 次\n・40–64 歲：每 3 年 1 次\n・65 歲以上：每年 1 次\n・55 歲以上原住民、35 歲以上小兒麻痺患者：每年 1 次\n請依你的年齡設定週期。有慢性病或其他需求時，依醫師建議。",
+  "sources": [
+    {
+      "name": "國民健康署：成人預防保健",
+      "url": "https://www.hpa.gov.tw/Pages/List.aspx?nodeid=189"
+    }
+  ],
+  "verifiedAt": "2026-12-14"
+}

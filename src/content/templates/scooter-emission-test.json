@@ -1,0 +1,26 @@
+{
+  "id": "scooter-emission-test",
+  "title": "機車排氣定期檢驗",
+  "category": "車輛",
+  "schedule": {
+    "kind": "recurring",
+    "recurrenceMode": "fixed_due_date",
+    "interval": {
+      "value": 1,
+      "unit": "year"
+    }
+  },
+  "leadDays": 30,
+  "basis": "機車出廠滿 5 年起，每年要檢驗 1 次；未滿 5 年不需要。\n檢驗期限是行照「原發照月份」的前後 1 個月，例如 3 月發照，可在 2/1 至 4/30 檢驗。到期日可以填原發照月份中的一天。\n逾期未檢驗會被罰鍰。",
+  "sources": [
+    {
+      "name": "環境部：機車定期檢驗公告",
+      "url": "https://oaout.moenv.gov.tw/law/LawContent.aspx?id=GL005183"
+    },
+    {
+      "name": "環境部：機車車主不可不知",
+      "url": "https://mobile.moenv.gov.tw/Motor/Know.aspx"
+    }
+  ],
+  "verifiedAt": "2026-12-14"
+}

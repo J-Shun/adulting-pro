@@ -1,0 +1,17 @@
+{
+  "id": "credit-card",
+  "title": "信用卡效期",
+  "category": "證件與卡片",
+  "schedule": {
+    "kind": "one_time"
+  },
+  "leadDays": 30,
+  "basis": "依信用卡契約範本，卡片到期時發卡機構應續發新卡；不想續用可在到期前通知發卡機構。實際做法依你與銀行的契約為準。\n收到新卡後，記得確認綁定這張卡的自動扣款是否需要更新。\n只需要記錄到期日，不需要記錄卡號。",
+  "sources": [
+    {
+      "name": "金管會銀行局：信用卡定型化契約範本第 19 條",
+      "url": "https://law.banking.gov.tw/Chi/FLAW/FLAWDAT0202.aspx?lsid=FL006555"
+    }
+  ],
+  "verifiedAt": "2026-12-14"
+}

@@ -5,7 +5,11 @@ import { describe, expect, it } from "vitest";
 import { createTestUser } from "@/test/db/test-users";
 
 import { db } from "./index";
-import { maintenanceItems, maintenanceLogs } from "./schema";
+import {
+  maintenanceItems,
+  maintenanceLogs,
+  starterPackBatches,
+} from "./schema";
 
 async function newItem() {
   const owner = await createTestUser();
@@ -48,6 +52,24 @@ describe("maintenance_logs", () => {
       }),
     ).rejects.toMatchObject({
       cause: { constraint: "maintenance_logs_anchor_day_before_check" },
+    });
+  });
+});
+
+describe("starter_pack_batches", () => {
+  it("keeps an idempotency key unique within a user, not across users", async () => {
+    const id = crypto.randomUUID();
+    const batchOf = (user: { id: string }) =>
+      db
+        .insert(starterPackBatches)
+        .values({ userId: user.id, id, requestHash: "x", createdItemIds: [] });
+    const first = await createTestUser();
+
+    await batchOf(first);
+    await batchOf(await createTestUser());
+
+    await expect(batchOf(first)).rejects.toMatchObject({
+      cause: { constraint: "starter_pack_batches_user_id_id_pk" },
     });
   });
 });

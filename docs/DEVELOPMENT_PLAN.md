@@ -46,13 +46,13 @@ PostgreSQL（Neon / Supabase）        Resend（寄信）
 ```
 src/
   app/                 頁面與 Route Handlers
-  features/            reminders、starter-pack、vault、emergency、settings（各自的元件、hooks、API client）
+  features/            reminders、templates、vault、emergency、settings（各自的元件、hooks、API client）
   lib/date/            日期引擎（純函式＋測試）
   lib/digest/          節點判定、信件組裝、寄送與重試
   db/                  Drizzle schema、migrations、seed
   content/
     emergency/*.md     手冊（frontmatter：version、region、source_url、verified_at）
-    templates/*.json   模板（預填欄位、依據、來源、查證日期、next_step）
+    templates/*.json   模板（預填欄位、依據、來源、查證日期）
     packs/*.json       模板包（題目、出現條件、預設勾選；MVP 只有 starter）
 emails/                React Email 模板
 e2e/                   Playwright
@@ -108,7 +108,8 @@ e2e/                   Playwright
 - `created_at`、`updated_at`
 
 **starter_pack_batches**
-- `id`（client 產生的 idempotency key）、`user_id`
+- `user_id`、`id`（client 產生的 idempotency key）；PRIMARY KEY `(user_id, id)`
+- `request_hash`（勾選內容的雜湊，用來辨認重送時內容是否相同；不記錄模板 id）
 - `created_item_ids` uuid[]
 - `created_at`
 

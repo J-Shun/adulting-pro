@@ -1,0 +1,17 @@
+{
+  "id": "lease-expiry",
+  "title": "租約到期檢視",
+  "category": "租屋",
+  "schedule": {
+    "kind": "one_time"
+  },
+  "leadDays": 60,
+  "basis": "提前 2 個月是預留討論續約或找房子的時間，不是法定期限。續約與退租的通知期限依租約為準。\n租期屆滿後繼續居住，而房東沒有立即表示反對時，依民法視為不定期租約。",
+  "sources": [
+    {
+      "name": "民法第 451 條",
+      "url": "https://law.moj.gov.tw/LawClass/LawSingle.aspx?pcode=B0000001&flno=451"
+    }
+  ],
+  "verifiedAt": "2026-12-14"
+}

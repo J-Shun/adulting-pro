@@ -1,0 +1,26 @@
+{
+  "id": "dental-cleaning",
+  "title": "洗牙",
+  "category": "健康",
+  "schedule": {
+    "kind": "recurring",
+    "recurrenceMode": "completion_based",
+    "interval": {
+      "value": 6,
+      "unit": "month"
+    }
+  },
+  "leadDays": 14,
+  "basis": "每 6 個月是健保給付一般民眾洗牙的頻率，不是每個人都適用的醫療標準。健保署的說明是一般每半年至一年一次，請依牙醫師建議調整。",
+  "sources": [
+    {
+      "name": "衛生福利部口腔健康司：牙周病預防",
+      "url": "https://dep.mohw.gov.tw/DOOH/cp-6545-72339-124.html"
+    },
+    {
+      "name": "健保署：全口牙結石清除",
+      "url": "https://med.nhi.gov.tw/ihqe0000/pepT3233.html?ind=3233&type=3"
+    }
+  ],
+  "verifiedAt": "2026-12-14"
+}

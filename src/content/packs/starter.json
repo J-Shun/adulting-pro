@@ -1,0 +1,121 @@
+{
+  "id": "starter",
+  "name": "台灣生活 Starter Pack",
+  "summary": "適合在台灣獨立生活的人，先把容易忘記的繳費、證件、健康和居家事項列成提醒。",
+  "questions": [
+    {
+      "id": "renting",
+      "text": "你目前租屋嗎？"
+    },
+    {
+      "id": "car",
+      "text": "你有汽車嗎？"
+    },
+    {
+      "id": "scooter",
+      "text": "你有機車嗎？"
+    },
+    {
+      "id": "pet",
+      "text": "你有養寵物嗎？"
+    }
+  ],
+  "templates": [
+    {
+      "templateId": "income-tax",
+      "showWhen": null,
+      "checked": true,
+      "reason": "一年一次，錯過申報期間可能被罰。"
+    },
+    {
+      "templateId": "insurance-premium",
+      "showWhen": null,
+      "checked": true,
+      "reason": "忘記繳費可能影響保障。"
+    },
+    {
+      "templateId": "passport",
+      "showWhen": null,
+      "checked": true,
+      "reason": "出國前才發現效期不足，常常來不及換發。"
+    },
+    {
+      "templateId": "credit-card",
+      "showWhen": null,
+      "checked": true,
+      "reason": "卡片到期後，綁定的自動扣款可能失敗。"
+    },
+    {
+      "templateId": "rent",
+      "showWhen": "renting",
+      "checked": true,
+      "reason": "準時繳租，避免和房東發生糾紛。"
+    },
+    {
+      "templateId": "lease-expiry",
+      "showWhen": "renting",
+      "checked": true,
+      "reason": "提早決定續約或搬家，時間比較充裕。"
+    },
+    {
+      "templateId": "health-checkup",
+      "showWhen": null,
+      "checked": true,
+      "reason": "符合年齡就有免費的成人健檢。"
+    },
+    {
+      "templateId": "dental-cleaning",
+      "showWhen": null,
+      "checked": true,
+      "reason": "定期洗牙有助於預防牙周病。"
+    },
+    {
+      "templateId": "car-inspection",
+      "showWhen": "car",
+      "checked": true,
+      "reason": "逾期未驗車會被罰鍰，拖太久會吊扣牌照。"
+    },
+    {
+      "templateId": "scooter-emission-test",
+      "showWhen": "scooter",
+      "checked": true,
+      "reason": "出廠滿 5 年每年要驗，逾期會被罰鍰。"
+    },
+    {
+      "templateId": "car-maintenance",
+      "showWhen": "car",
+      "checked": false,
+      "reason": "定期保養，減少半路故障。"
+    },
+    {
+      "templateId": "scooter-maintenance",
+      "showWhen": "scooter",
+      "checked": false,
+      "reason": "定期保養，減少半路故障。"
+    },
+    {
+      "templateId": "pet-checkup",
+      "showWhen": "pet",
+      "checked": false,
+      "reason": "寵物不容易表現不舒服，定期檢查能及早發現問題。"
+    },
+    {
+      "templateId": "water-filter",
+      "showWhen": null,
+      "checked": false,
+      "reason": "濾芯用太久，過濾效果會變差。"
+    },
+    {
+      "templateId": "ac-filter",
+      "showWhen": null,
+      "checked": false,
+      "reason": "濾網乾淨，冷氣比較省電。"
+    },
+    {
+      "templateId": "emergency-kit",
+      "showWhen": null,
+      "checked": false,
+      "reason": "確認食物、飲水和電池在需要時能用。"
+    }
+  ]
+}
