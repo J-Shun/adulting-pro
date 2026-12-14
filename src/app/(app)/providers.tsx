@@ -3,6 +3,7 @@
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
+import { Toaster } from "@/components/toaster";
 import { endSession } from "@/lib/end-session";
 import { createQueryClient } from "@/lib/query-client";
 
@@ -26,7 +27,8 @@ function getQueryClient(): QueryClient {
 export function Providers({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={getQueryClient()}>
-      {children}
+      {/* Above the pages, so a toast survives moving to another one. */}
+      <Toaster>{children}</Toaster>
     </QueryClientProvider>
   );
 }
