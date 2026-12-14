@@ -228,11 +228,22 @@ export type ReminderPatch = z.output<typeof updateReminderSchema>;
  * POST /api/reminders/[id]/complete. The completion date defaults to today
  * and may be in the past, never in the future (US-07-AC1). "Today" is an
  * argument so the server and the client both pass todayInTaipei().
+ *
+ * `expectedDueDate` is the due date the user saw when they pressed the
+ * button (null for an item without one). When given, the completion only
+ * goes through if the item still has it, so a double click or a resent
+ * request cannot complete a second period. Left out, nothing is compared.
  */
 export function completeReminderSchemaFor(today: CalendarDay) {
   return z
-    .strictObject({ completedOn: calendarDaySchema.optional() })
-    .transform(({ completedOn }) => ({ completedOn: completedOn ?? today }))
+    .strictObject({
+      completedOn: calendarDaySchema.optional(),
+      expectedDueDate: calendarDaySchema.nullable().optional(),
+    })
+    .transform(({ completedOn, expectedDueDate }) => ({
+      completedOn: completedOn ?? today,
+      expectedDueDate,
+    }))
     .refine(({ completedOn }) => completedOn <= today, {
       path: ["completedOn"],
       error: "完成日不能是未來的日期",
@@ -242,6 +253,7 @@ export function completeReminderSchemaFor(today: CalendarDay) {
 export type CompleteReminderInput = z.input<
   ReturnType<typeof completeReminderSchemaFor>
 >;
+export type Completion = z.output<ReturnType<typeof completeReminderSchemaFor>>;
 
 /**
  * POST /api/reminders/[id]/undo. The client names the completion it wants

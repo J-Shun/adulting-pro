@@ -4,12 +4,9 @@ import { sql } from "drizzle-orm";
 
 import { maintenanceLogs } from "@/db/schema";
 import { ApiError } from "@/lib/api/http";
-import {
-  canComplete,
-  nextDueAfterCompletion,
-  type CalendarDay,
-} from "@/lib/date";
+import { canComplete, nextDueAfterCompletion } from "@/lib/date";
 
+import type { Completion } from "../schemas";
 import { changeReminder, updateReminderRow } from "./queries";
 
 /**
@@ -17,12 +14,13 @@ import { changeReminder, updateReminderRow } from "./queries";
  * in the future): adds a log row and moves the item on, in one transaction.
  *
  * Throws a 404 for a missing or someone else's item, and a 409 for an item
- * that cannot be completed now.
+ * that cannot be completed now or whose due date is no longer the expected
+ * one (see completeReminderSchemaFor).
  */
 export function completeReminder(
   userId: string,
   id: string,
-  completedOn: CalendarDay,
+  { completedOn, expectedDueDate }: Completion,
 ) {
   return changeReminder(userId, id, async (current, tx) => {
     if (!canComplete(current)) {
@@ -32,6 +30,14 @@ export function completeReminder(
           ? "請先完成設定，才能標記完成"
           : "只有進行中的項目可以標記完成",
       );
+    }
+    // Compared under the row lock, so of two identical requests the second
+    // one sees the date the first one wrote.
+    if (
+      expectedDueDate !== undefined &&
+      expectedDueDate !== current.nextDueDate
+    ) {
+      throw new ApiError("conflict", "這個項目的到期日已經變更，請重新確認");
     }
     const next = nextDueAfterCompletion(current, completedOn);
 

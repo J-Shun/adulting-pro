@@ -233,6 +233,39 @@ describe("POST /api/reminders/[id]/complete", () => {
     expect((await storedItem(item.id))?.nextDueDate).toBe("2026-06-01");
   });
 
+  it("completes only one period when the same request is sent twice", async () => {
+    const owner = await signInAsNewUser();
+    const item = await itemOf(owner, rent);
+    const body = { expectedDueDate: "2026-03-01" };
+
+    const responses = await Promise.all([
+      complete(item.id, body),
+      complete(item.id, body),
+    ]);
+
+    expect(responses.map((response) => response.status).sort()).toEqual([
+      200, 409,
+    ]);
+    expect((await storedItem(item.id))?.nextDueDate).toBe("2026-04-01");
+    expect(await storedLogs(item.id)).toHaveLength(1);
+
+    // Paying the next period on the same day is fine once the user has seen
+    // the new due date.
+    await completed(item.id, { expectedDueDate: "2026-04-01" });
+    expect((await storedItem(item.id))?.nextDueDate).toBe("2026-05-01");
+  });
+
+  it("guards an item that had no due date yet with an expected null", async () => {
+    const owner = await signInAsNewUser();
+    const item = await itemOf(owner, airFilter);
+
+    await completed(item.id, { expectedDueDate: null });
+    const again = await complete(item.id, { expectedDueDate: null });
+
+    expect(again.status).toBe(409);
+    expect(await storedLogs(item.id)).toHaveLength(1);
+  });
+
   it("orders logs by when they were written, not by when their transaction began", async () => {
     const owner = await signInAsNewUser();
     const item = await itemOf(owner, rent);

@@ -232,6 +232,15 @@ describe("completeReminderSchemaFor", () => {
     );
   });
 
+  it("takes an expected due date, null included, and tells it from a missing one", () => {
+    expect(
+      schema.parse({ expectedDueDate: "2026-03-01" }).expectedDueDate,
+    ).toBe("2026-03-01");
+    expect(schema.parse({ expectedDueDate: null }).expectedDueDate).toBeNull();
+    expect(schema.parse({}).expectedDueDate).toBeUndefined();
+    expect(schema.safeParse({ expectedDueDate: "soon" }).success).toBe(false);
+  });
+
   it("rejects tomorrow", () => {
     expect(issuesOf(schema.safeParse({ completedOn: "2026-04-11" }))).toEqual({
       completedOn: ["完成日不能是未來的日期"],
