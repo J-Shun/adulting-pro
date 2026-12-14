@@ -5,15 +5,11 @@ import { Button } from "@/components/ui/button";
 import { errorMessage } from "@/lib/api/client";
 
 import type { ReminderDto } from "../types";
-import type {
-  CompleteVariables,
-  UndoVariables,
-} from "../use-complete-reminder";
+import type { CompleteVariables } from "../use-complete-reminder";
 import { useReminderLifecycle } from "../use-reminder-lifecycle";
 import { CompleteActions } from "./complete-actions";
 import { DeleteDialog } from "./delete-dialog";
 import { EnablePopover } from "./enable-popover";
-import { ReminderHistory } from "./reminder-history";
 
 /**
  * What can be done with a stored reminder besides editing it, below the form
@@ -25,7 +21,6 @@ export function ReminderDrawerActions({
   unsaved,
   saving,
   onComplete,
-  onUndo,
   onChange,
   onDone,
 }: {
@@ -35,7 +30,6 @@ export function ReminderDrawerActions({
   unsaved: boolean;
   saving: boolean;
   onComplete: (variables: CompleteVariables) => void;
-  onUndo: (variables: UndoVariables) => void;
   /** Just before disabling, enabling or deleting shows in the list. */
   onChange: (id: string) => void;
   /** After one of those has worked. */
@@ -63,13 +57,6 @@ export function ReminderDrawerActions({
           />
         </Section>
       )}
-      <Section title="完成歷史">
-        <ReminderHistory
-          item={item}
-          disabled={locked}
-          onUndo={(log) => onUndo({ item, log })}
-        />
-      </Section>
       <Section title="其他操作">
         <div className="flex flex-wrap gap-2">
           {item.lifecycle === "active" ? (

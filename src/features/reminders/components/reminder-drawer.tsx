@@ -15,7 +15,6 @@ import type { ReminderDto } from "../types";
 import {
   useIsChanging,
   type CompleteVariables,
-  type UndoVariables,
 } from "../use-complete-reminder";
 import { useSaveReminder } from "../use-save-reminder";
 import { ReminderDrawerActions } from "./reminder-drawer-actions";
@@ -35,7 +34,6 @@ export function ReminderDrawer({
   onClose,
   onSaved,
   onComplete,
-  onUndo,
   onLifecycleChange,
   onReturnFocus,
 }: {
@@ -48,9 +46,8 @@ export function ReminderDrawer({
   categories: string[];
   onClose: () => void;
   onSaved: (saved: ReminderDto) => void;
-  /** Both close the drawer: it would keep the focus away from the toast. */
+  /** Closes the drawer: it would keep the focus away from the toast. */
   onComplete: (variables: CompleteVariables) => void;
-  onUndo: (variables: UndoVariables) => void;
   /** Just before disabling, enabling or deleting shows in the list. */
   onLifecycleChange: (id: string) => void;
   /** Called once the drawer is gone, to put the focus back on the page. */
@@ -106,7 +103,6 @@ export function ReminderDrawer({
                 unsaved={unsaved}
                 saving={saving}
                 onComplete={onComplete}
-                onUndo={onUndo}
                 onChange={onLifecycleChange}
                 onDone={onClose}
               />

@@ -88,7 +88,11 @@ export function useListFocus(
       focusFirst(place);
       return true;
     },
-    /** For a drawer that opens: what happened before is of no interest. */
+    /** For a panel that has closed: focus this row now, if it is there. */
+    focusTitle(id: string) {
+      focusFirst([id]);
+    },
+    /** For a panel that opens: what happened before is of no interest. */
     forgetPlace() {
       placeRef.current = null;
     },

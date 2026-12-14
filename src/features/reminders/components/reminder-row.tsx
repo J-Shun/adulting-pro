@@ -1,4 +1,4 @@
-import { MailIcon, MailXIcon } from "lucide-react";
+import { ChevronRightIcon, MailIcon, MailXIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import type { CalendarDay } from "@/lib/date";
@@ -15,14 +15,17 @@ export function ReminderRow({
   item,
   today,
   leadDaysDefault,
+  onView,
   onEdit,
   onComplete,
 }: {
   item: ReminderDto;
   today: CalendarDay;
   leadDaysDefault: number;
-  /** Gets the button too, so the focus can return to it. If the row moves
-   *  to another group meanwhile, its data-reminder-id finds the new one. */
+  /** Both get the button too, so the focus can return to it. If the row
+   *  moves to another group meanwhile, its data-reminder-id finds the new
+   *  edit button. */
+  onView: (item: ReminderDto, button: HTMLButtonElement) => void;
   onEdit: (item: ReminderDto, button: HTMLButtonElement) => void;
   onComplete: (variables: CompleteVariables) => void;
 }) {
@@ -38,12 +41,24 @@ export function ReminderRow({
       <div className="flex min-w-0 flex-1 basis-64 flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
           {/* Takes the focus when the row before it moves away
-              (useListFocus). */}
+              (useListFocus). The button inside does not: pressing Enter once
+              too often would open the panel. */}
           <h3
             tabIndex={-1}
             className="min-w-0 rounded-sm font-medium wrap-anywhere outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
           >
-            {item.title}
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              className="cursor-pointer rounded-sm text-left underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+              onClick={(event) => onView(item, event.currentTarget)}
+            >
+              {item.title}
+              <ChevronRightIcon
+                aria-hidden
+                className="ml-0.5 inline size-4 align-[-0.15em] text-muted-foreground"
+              />
+            </button>
           </h3>
           <StatusBadge status={item.status} />
         </div>
