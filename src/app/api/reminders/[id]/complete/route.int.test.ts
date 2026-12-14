@@ -163,6 +163,42 @@ describe("POST /api/reminders/[id]/complete", () => {
     ]);
   });
 
+  it("stores the user's own next due date when the computed one has passed", async () => {
+    const owner = await signInAsNewUser();
+    const item = await itemOf(owner, rent); // Due Mar 1, so next Apr 1.
+
+    const body = await completed(item.id, { nextDueDate: "2026-05-05" });
+
+    expect(body.item).toMatchObject({
+      nextDueDate: "2026-05-05",
+      anchorDay: 5,
+    });
+    expect(body.log).toMatchObject({
+      dueBefore: "2026-03-01",
+      dueAfter: "2026-05-05",
+    });
+  });
+
+  it.each([
+    ["the computed one is not overdue", "2026-03-15", "2026-05-05"],
+    ["it is not after the date just completed", "2026-03-01", "2026-03-01"],
+  ])(
+    "refuses the user's own next due date when %s",
+    async (_name, dueBefore, nextDueDate) => {
+      const owner = await signInAsNewUser();
+      const item = await itemOf(owner, { ...rent, nextDueDate: dueBefore });
+
+      const response = await complete(item.id, { nextDueDate });
+
+      expect(response.status).toBe(422);
+      expect((await errorOf(response)).fieldErrors).toHaveProperty(
+        "nextDueDate",
+      );
+      expect(await storedItem(item.id)).toEqual(item);
+      expect(await storedLogs(item.id)).toEqual([]);
+    },
+  );
+
   it("records the anchor day the completion replaced", async () => {
     const owner = await signInAsNewUser();
     const item = await itemOf(owner, {

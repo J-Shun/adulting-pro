@@ -79,14 +79,18 @@ const passport: CreateReminderInput = {
 };
 
 // An item owned by a new signed-in user, completed `times` times today.
-async function completedItem(input: CreateReminderInput, times = 1) {
+async function completedItem(
+  input: CreateReminderInput,
+  times = 1,
+  nextDueDate?: string,
+) {
   const owner = await signInAsNewUser();
   const before = await itemOf(owner, input);
   const logs = [];
   for (let i = 0; i < times; i++) {
     const { log } = await completeReminder(owner.id, before.id, {
       completedOn: TODAY,
-      expectedDueDate: undefined,
+      nextDueDate,
     });
     logs.push(log);
   }
@@ -132,6 +136,26 @@ describe("POST /api/reminders/[id]/undo", () => {
       });
       expect(await storedLogs(before.id)).toEqual([]);
     }
+  });
+
+  it("also takes back a next due date the user chose", async () => {
+    const overdueRent = { ...rent, nextDueDate: "2026-01-31" };
+    const { before, latest } = await completedItem(
+      overdueRent,
+      1,
+      "2026-05-05",
+    );
+    expect(await storedItem(before.id)).toMatchObject({
+      nextDueDate: "2026-05-05",
+      anchorDay: 5,
+    });
+
+    expect((await undo(before.id, { logId: latest.id })).status).toBe(200);
+
+    expect(await storedItem(before.id)).toMatchObject({
+      nextDueDate: "2026-01-31",
+      anchorDay: 31,
+    });
   });
 
   it("US-08-AC2 refuses any completion but the latest", async () => {

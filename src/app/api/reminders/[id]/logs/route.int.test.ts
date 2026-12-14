@@ -47,10 +47,7 @@ describe("GET /api/reminders/[id]/logs", () => {
     const { owner, item } = await rentOfNewUser();
     // The second completion fills in an earlier day than the first.
     for (const completedOn of ["2026-04-05", "2026-03-20"]) {
-      await completeReminder(owner.id, item.id, {
-        completedOn,
-        expectedDueDate: undefined,
-      });
+      await completeReminder(owner.id, item.id, { completedOn });
     }
 
     expect(await logsOf(item.id)).toEqual({
@@ -74,10 +71,7 @@ describe("GET /api/reminders/[id]/logs", () => {
 
   it("says when the latest can no longer be undone", async () => {
     const { owner, item } = await rentOfNewUser();
-    await completeReminder(owner.id, item.id, {
-      completedOn: "2026-04-05",
-      expectedDueDate: undefined,
-    });
+    await completeReminder(owner.id, item.id, { completedOn: "2026-04-05" });
     await db
       .update(maintenanceItems)
       .set({ lifecycle: "disabled" })
