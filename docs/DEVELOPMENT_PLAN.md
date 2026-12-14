@@ -33,7 +33,7 @@ Browser（React + TanStack Query；個人資料只暫存在瀏覽器記憶體，
   │        └─ Service Worker（Serwist）：只快取靜態資源與 /emergency/**；/api/** network-only
   ▼
 Next.js on Vercel
-  ├─ App Router 頁面（/、/auth、/about、/emergency、/dashboard、/reminders、/vault、/settings；歡迎視窗、使用模板與 Starter Pack 為儀表板上的 modal）
+  ├─ App Router 頁面（/、/auth、/about、/emergency、/dashboard、/vault、/settings；歡迎視窗、使用模板與 Starter Pack 為儀表板上的 modal）
   ├─ Route Handlers /api/**（Zod 驗證 → ownership 檢查 → Drizzle）
   ├─ /api/cron/digest（00:00 UTC）、/api/cron/digest-retry（03:00 UTC），以 CRON_SECRET 保護
   └─ lib/date（純函式：computeStatus、nextDueAfterCompletion、evaluateNode）← 前後端共用
@@ -135,8 +135,8 @@ e2e/                   Playwright
 | 週 | 交付內容 | 學習重點 |
 | :-: | :--- | :--- |
 | 1 | 專案骨架、CI、Docker Postgres、Drizzle schema＋migration、Better Auth Google 登入、**日期引擎＋完整測試** | 重新熟悉 TS／Vitest；第一次寫 schema 與 migration |
-| 2 | 提醒 API（CRUD、完成、復原、停用、重新啟用、刪除）＋清單與抽屜表單 | REST 設計、交易、ownership 驗證、TanStack Query 樂觀更新 |
-| 3 | 儀表板（列出全部進行中提醒、依狀態分組排序）、歡迎視窗、使用模板（模板包＋單一模板）、Starter Pack（modal 內 4 題引導、勾選確認、批次建立防連點）、「待設定」區與逐項設定 | idempotency、內容驅動 UI |
+| 2 | 提醒 API（CRUD、完成、復原、停用、重新啟用、刪除）＋儀表板清單（依狀態分組、搜尋與篩選）與抽屜表單 | REST 設計、交易、ownership 驗證、TanStack Query 樂觀更新 |
+| 3 | 歡迎視窗、使用模板（模板包＋單一模板）、Starter Pack（modal 內 4 題引導、勾選確認、批次建立防連點）、建立結果橫幅與逐項設定 | idempotency、內容驅動 UI |
 | 4 | 每日摘要排程、React Email 模板、寄送紀錄、通知設定頁、站內失敗提示 | 冪等排程、外部服務整合、cron 安全 |
 | 5 | 緊急手冊（Markdown 內容、步驟卡片）＋PWA 離線、Life Vault 最小版 | Service Worker 生命週期、cache 策略 |
 | 6 | 帳號刪除、a11y 檢查（axe＋鍵盤巡覽）、Playwright E2E、部署、README 展示（截圖、架構圖、排程時序圖） | 收尾與文件 |
