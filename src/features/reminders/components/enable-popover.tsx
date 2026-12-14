@@ -1,15 +1,14 @@
-import { useId, useState, type SubmitEvent } from "react";
+import { useId, useState, type ReactNode, type SubmitEvent } from "react";
 
 import { FieldError, FormField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   Popover,
+  PopoverAnchor,
   PopoverContent,
   PopoverTitle,
-  PopoverTrigger,
 } from "@/components/ui/popover";
-import { useTransientOpen } from "@/hooks/use-transient-open";
 import { computeStatus, todayInTaipei, type CalendarDay } from "@/lib/date";
 
 import { calendarDaySchema } from "../schemas";
@@ -28,10 +27,18 @@ interface EnableProps {
  * next due date has to be confirmed first (US-08-AC3, US-09-AC2).
  */
 export function EnablePopover({
-  disabled,
+  open,
+  onOpenChange,
+  onCloseAutoFocus,
+  children,
   ...props
-}: EnableProps & { disabled: boolean }) {
-  const [open, setOpen] = useTransientOpen();
+}: EnableProps & {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onCloseAutoFocus: (event: Event) => void;
+  /** The element to open next to. */
+  children: ReactNode;
+}) {
   const titleId = useId();
   const action = props.item.lifecycle === "completed" ? "重新開啟" : "重新啟用";
 
@@ -39,15 +46,18 @@ export function EnablePopover({
     <Popover
       open={open}
       // Closing while it is being saved would hide the outcome.
-      onOpenChange={(next) => !props.pending && setOpen(next)}
+      onOpenChange={(next) => !props.pending && onOpenChange(next)}
     >
-      <PopoverTrigger asChild>
-        <Button variant="outline" disabled={disabled}>
-          {action}
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent align="start" aria-labelledby={titleId} className="p-4">
-        <PopoverTitle id={titleId}>{action}</PopoverTitle>
+      <PopoverAnchor asChild>{children}</PopoverAnchor>
+      <PopoverContent
+        align="end"
+        aria-labelledby={titleId}
+        className="p-4"
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
+        <PopoverTitle id={titleId} className="wrap-anywhere">
+          {action}「{props.item.title}」
+        </PopoverTitle>
         {/* Mounted only while open, so it starts afresh every time. */}
         <EnableForm {...props} action={action} />
       </PopoverContent>

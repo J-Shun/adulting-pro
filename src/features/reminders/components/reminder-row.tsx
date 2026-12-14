@@ -8,6 +8,7 @@ import { scheduleSummary } from "../labels";
 import type { ReminderDto } from "../types";
 import type { CompleteVariables } from "../use-complete-reminder";
 import { CompletePopover } from "./complete-popover";
+import { ReminderMenu } from "./reminder-menu";
 import { StatusBadge } from "./status-badge";
 
 /** One reminder in the list (UI spec 4.1). Renders an <li>. */
@@ -18,6 +19,7 @@ export function ReminderRow({
   onView,
   onEdit,
   onComplete,
+  onLifecycleChange,
 }: {
   item: ReminderDto;
   today: CalendarDay;
@@ -28,6 +30,8 @@ export function ReminderRow({
   onView: (item: ReminderDto, button: HTMLButtonElement) => void;
   onEdit: (item: ReminderDto, button: HTMLButtonElement) => void;
   onComplete: (variables: CompleteVariables) => void;
+  /** Just before disabling, enabling or deleting shows in the list. */
+  onLifecycleChange: (id: string, action: "change" | "undo") => void;
 }) {
   const action = item.status.status === "needs_setup" ? "設定" : "編輯";
   const EmailIcon = item.emailEnabled ? MailIcon : MailXIcon;
@@ -36,10 +40,10 @@ export function ReminderRow({
   return (
     <li
       data-reminder-row={item.id}
-      className="flex flex-wrap items-start justify-between gap-3 rounded-xl border bg-card p-4 text-card-foreground"
+      className="flex flex-col gap-2 rounded-xl border bg-card p-4 text-card-foreground"
     >
-      <div className="flex min-w-0 flex-1 basis-64 flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           {/* Takes the focus when the row before it moves away
               (useListFocus). The button inside does not: pressing Enter once
               too often would open the panel. */}
@@ -62,6 +66,13 @@ export function ReminderRow({
           </h3>
           <StatusBadge status={item.status} />
         </div>
+        <ReminderMenu
+          item={item}
+          leadDaysDefault={leadDaysDefault}
+          onChange={onLifecycleChange}
+        />
+      </div>
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
           {item.nextDueDate !== null && (
             <span className="text-foreground">
@@ -77,23 +88,23 @@ export function ReminderRow({
             <span className="sr-only">{emailText}</span>
           </span>
         </div>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        {item.lifecycle === "active" && (
-          <CompletePopover
-            item={item}
-            leadDaysDefault={leadDaysDefault}
-            onComplete={onComplete}
-          />
-        )}
-        <Button
-          variant="outline"
-          data-reminder-id={item.id}
-          aria-label={`${action}「${item.title}」`}
-          onClick={(event) => onEdit(item, event.currentTarget)}
-        >
-          {action}
-        </Button>
+        <div className="ml-auto flex items-center gap-2">
+          {item.lifecycle === "active" && (
+            <CompletePopover
+              item={item}
+              leadDaysDefault={leadDaysDefault}
+              onComplete={onComplete}
+            />
+          )}
+          <Button
+            variant="outline"
+            data-reminder-id={item.id}
+            aria-label={`${action}「${item.title}」`}
+            onClick={(event) => onEdit(item, event.currentTarget)}
+          >
+            {action}
+          </Button>
+        </div>
       </div>
     </li>
   );

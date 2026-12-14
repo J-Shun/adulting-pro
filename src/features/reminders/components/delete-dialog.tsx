@@ -7,41 +7,36 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { useTransientOpen } from "@/hooks/use-transient-open";
 
 import type { ReminderDto } from "../types";
 
-/** The delete button, which asks before it deletes (UI spec 4.2). */
+/** Asks before it deletes (UI spec 4.2). */
 export function DeleteDialog({
+  open,
+  onOpenChange,
+  onCloseAutoFocus,
   item,
-  disabled,
   pending,
   error,
   onDelete,
 }: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onCloseAutoFocus: (event: Event) => void;
   item: ReminderDto;
-  disabled: boolean;
   pending: boolean;
   error: string | undefined;
   onDelete: () => void;
 }) {
-  const [open, setOpen] = useTransientOpen();
-
   return (
     <AlertDialog
       open={open}
       // Closing while it is being deleted would hide the outcome.
-      onOpenChange={(next) => !pending && setOpen(next)}
+      onOpenChange={(next) => !pending && onOpenChange(next)}
     >
-      <AlertDialogTrigger asChild>
-        <Button variant="destructive" disabled={disabled}>
-          刪除
-        </Button>
-      </AlertDialogTrigger>
-      <AlertDialogContent>
+      <AlertDialogContent onCloseAutoFocus={onCloseAutoFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle className="wrap-anywhere">
             要刪除「{item.title}」嗎？

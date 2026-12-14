@@ -68,7 +68,6 @@ export function RemindersView({
 
   function openDrawer(item: ReminderDto | null, opener: HTMLElement) {
     openerRef.current = opener;
-    focus.forgetPlace();
     setHiddenSave(null);
     setDrawer(({ session }) => ({ open: true, session: session + 1, item }));
   }
@@ -79,7 +78,6 @@ export function RemindersView({
 
   function openDetails(item: ReminderDto, opener: HTMLElement) {
     openerRef.current = opener;
-    focus.forgetPlace();
     setDetails({ open: true, item });
   }
 
@@ -212,6 +210,9 @@ export function RemindersView({
                     onView={openDetails}
                     onEdit={openDrawer}
                     onComplete={complete}
+                    onLifecycleChange={(id, action) =>
+                      action === "change" ? focus.keepPlace(id) : focus.goTo(id)
+                    }
                   />
                 ))}
               </ul>
@@ -247,10 +248,8 @@ export function RemindersView({
           closeDrawer();
           setHiddenSave(matchesFilters(saved, filters) ? null : saved);
         }}
-        onLifecycleChange={focus.keepPlace}
         onReturnFocus={() => {
           const opener = openerRef.current;
-          if (!opener?.isConnected && focus.returnToPlace()) return;
           // The change just saved can move the row to another group, which
           // renders a new button, or filter it out altogether.
           const target = opener?.isConnected
