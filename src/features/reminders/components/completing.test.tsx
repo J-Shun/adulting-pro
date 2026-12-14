@@ -217,22 +217,26 @@ describe("when completing fails", () => {
 describe("completing several in a row", () => {
   it("does not let a fresh list undo one that is still on its way", async () => {
     await renderList([rent, insurance]);
+    // Both on their way at once; the first one is answered first.
+    const first = Promise.withResolvers<void>();
+    const second = Promise.withResolvers<void>();
     api.use(
       http.post("/api/reminders/:id/complete", async ({ params }) => {
-        // Both on their way at once; the first one is answered first.
-        await delay(params.id === insurance.id ? 400 : 100);
+        await (params.id === insurance.id ? second : first).promise;
         return undefined; // Falls through to the server above.
       }),
     );
 
     await completeNow("繳房租");
     await completeNow("繳保費");
+    first.resolve();
     await screen.findByText("已完成「繳房租」");
     await act(() => delay(50));
 
     expect(screen.queryByText("已完成「繳保費」")).not.toBeInTheDocument();
     expect(within(group("正常 2 項")).getByText("繳保費")).toBeVisible();
 
+    second.resolve();
     expect(await screen.findByText("已完成「繳保費」")).toBeInTheDocument();
   });
 });
@@ -258,10 +262,11 @@ describe("pressing twice", () => {
   it("does not open the panel again while the request is on its way", async () => {
     const server = await renderList([longOverdue]);
     let calls = 0;
+    const answer = Promise.withResolvers<void>();
     api.use(
       http.post("/api/reminders/:id/complete", async () => {
         calls++;
-        await delay(50);
+        await answer.promise;
         return undefined; // Falls through to the server above.
       }),
     );
@@ -275,6 +280,7 @@ describe("pressing twice", () => {
     await userEvent.keyboard("{Enter}");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
+    answer.resolve();
     await screen.findByText("已完成「繳房租」");
     expect(calls).toBe(1);
     expect(server.items[0]).toMatchObject({ nextDueDate: "2026-02-01" });
