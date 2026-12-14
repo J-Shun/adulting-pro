@@ -6,10 +6,12 @@ import type { ItemStatus } from "@/lib/date";
 
 import type { ReminderDto } from "./types";
 
-export type StatusFilter = "needs_attention" | "all" | ItemStatus["status"];
+export type StatusFilter =
+  "active" | "needs_attention" | "all" | ItemStatus["status"];
 
-/** In the order the menu shows them (UI spec 4.2). */
+/** In the order the menu shows them (UI spec 4.1). */
 export const STATUS_FILTER_LABELS: Record<StatusFilter, string> = {
+  active: "進行中",
   needs_attention: "需處理",
   needs_setup: "待設定",
   overdue: "逾期",
@@ -29,14 +31,15 @@ export interface ReminderFilters {
   keyword: string;
 }
 
+/** Everything in progress. "Clear filters" returns here. */
 export const DEFAULT_FILTERS: ReminderFilters = {
-  status: "needs_attention",
+  status: "active",
   category: "all",
   keyword: "",
 };
 
-/** What "clear filters" sets: everything, not the "needs attention" default. */
-export const NO_FILTERS: ReminderFilters = {
+/** Completed and disabled reminders included. */
+export const SHOW_ALL: ReminderFilters = {
   ...DEFAULT_FILTERS,
   status: "all",
 };
@@ -44,6 +47,9 @@ export const NO_FILTERS: ReminderFilters = {
 function matchesStatus(item: ReminderDto, filter: StatusFilter): boolean {
   const { status } = item.status;
   if (filter === "all") return true;
+  if (filter === "active") {
+    return status !== "completed" && status !== "disabled";
+  }
   if (filter === "needs_attention") {
     return status === "overdue" || status === "due_soon";
   }

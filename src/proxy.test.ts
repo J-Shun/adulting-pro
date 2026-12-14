@@ -40,8 +40,7 @@ describe("proxy", () => {
 
   it.each([
     "/dashboard",
-    "/reminders",
-    "/reminders/some-id",
+    "/dashboard/anything",
     "/vault",
     "/settings",
     "/settings/account",

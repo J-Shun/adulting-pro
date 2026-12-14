@@ -21,7 +21,6 @@ function listFails() {
   api.use(http.get("/api/reminders", () => HttpResponse.error()));
 }
 
-// Visible under the default "needs attention" filter.
 function overdue(title: string) {
   return reminderDto({ title, status: { status: "overdue", daysOverdue: 1 } });
 }
@@ -87,44 +86,67 @@ describe("RemindersView loading states", () => {
   });
 });
 
-describe("RemindersView filters", () => {
-  it("starts with what needs attention and switches status", async () => {
+describe("RemindersView groups", () => {
+  it("US-23-AC1 lists every reminder in progress, however far away", async () => {
     listReturns([
+      reminderDto({ title: "換護照", status: { status: "needs_setup" } }),
       overdue("繳房租"),
       reminderDto({
         title: "報稅",
-        status: { status: "normal", daysLeft: 99 },
+        status: { status: "normal", daysLeft: 183 },
       }),
     ]);
     renderWithQuery(<RemindersView leadDaysDefault={7} />);
 
-    expect(await screen.findByText("繳房租")).toBeInTheDocument();
-    expect(screen.getByLabelText("狀態")).toHaveDisplayValue("需處理");
-    expect(screen.queryByText("報稅")).not.toBeInTheDocument();
-
-    await userEvent.selectOptions(screen.getByLabelText("狀態"), "正常");
-
-    expect(screen.getByText("報稅")).toBeInTheDocument();
-    expect(screen.queryByText("繳房租")).not.toBeInTheDocument();
+    const normal = await screen.findByRole("region", { name: "正常 1 項" });
+    expect(within(normal).getByText("報稅")).toBeInTheDocument();
+    expect(
+      screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent),
+    ).toEqual(["待設定 1 項", "逾期 1 項", "正常 1 項"]);
   });
 
-  it("clears to every reminder, not back to the empty default", async () => {
+  it("US-22-AC2 asks to set up items without a date, at the top", async () => {
     listReturns([
+      overdue("繳房租"),
       reminderDto({
-        title: "報稅",
-        status: { status: "normal", daysLeft: 99 },
+        title: "換護照",
+        nextDueDate: null,
+        status: { status: "needs_setup" },
       }),
     ]);
     renderWithQuery(<RemindersView leadDaysDefault={7} />);
 
-    expect(await screen.findByText("沒有符合的項目")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "清除篩選" }));
-
-    expect(screen.getByText("報稅")).toBeInTheDocument();
-    expect(screen.getByLabelText("狀態")).toHaveDisplayValue("全部");
+    const [first] = await screen.findAllByRole("region");
+    expect(first).toHaveAccessibleName("待設定 1 項");
+    expect(
+      within(first!).getByText("尚未設定・不會寄送提醒"),
+    ).toBeInTheDocument();
+    expect(
+      within(first!).getByRole("button", { name: "設定「換護照」" }),
+    ).toBeInTheDocument();
   });
 
-  it("combines category and keyword", async () => {
+  it("US-23-AC4 hides completed and disabled reminders until filtered for", async () => {
+    listReturns([
+      overdue("繳房租"),
+      reminderDto({ title: "退租", status: { status: "completed" } }),
+      reminderDto({ title: "健身房", status: { status: "disabled" } }),
+    ]);
+    renderWithQuery(<RemindersView leadDaysDefault={7} />);
+    await screen.findByText("繳房租");
+    expect(screen.getByRole("listitem")).toHaveTextContent("繳房租");
+
+    const status = screen.getByLabelText("狀態");
+    await userEvent.selectOptions(status, "已完成");
+    expect(screen.getByRole("listitem")).toHaveTextContent("退租");
+
+    await userEvent.selectOptions(status, "已停用");
+    expect(screen.getByRole("listitem")).toHaveTextContent("健身房");
+  });
+});
+
+describe("RemindersView filters", () => {
+  it("combines category and keyword, and clears back to the start", async () => {
     listReturns([
       { ...overdue("繳房租"), category: "居家" },
       { ...overdue("洗冷氣"), category: "居家" },
@@ -135,7 +157,25 @@ describe("RemindersView filters", () => {
 
     await userEvent.selectOptions(screen.getByLabelText("分類"), "居家");
     await userEvent.type(screen.getByLabelText("搜尋"), "洗");
-
     expect(screen.getByRole("listitem")).toHaveTextContent("洗冷氣");
+
+    await userEvent.type(screen.getByLabelText("搜尋"), "衣機");
+    expect(screen.getByText("沒有符合的項目")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "清除篩選" }));
+
+    expect(screen.getAllByRole("listitem")).toHaveLength(3);
+    expect(screen.getByLabelText("狀態")).toHaveDisplayValue("進行中");
+  });
+
+  it("offers the rest when nothing is in progress", async () => {
+    listReturns([
+      reminderDto({ title: "退租", status: { status: "completed" } }),
+    ]);
+    renderWithQuery(<RemindersView leadDaysDefault={7} />);
+
+    expect(await screen.findByText("目前沒有進行中的提醒")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "查看全部" }));
+
+    expect(screen.getByRole("listitem")).toHaveTextContent("退租");
   });
 });

@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { PlusIcon } from "lucide-react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { todayInTaipei } from "@/lib/date";
@@ -12,15 +12,17 @@ import {
   categoriesOf,
   DEFAULT_FILTERS,
   matchesFilters,
-  NO_FILTERS,
+  SHOW_ALL,
+  STATUS_FILTER_LABELS,
 } from "../filters";
+import { groupByStatus } from "../groups";
 import type { ReminderDto } from "../types";
 import { ReminderDrawer } from "./reminder-drawer";
 import { ReminderFilterBar } from "./reminder-filter-bar";
 import { ReminderListSkeleton } from "./reminder-list-skeleton";
 import { ReminderRow } from "./reminder-row";
 
-/** The reminders page below its heading: loading, error, empty and list. */
+/** The dashboard below its heading: loading, error, empty and grouped list. */
 export function RemindersView({
   leadDaysDefault,
 }: {
@@ -35,6 +37,8 @@ export function RemindersView({
   }>({ open: false, session: 0, item: null });
   // The reminder just saved, when the current filters leave it out.
   const [hiddenSave, setHiddenSave] = useState<ReminderDto | null>(null);
+  const id = useId();
+  const containerRef = useRef<HTMLDivElement>(null);
   const openerRef = useRef<HTMLElement>(null);
   const newButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -75,9 +79,15 @@ export function RemindersView({
   const today = todayInTaipei();
   const categories = categoriesOf(items);
   const visible = items.filter((item) => matchesFilters(item, filters));
+  // With the default filters, an empty list means nothing is in progress,
+  // as opposed to a search without a match.
+  const unfiltered =
+    filters.status === DEFAULT_FILTERS.status &&
+    filters.category === DEFAULT_FILTERS.category &&
+    filters.keyword.trim() === "";
 
   return (
-    <div className="flex flex-col gap-4">
+    <div ref={containerRef} className="flex flex-col gap-4">
       <Button
         ref={newButtonRef}
         size="lg"
@@ -107,7 +117,7 @@ export function RemindersView({
               variant="outline"
               onClick={() =>
                 changeFilters({
-                  ...NO_FILTERS,
+                  ...SHOW_ALL,
                   status: hiddenSave.status.status,
                 })
               }
@@ -132,30 +142,50 @@ export function RemindersView({
             onChange={changeFilters}
           />
           <p aria-live="polite" className="text-sm text-muted-foreground">
-            {visible.length === 0
-              ? "沒有符合的項目"
-              : `共 ${visible.length} 項`}
+            {visible.length > 0
+              ? `共 ${visible.length} 項`
+              : unfiltered
+                ? "目前沒有進行中的提醒"
+                : "沒有符合的項目"}
           </p>
-          {visible.length === 0 ? (
+          {visible.length === 0 && (
             <Button
               variant="outline"
               className="self-start"
-              onClick={() => changeFilters(NO_FILTERS)}
+              onClick={() =>
+                changeFilters(unfiltered ? SHOW_ALL : DEFAULT_FILTERS)
+              }
             >
-              清除篩選
+              {unfiltered ? "查看全部" : "清除篩選"}
             </Button>
-          ) : (
-            <ul aria-label="提醒清單" className="flex flex-col gap-3">
-              {visible.map((item) => (
-                <ReminderRow
-                  key={item.id}
-                  item={item}
-                  today={today}
-                  onEdit={openDrawer}
-                />
-              ))}
-            </ul>
           )}
+          {groupByStatus(visible).map((group) => (
+            <section
+              key={group.status}
+              aria-labelledby={`${id}-${group.status}`}
+              className="flex flex-col gap-3 pt-2"
+            >
+              <h2
+                id={`${id}-${group.status}`}
+                className="flex items-baseline gap-2 text-lg font-semibold"
+              >
+                {STATUS_FILTER_LABELS[group.status]}{" "}
+                <span className="text-sm font-normal text-muted-foreground">
+                  {group.items.length} 項
+                </span>
+              </h2>
+              <ul className="flex flex-col gap-3">
+                {group.items.map((item) => (
+                  <ReminderRow
+                    key={item.id}
+                    item={item}
+                    today={today}
+                    onEdit={openDrawer}
+                  />
+                ))}
+              </ul>
+            </section>
+          ))}
         </>
       )}
       <ReminderDrawer
@@ -170,10 +200,15 @@ export function RemindersView({
           setHiddenSave(matchesFilters(saved, filters) ? null : saved);
         }}
         onReturnFocus={() => {
-          // The row that opened the drawer may be gone, filtered out by the
-          // change just saved.
+          // The change just saved can move the row to another group, which
+          // renders a new button, or filter it out altogether.
           const opener = openerRef.current;
-          (opener?.isConnected ? opener : newButtonRef.current)?.focus();
+          const target = opener?.isConnected
+            ? opener
+            : (containerRef.current?.querySelector<HTMLElement>(
+                `[data-reminder-id="${drawer.item?.id}"]`,
+              ) ?? newButtonRef.current);
+          target?.focus();
         }}
       />
     </div>

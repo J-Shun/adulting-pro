@@ -105,7 +105,7 @@ describe("drawer focus", () => {
 });
 
 describe("creating a reminder", () => {
-  it("says where a reminder went that the filter hides", async () => {
+  it("shows a reminder without a date under 待設定", async () => {
     const state = serveReminders();
     const dialog = await openNewForm();
 
@@ -116,6 +116,24 @@ describe("creating a reminder", () => {
     expect(state.bodies).toEqual([
       expect.objectContaining({ title: "洗冷氣", nextDueDate: null }),
     ]);
+    const group = await screen.findByRole("region", { name: "待設定 1 項" });
+    expect(within(group).getByText("洗冷氣")).toBeInTheDocument();
+    expect(screen.queryByText(/已儲存/)).not.toBeInTheDocument();
+  });
+
+  it("says where a reminder went that the filter hides", async () => {
+    serveReminders([
+      reminderDto({ status: { status: "overdue", daysOverdue: 1 } }),
+    ]);
+    renderWithQuery(<RemindersView leadDaysDefault={7} />);
+    await userEvent.selectOptions(await screen.findByLabelText("狀態"), "逾期");
+    await userEvent.click(screen.getByRole("button", { name: "新增提醒" }));
+    const dialog = screen.getByRole("dialog", { name: "新增提醒" });
+
+    await userEvent.type(screen.getByLabelText("名稱（必填）"), "洗冷氣");
+    await save();
+
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
     expect(
       await screen.findByText("已儲存「洗冷氣」，不在目前的篩選中。"),
     ).toBeInTheDocument();
@@ -324,13 +342,39 @@ describe("editing a reminder", () => {
     expect(screen.queryByText(/已儲存/)).not.toBeInTheDocument();
   });
 
-  it("finds another place for the focus when the row is filtered out", async () => {
+  it("follows a reminder that moves to another group with the focus", async () => {
     servePatch((patch) => ({
       ...rent,
       ...patch,
       status: { status: "normal", daysLeft: 99 },
     }));
     const dialog = await openEditForm();
+    const date = screen.getByLabelText("下一次到期日");
+    await userEvent.clear(date);
+    await userEvent.type(date, "2026-06-30");
+    await save();
+
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    const group = screen.getByRole("region", { name: "正常 1 項" });
+    await waitFor(() =>
+      expect(
+        within(group).getByRole("button", { name: "編輯「繳房租」" }),
+      ).toHaveFocus(),
+    );
+  });
+
+  it("finds another place for the focus when the row is filtered out", async () => {
+    servePatch((patch) => ({
+      ...rent,
+      ...patch,
+      status: { status: "normal", daysLeft: 99 },
+    }));
+    renderWithQuery(<RemindersView leadDaysDefault={7} />);
+    await userEvent.selectOptions(await screen.findByLabelText("狀態"), "逾期");
+    await userEvent.click(
+      screen.getByRole("button", { name: "編輯「繳房租」" }),
+    );
+    const dialog = screen.getByRole("dialog", { name: "編輯提醒" });
     const date = screen.getByLabelText("下一次到期日");
     await userEvent.clear(date);
     await userEvent.type(date, "2026-06-30");

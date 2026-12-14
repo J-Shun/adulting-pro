@@ -4,9 +4,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## How to work with me
 
-- I'm relearning after a year away and want to understand every change. Work in small steps; after each step, stop, explain what you did and why, and wait for my confirmation before continuing.
-- Before writing code for a task, show a short plan first.
-- Never commit, push or open a PR unless I ask. When I ask, propose a Conventional Commits message.
+- Before writing code for a task, show a short plan first, including the decisions that are mine to make: explain each option through what a user would do and see, and recommend one. Wait for my approval.
+- Once I approve the plan, do all the steps without stopping. Work on a feature branch, one small Conventional Commit per step, and only commit when lint, typecheck, format:check and test:coverage pass. Push the branch when everything is done. I open and merge the PR myself.
+- Stop and ask midway only when something changes what users see and the specs don't cover it, affects data or privacy, goes beyond the approved scope, or needs a package that wasn't in the plan. Decide smaller things yourself and list them at the end.
+- Finish with a short summary: what was done, the decisions you made, test results, what wasn't tested, how to check it locally, and a PR description in Traditional Chinese.
+- I'm relearning after a year away and still want to understand the code. Point out up to 3 parts most worth studying, and explain them with concrete examples when I ask.
+- Outside an approved plan, don't commit or push unless I ask.
 - Reply in Traditional Chinese (Taiwan). Code, identifiers and commit messages stay in English.
 
 ## Project state
