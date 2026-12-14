@@ -1,17 +1,26 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { todayInTaipei } from "@/lib/date";
 
 import { remindersQuery } from "../api";
+import {
+  categoriesOf,
+  DEFAULT_FILTERS,
+  matchesFilters,
+  NO_FILTERS,
+} from "../filters";
+import { ReminderFilterBar } from "./reminder-filter-bar";
 import { ReminderListSkeleton } from "./reminder-list-skeleton";
 import { ReminderRow } from "./reminder-row";
 
 /** The reminders page below its heading: loading, error, empty and list. */
 export function RemindersView() {
   const { data: items, error, isFetching, refetch } = useQuery(remindersQuery);
+  const [filters, setFilters] = useState(DEFAULT_FILTERS);
 
   if (items === undefined) {
     if (error === null) return <ReminderListSkeleton />;
@@ -26,6 +35,7 @@ export function RemindersView() {
   }
 
   const today = todayInTaipei();
+  const visible = items.filter((item) => matchesFilters(item, filters));
 
   return (
     <div className="flex flex-col gap-4">
@@ -46,11 +56,33 @@ export function RemindersView() {
           </p>
         </div>
       ) : (
-        <ul aria-label="提醒清單" className="flex flex-col gap-3">
-          {items.map((item) => (
-            <ReminderRow key={item.id} item={item} today={today} />
-          ))}
-        </ul>
+        <>
+          <ReminderFilterBar
+            filters={filters}
+            categories={categoriesOf(items)}
+            onChange={setFilters}
+          />
+          <p aria-live="polite" className="text-sm text-muted-foreground">
+            {visible.length === 0
+              ? "沒有符合的項目"
+              : `共 ${visible.length} 項`}
+          </p>
+          {visible.length === 0 ? (
+            <Button
+              variant="outline"
+              className="self-start"
+              onClick={() => setFilters(NO_FILTERS)}
+            >
+              清除篩選
+            </Button>
+          ) : (
+            <ul aria-label="提醒清單" className="flex flex-col gap-3">
+              {visible.map((item) => (
+                <ReminderRow key={item.id} item={item} today={today} />
+              ))}
+            </ul>
+          )}
+        </>
       )}
     </div>
   );
