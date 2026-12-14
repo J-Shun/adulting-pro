@@ -69,12 +69,13 @@ export function completeReminder(
   });
 }
 
-/** The item's most recent completion, or null if it was never completed. */
-export async function latestLogOf(
-  item: MaintenanceItem,
-  executor: Tx | typeof db = db,
-): Promise<MaintenanceLog | null> {
-  const [log] = await executor
+/**
+ * The item's completions, latest first. That is the order they were entered
+ * in, not their completion dates: undo takes back the last thing the user
+ * did, which may have been filling in an older date.
+ */
+function logsOf(item: MaintenanceItem, executor: Tx | typeof db) {
+  return executor
     .select()
     .from(maintenanceLogs)
     .where(
@@ -83,8 +84,22 @@ export async function latestLogOf(
         eq(maintenanceLogs.userId, item.userId),
       ),
     )
-    .orderBy(desc(maintenanceLogs.createdAt), desc(maintenanceLogs.id))
-    .limit(1);
+    .orderBy(desc(maintenanceLogs.createdAt), desc(maintenanceLogs.id));
+}
+
+/** The item's whole completion history, latest first. */
+export async function listLogs(
+  item: MaintenanceItem,
+): Promise<MaintenanceLog[]> {
+  return logsOf(item, db);
+}
+
+/** The item's most recent completion, or null if it was never completed. */
+export async function latestLogOf(
+  item: MaintenanceItem,
+  executor: Tx | typeof db = db,
+): Promise<MaintenanceLog | null> {
+  const [log] = await logsOf(item, executor).limit(1);
   return log ?? null;
 }
 

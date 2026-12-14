@@ -55,6 +55,15 @@ export interface CompleteReminderResponse {
   log: ReminderLogDto;
 }
 
+/** GET /api/reminders/[id]/logs */
+export interface ReminderLogsResponse {
+  /** Latest first. */
+  logs: ReminderLogDto[];
+  // Whether the first log can be undone (see ReminderDetailResponse). The
+  // others never can.
+  canUndo: boolean;
+}
+
 /** GET /api/reminders/[id] */
 export interface ReminderDetailResponse {
   item: ReminderDto;
