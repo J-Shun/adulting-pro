@@ -22,7 +22,7 @@ import type { ReminderDto, ReminderLogDto } from "./types";
  */
 export function canReplaceNextDue(
   item: DateEngineItem,
-  next: CompletionResult,
+  next: Pick<ReminderDto, "lifecycle" | "nextDueDate">,
   today: CalendarDay,
 ): boolean {
   return (
@@ -31,6 +31,22 @@ export function canReplaceNextDue(
     next.nextDueDate !== null &&
     next.nextDueDate < today
   );
+}
+
+/** Why `nextDueDate` cannot replace the computed date, or null if it can. */
+export function nextDueProblem(
+  item: DateEngineItem,
+  next: Pick<ReminderDto, "lifecycle" | "nextDueDate">,
+  nextDueDate: CalendarDay,
+  today: CalendarDay,
+): string | null {
+  if (!canReplaceNextDue(item, next, today)) {
+    return "只有下一期仍逾期時，才能修改下一次到期日";
+  }
+  // Otherwise the period just completed would be due again.
+  return item.nextDueDate !== null && nextDueDate <= item.nextDueDate
+    ? "下一次到期日要晚於這次的到期日"
+    : null;
 }
 
 /**

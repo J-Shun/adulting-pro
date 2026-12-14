@@ -189,6 +189,7 @@ export function RemindersView({
                     key={item.id}
                     item={item}
                     today={today}
+                    leadDaysDefault={leadDaysDefault}
                     onEdit={openDrawer}
                     onComplete={complete}
                   />

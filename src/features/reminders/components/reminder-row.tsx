@@ -14,11 +14,13 @@ import { StatusBadge } from "./status-badge";
 export function ReminderRow({
   item,
   today,
+  leadDaysDefault,
   onEdit,
   onComplete,
 }: {
   item: ReminderDto;
   today: CalendarDay;
+  leadDaysDefault: number;
   /** Gets the button too, so the focus can return to it. If the row moves
    *  to another group meanwhile, its data-reminder-id finds the new one. */
   onEdit: (item: ReminderDto, button: HTMLButtonElement) => void;
@@ -63,7 +65,11 @@ export function ReminderRow({
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {item.lifecycle === "active" && (
-          <CompleteActions item={item} onComplete={onComplete} />
+          <CompleteActions
+            item={item}
+            leadDaysDefault={leadDaysDefault}
+            onComplete={onComplete}
+          />
         )}
         <Button
           variant="outline"

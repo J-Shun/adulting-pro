@@ -8,13 +8,16 @@ import {
   useIsChanging,
   type CompleteVariables,
 } from "../use-complete-reminder";
+import { CompleteOnDatePopover } from "./complete-on-date-popover";
 
-/** The "complete" button of a reminder in progress (UI spec 4.2). */
+/** "Complete" and "change date" for a reminder in progress (UI spec 4.2). */
 export function CompleteActions({
   item,
+  leadDaysDefault,
   onComplete,
 }: {
   item: ReminderDto;
+  leadDaysDefault: number;
   onComplete: (variables: CompleteVariables) => void;
 }) {
   const changing = useIsChanging(item.id);
@@ -39,21 +42,29 @@ export function CompleteActions({
   }
 
   return (
-    <Button
-      aria-label={`完成「${item.title}」`}
-      // Not `disabled`, which would drop the keyboard focus.
-      aria-disabled={changing}
-      className="aria-disabled:opacity-50"
-      onClick={(event) => {
-        // The second click of a double click (detail 2). The first one moved
-        // this reminder away and may have put another one under the pointer,
-        // which nobody meant to complete.
-        if (changing || event.detail > 1) return;
-        onComplete({ item });
-      }}
-    >
-      <CheckIcon aria-hidden />
-      完成
-    </Button>
+    <div className="flex items-center gap-2">
+      <Button
+        aria-label={`完成「${item.title}」`}
+        // Not `disabled`, which would drop the keyboard focus.
+        aria-disabled={changing}
+        className="aria-disabled:opacity-50"
+        onClick={(event) => {
+          // The second click of a double click (detail 2). The first one moved
+          // this reminder away and may have put another one under the pointer,
+          // which nobody meant to complete.
+          if (changing || event.detail > 1) return;
+          onComplete({ item });
+        }}
+      >
+        <CheckIcon aria-hidden />
+        完成
+      </Button>
+      <CompleteOnDatePopover
+        item={item}
+        leadDaysDefault={leadDaysDefault}
+        disabled={changing}
+        onComplete={onComplete}
+      />
+    </div>
   );
 }

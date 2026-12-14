@@ -8,7 +8,7 @@ import { ApiError } from "@/lib/api/http";
 import { canComplete, todayInTaipei, type CalendarDay } from "@/lib/date";
 
 import type { Completion } from "../schemas";
-import { canReplaceNextDue, completionResult } from "../transitions";
+import { completionResult, nextDueProblem } from "../transitions";
 import { changeReminder, updateReminderRow, type Tx } from "./queries";
 
 type MaintenanceItem = typeof maintenanceItems.$inferSelect;
@@ -46,13 +46,9 @@ export function completeReminder(
     ) {
       throw new ApiError("conflict", "這個項目的到期日已經變更，請重新確認");
     }
-    const computed = completionResult(current, { completedOn });
     if (nextDueDate !== undefined) {
-      const problem = !canReplaceNextDue(current, computed, today)
-        ? "只有下一期仍逾期時，才能修改下一次到期日"
-        : current.nextDueDate !== null && nextDueDate <= current.nextDueDate
-          ? "下一次到期日要晚於這次的到期日"
-          : null;
+      const computed = completionResult(current, { completedOn });
+      const problem = nextDueProblem(current, computed, nextDueDate, today);
       if (problem !== null) {
         throw new ApiError("validation_failed", "輸入內容有誤", {
           fieldErrors: { nextDueDate: [problem] },
