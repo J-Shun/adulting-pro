@@ -219,6 +219,7 @@ export function RemindersView({
           closeDrawer();
           undo(variables);
         }}
+        onLifecycleChange={focus.keepPlace}
         onReturnFocus={() => {
           const opener = openerRef.current;
           if (!opener?.isConnected && focus.returnToPlace()) return;

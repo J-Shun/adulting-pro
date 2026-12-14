@@ -12,9 +12,10 @@ import {
 import { useMediaQuery } from "@/hooks/use-media-query";
 
 import type { ReminderDto } from "../types";
-import type {
-  CompleteVariables,
-  UndoVariables,
+import {
+  useIsChanging,
+  type CompleteVariables,
+  type UndoVariables,
 } from "../use-complete-reminder";
 import { useSaveReminder } from "../use-save-reminder";
 import { ReminderDrawerActions } from "./reminder-drawer-actions";
@@ -35,6 +36,7 @@ export function ReminderDrawer({
   onSaved,
   onComplete,
   onUndo,
+  onLifecycleChange,
   onReturnFocus,
 }: {
   open: boolean;
@@ -49,15 +51,18 @@ export function ReminderDrawer({
   /** Both close the drawer: it would keep the focus away from the toast. */
   onComplete: (variables: CompleteVariables) => void;
   onUndo: (variables: UndoVariables) => void;
+  /** Just before disabling, enabling or deleting shows in the list. */
+  onLifecycleChange: (id: string) => void;
   /** Called once the drawer is gone, to put the focus back on the page. */
   onReturnFocus: () => void;
 }) {
   const wide = useMediaQuery("(min-width: 48rem)");
   const save = useSaveReminder();
+  const changing = useIsChanging(item?.id ?? "");
 
-  // Closing mid-save would hide the outcome, so wait for it.
+  // Closing in the middle of a change would hide the outcome, so wait for it.
   const close = () => {
-    if (!save.isPending) onClose();
+    if (!save.isPending && !changing) onClose();
   };
 
   return (
@@ -102,6 +107,8 @@ export function ReminderDrawer({
                 saving={saving}
                 onComplete={onComplete}
                 onUndo={onUndo}
+                onChange={onLifecycleChange}
+                onDone={onClose}
               />
             )
           }

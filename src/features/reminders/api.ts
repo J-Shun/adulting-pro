@@ -7,6 +7,7 @@ import { apiFetch } from "@/lib/api/client";
 import type {
   CompleteReminderInput,
   CreateReminderInput,
+  EnableReminderInput,
   UndoCompletionInput,
   UpdateReminderInput,
 } from "./schemas";
@@ -78,6 +79,30 @@ export async function undoCompletion(
     { method: "POST", body: input },
   );
   return item;
+}
+
+export async function disableReminder(id: string): Promise<ReminderDto> {
+  const { item } = await apiFetch<ReminderResponse>(
+    `/api/reminders/${id}/disable`,
+    { method: "POST" },
+  );
+  return item;
+}
+
+/** Re-enables a disabled reminder, or reopens a completed one-time one. */
+export async function enableReminder(
+  id: string,
+  input: EnableReminderInput,
+): Promise<ReminderDto> {
+  const { item } = await apiFetch<ReminderResponse>(
+    `/api/reminders/${id}/enable`,
+    { method: "POST", body: input },
+  );
+  return item;
+}
+
+export function deleteReminder(id: string): Promise<void> {
+  return apiFetch(`/api/reminders/${id}`, { method: "DELETE" });
 }
 
 export async function updateReminder(
