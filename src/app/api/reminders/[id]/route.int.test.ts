@@ -9,6 +9,8 @@ import {
   maintenanceLogs,
 } from "@/db/schema";
 import type { CreateReminderInput } from "@/features/reminders/schemas";
+import { completeReminder } from "@/features/reminders/server/completion";
+import { enableReminder } from "@/features/reminders/server/lifecycle";
 import type { ReminderResponse } from "@/features/reminders/types";
 import {
   apiRequest,
@@ -17,7 +19,7 @@ import {
   routeContext,
 } from "@/test/api/test-requests";
 import { signInAsNewUser, signOut } from "@/test/api/test-session";
-import { freezeToday } from "@/test/api/test-today";
+import { freezeToday, TODAY } from "@/test/api/test-today";
 import { itemOf, storedItem, storedLogs } from "@/test/db/test-reminders";
 
 import { DELETE, GET, PATCH } from "./route";
@@ -212,6 +214,54 @@ describe("PATCH /api/reminders/[id]", () => {
     });
 
     expect(updated).toMatchObject({ kind: "one_time", intervalValue: null });
+  });
+
+  it("makes a completed item recurring only after it is reopened", async () => {
+    const owner = await signInAsNewUser();
+    const created = await itemOf(owner, {
+      title: "換護照",
+      nextDueDate: "2026-04-20",
+    });
+    const { item } = await completeReminder(owner.id, created.id, {
+      completedOn: TODAY,
+      expectedDueDate: undefined,
+    });
+    const everyTenYears = {
+      kind: "recurring",
+      recurrenceMode: "fixed_due_date",
+      intervalValue: 10,
+      intervalUnit: "year",
+    };
+
+    const response = await patch(item.id, everyTenYears);
+
+    expect(response.status).toBe(409);
+    expect((await errorOf(response)).message).toContain("重新開啟");
+    expect(await storedItem(item.id)).toEqual(item);
+
+    await enableReminder(owner.id, item.id, "2036-04-20");
+    expect(await patched(item.id, everyTenYears)).toMatchObject({
+      kind: "recurring",
+      lifecycle: "active",
+      status: { status: "normal" },
+      canComplete: true,
+    });
+  });
+
+  it("still edits the other fields of a completed item, even when the form sends its kind", async () => {
+    const owner = await signInAsNewUser();
+    const item = await itemOf(owner, { title: "換護照", nextDueDate: TODAY });
+    await completeReminder(owner.id, item.id, {
+      completedOn: TODAY,
+      expectedDueDate: undefined,
+    });
+
+    expect(
+      await patched(item.id, { kind: "one_time", note: "新護照在抽屜" }),
+    ).toMatchObject({
+      note: "新護照在抽屜",
+      status: { status: "completed" },
+    });
   });
 
   it("does not change the lifecycle", async () => {
