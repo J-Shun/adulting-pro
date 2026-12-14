@@ -1,13 +1,14 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
+import { endSession } from "@/lib/end-session";
 
 export function SignOutButton() {
-  const router = useRouter();
+  const queryClient = useQueryClient();
   const [pending, setPending] = useState(false);
 
   async function handleClick() {
@@ -20,12 +21,7 @@ export function SignOutButton() {
       return;
     }
 
-    // TODO: queryClient.clear() once TanStack Query is added, so no personal
-    // data stays in browser memory after sign-out.
-    router.push("/");
-    // Drops the client router cache, so pressing Back does not show the
-    // signed-in dashboard from memory.
-    router.refresh();
+    endSession(queryClient, "/");
   }
 
   return (
