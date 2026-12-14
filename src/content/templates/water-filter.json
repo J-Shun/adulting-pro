@@ -1,0 +1,22 @@
+{
+  "id": "water-filter",
+  "title": "濾水器濾芯更換",
+  "category": "居家",
+  "schedule": {
+    "kind": "recurring",
+    "recurrenceMode": "completion_based",
+    "interval": {
+      "value": 6,
+      "unit": "month"
+    }
+  },
+  "leadDays": 7,
+  "basis": "每 6 個月只是預設值，請改成你的機型標示的更換週期。標準檢驗局提醒應依廠商標示定期更換指定濾心，以維持水質。",
+  "sources": [
+    {
+      "name": "標準檢驗局：濾（淨）水器檢測結果",
+      "url": "https://www.bsmi.gov.tw/wSite/ct?ctNode=9689&mp=1&xItem=120970"
+    }
+  ],
+  "verifiedAt": "2026-12-14"
+}

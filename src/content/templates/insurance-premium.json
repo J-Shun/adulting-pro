@@ -1,0 +1,19 @@
+{
+  "id": "insurance-premium",
+  "title": "保費繳納",
+  "category": "繳費與稅務",
+  "schedule": {
+    "kind": "recurring",
+    "recurrenceMode": "fixed_due_date",
+    "interval": null
+  },
+  "leadDays": 7,
+  "basis": "繳費週期與日期依保單為準，例如半年繳可設為每 6 個月。名稱可改成保單簡稱，不需要記錄保單號碼。\n人壽保險的保費到期未繳，除契約另有約定外，經催告送達後超過 30 日仍未繳，契約會停止效力。其他保險請看保單條款。",
+  "sources": [
+    {
+      "name": "保險法第 116 條",
+      "url": "https://law.moj.gov.tw/LawClass/LawSingle.aspx?pcode=G0390002&flno=116"
+    }
+  ],
+  "verifiedAt": "2026-12-14"
+}

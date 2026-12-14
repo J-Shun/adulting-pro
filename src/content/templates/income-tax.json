@@ -1,0 +1,34 @@
+{
+  "id": "income-tax",
+  "title": "確認當年度綜所稅申報資訊",
+  "category": "繳費與稅務",
+  "schedule": {
+    "kind": "recurring",
+    "recurrenceMode": "fixed_due_date",
+    "interval": {
+      "value": 1,
+      "unit": "year"
+    },
+    "firstDue": {
+      "month": 5,
+      "day": 1
+    }
+  },
+  "leadDays": 0,
+  "basis": "每年 5 月開始申報前一年度的綜合所得稅。實際申報期間可能因假日或公告調整，之後每年請重新確認。",
+  "taxFiling": {
+    "start": "2026-05-01",
+    "end": "2026-06-01",
+    "source": {
+      "name": "財政部：114 年度所得稅結算申報期間",
+      "url": "https://www.mof.gov.tw/singlehtml/384fb3077bb349ea973e7fc6f13b6974?cntId=7a895732758945b8a1b80995c9ebc87b"
+    }
+  },
+  "sources": [
+    {
+      "name": "財政部電子申報繳稅服務網",
+      "url": "https://tax.nat.gov.tw/"
+    }
+  ],
+  "verifiedAt": "2026-12-14"
+}

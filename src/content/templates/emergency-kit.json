@@ -1,0 +1,26 @@
+{
+  "id": "emergency-kit",
+  "title": "避難包與緊急照明電池檢查",
+  "category": "居家",
+  "schedule": {
+    "kind": "recurring",
+    "recurrenceMode": "completion_based",
+    "interval": {
+      "value": 6,
+      "unit": "month"
+    }
+  },
+  "leadDays": 7,
+  "basis": "消防署建議每半年檢查一次避難包，確認物品沒有損壞、遺漏或過期。\n緊急照明的電池可以一起檢查；更換時間沒有統一規定，依包裝上的效期與製造商說明。",
+  "sources": [
+    {
+      "name": "內政部消防署：準備緊急避難包",
+      "url": "https://www.nfa.gov.tw/pro/index.php?code=list&flag=detail&ids=113&article_id=14926"
+    },
+    {
+      "name": "全民安全指引：緊急避難包",
+      "url": "https://prepare.mnd.gov.tw/emergency-supplies/go-bag"
+    }
+  ],
+  "verifiedAt": "2026-12-14"
+}

@@ -1,0 +1,26 @@
+{
+  "id": "passport",
+  "title": "護照效期",
+  "category": "證件與卡片",
+  "schedule": {
+    "kind": "recurring",
+    "recurrenceMode": "completion_based",
+    "interval": {
+      "value": 10,
+      "unit": "year"
+    }
+  },
+  "leadDays": 365,
+  "basis": "普通護照效期最長 10 年，未滿 14 歲最長 5 年，請以護照上的效期截止日為準。\n多數國家要求入境時護照效期還有 6 個月以上，出國前請先確認目的地的規定。\n只需要記錄日期，不需要記錄護照號碼。",
+  "sources": [
+    {
+      "name": "護照條例第 11 條",
+      "url": "https://law.moj.gov.tw/LawClass/LawSingle.aspx?pcode=E0030001&flno=11"
+    },
+    {
+      "name": "外交部領事事務局：出國前檢查護照效期",
+      "url": "https://www.boca.gov.tw/cp-56-3012-9e168-1.html"
+    }
+  ],
+  "verifiedAt": "2026-12-14"
+}

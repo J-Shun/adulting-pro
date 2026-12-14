@@ -1,0 +1,14 @@
+{
+  "id": "car-maintenance",
+  "title": "汽車保養",
+  "category": "車輛",
+  "schedule": {
+    "kind": "recurring",
+    "recurrenceMode": "completion_based",
+    "interval": null
+  },
+  "leadDays": 14,
+  "basis": "週期依車主手冊的里程或月數，以先到者為準。常跑短程、塞車等使用情況可能需要更頻繁，請依製造商或保養廠建議。",
+  "sources": [],
+  "verifiedAt": "2026-12-14"
+}
