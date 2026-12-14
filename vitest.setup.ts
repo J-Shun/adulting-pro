@@ -7,3 +7,16 @@ import { afterEach } from "vitest";
 afterEach(() => {
   cleanup();
 });
+
+// jsdom has no layout and no matchMedia. Answer "no match" (the phone
+// layout); a test that needs the wide layout replaces it with vi.spyOn.
+if (typeof window !== "undefined") {
+  window.matchMedia ??= (query: string) =>
+    Object.assign(new EventTarget(), {
+      media: query,
+      matches: false,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+    });
+}

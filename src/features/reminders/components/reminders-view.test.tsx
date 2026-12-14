@@ -38,7 +38,7 @@ describe("RemindersView loading states", () => {
         status: { status: "overdue", daysOverdue: 2 },
       }),
     ]);
-    renderWithQuery(<RemindersView />);
+    renderWithQuery(<RemindersView leadDaysDefault={7} />);
 
     expect(screen.getByRole("status")).toHaveTextContent("載入提醒中");
 
@@ -53,7 +53,7 @@ describe("RemindersView loading states", () => {
 
   it("offers a retry when loading fails", async () => {
     listFails();
-    renderWithQuery(<RemindersView />);
+    renderWithQuery(<RemindersView leadDaysDefault={7} />);
 
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("連線失敗");
@@ -67,7 +67,9 @@ describe("RemindersView loading states", () => {
 
   it("keeps the list on screen when a refresh fails", async () => {
     listReturns([overdue("繳房租")]);
-    const { queryClient } = renderWithQuery(<RemindersView />);
+    const { queryClient } = renderWithQuery(
+      <RemindersView leadDaysDefault={7} />,
+    );
     await screen.findByText("繳房租");
 
     listFails();
@@ -79,7 +81,7 @@ describe("RemindersView loading states", () => {
 
   it("invites a first reminder when there are none", async () => {
     listReturns([]);
-    renderWithQuery(<RemindersView />);
+    renderWithQuery(<RemindersView leadDaysDefault={7} />);
 
     expect(await screen.findByText("還沒有任何提醒")).toBeInTheDocument();
   });
@@ -94,7 +96,7 @@ describe("RemindersView filters", () => {
         status: { status: "normal", daysLeft: 99 },
       }),
     ]);
-    renderWithQuery(<RemindersView />);
+    renderWithQuery(<RemindersView leadDaysDefault={7} />);
 
     expect(await screen.findByText("繳房租")).toBeInTheDocument();
     expect(screen.getByLabelText("狀態")).toHaveDisplayValue("需處理");
@@ -113,7 +115,7 @@ describe("RemindersView filters", () => {
         status: { status: "normal", daysLeft: 99 },
       }),
     ]);
-    renderWithQuery(<RemindersView />);
+    renderWithQuery(<RemindersView leadDaysDefault={7} />);
 
     expect(await screen.findByText("沒有符合的項目")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "清除篩選" }));
@@ -128,7 +130,7 @@ describe("RemindersView filters", () => {
       { ...overdue("洗冷氣"), category: "居家" },
       { ...overdue("洗車"), category: "交通" },
     ]);
-    renderWithQuery(<RemindersView />);
+    renderWithQuery(<RemindersView leadDaysDefault={7} />);
     await screen.findByText("繳房租");
 
     await userEvent.selectOptions(screen.getByLabelText("分類"), "居家");

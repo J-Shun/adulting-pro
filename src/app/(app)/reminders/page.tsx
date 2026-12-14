@@ -25,7 +25,7 @@ export default function RemindersPage() {
 
 async function RemindersSection() {
   // Redirects to /auth when there is no valid session.
-  await getCurrentUser();
+  const { leadDaysDefault } = await getCurrentUser();
 
-  return <RemindersView />;
+  return <RemindersView leadDaysDefault={leadDaysDefault} />;
 }

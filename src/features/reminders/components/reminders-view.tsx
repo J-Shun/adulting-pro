@@ -1,7 +1,8 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { PlusIcon } from "lucide-react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { todayInTaipei } from "@/lib/date";
@@ -13,14 +14,51 @@ import {
   matchesFilters,
   NO_FILTERS,
 } from "../filters";
+import type { ReminderDto } from "../types";
+import { ReminderDrawer } from "./reminder-drawer";
 import { ReminderFilterBar } from "./reminder-filter-bar";
 import { ReminderListSkeleton } from "./reminder-list-skeleton";
 import { ReminderRow } from "./reminder-row";
 
 /** The reminders page below its heading: loading, error, empty and list. */
-export function RemindersView() {
+export function RemindersView({
+  leadDaysDefault,
+}: {
+  leadDaysDefault: number;
+}) {
   const { data: items, error, isFetching, refetch } = useQuery(remindersQuery);
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
+  const [drawer, setDrawer] = useState<{
+    open: boolean;
+    session: number;
+    item: ReminderDto | null;
+  }>({ open: false, session: 0, item: null });
+  // The reminder just saved, when the current filters leave it out.
+  const [hiddenSave, setHiddenSave] = useState<ReminderDto | null>(null);
+  const openerRef = useRef<HTMLElement>(null);
+  const newButtonRef = useRef<HTMLButtonElement>(null);
+
+  // Next.js hides a page on navigation instead of unmounting it. Close the
+  // drawer then, so coming back does not show it still open.
+  useLayoutEffect(
+    () => () => setDrawer((current) => ({ ...current, open: false })),
+    [],
+  );
+
+  function openDrawer(item: ReminderDto | null, opener: HTMLElement) {
+    openerRef.current = opener;
+    setHiddenSave(null);
+    setDrawer(({ session }) => ({ open: true, session: session + 1, item }));
+  }
+
+  function closeDrawer() {
+    setDrawer((current) => ({ ...current, open: false }));
+  }
+
+  function changeFilters(next: typeof filters) {
+    setHiddenSave(null);
+    setFilters(next);
+  }
 
   if (items === undefined) {
     if (error === null) return <ReminderListSkeleton />;
@@ -35,10 +73,20 @@ export function RemindersView() {
   }
 
   const today = todayInTaipei();
+  const categories = categoriesOf(items);
   const visible = items.filter((item) => matchesFilters(item, filters));
 
   return (
     <div className="flex flex-col gap-4">
+      <Button
+        ref={newButtonRef}
+        size="lg"
+        className="self-start"
+        onClick={(event) => openDrawer(null, event.currentTarget)}
+      >
+        <PlusIcon aria-hidden />
+        新增提醒
+      </Button>
       {/* A failed refresh keeps the list that is already on screen. */}
       {error !== null && (
         <LoadError
@@ -48,6 +96,27 @@ export function RemindersView() {
           onRetry={() => refetch()}
         />
       )}
+      {/* Always present, so screen readers announce text added later. */}
+      <div role="status" className="empty:hidden">
+        {hiddenSave !== null && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-muted p-4">
+            <p className="wrap-anywhere">
+              已儲存「{hiddenSave.title}」，不在目前的篩選中。
+            </p>
+            <Button
+              variant="outline"
+              onClick={() =>
+                changeFilters({
+                  ...NO_FILTERS,
+                  status: hiddenSave.status.status,
+                })
+              }
+            >
+              查看
+            </Button>
+          </div>
+        )}
+      </div>
       {items.length === 0 ? (
         <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed px-6 py-12 text-center">
           <p className="font-medium">還沒有任何提醒</p>
@@ -59,8 +128,8 @@ export function RemindersView() {
         <>
           <ReminderFilterBar
             filters={filters}
-            categories={categoriesOf(items)}
-            onChange={setFilters}
+            categories={categories}
+            onChange={changeFilters}
           />
           <p aria-live="polite" className="text-sm text-muted-foreground">
             {visible.length === 0
@@ -71,7 +140,7 @@ export function RemindersView() {
             <Button
               variant="outline"
               className="self-start"
-              onClick={() => setFilters(NO_FILTERS)}
+              onClick={() => changeFilters(NO_FILTERS)}
             >
               清除篩選
             </Button>
@@ -84,6 +153,24 @@ export function RemindersView() {
           )}
         </>
       )}
+      <ReminderDrawer
+        open={drawer.open}
+        session={drawer.session}
+        item={drawer.item}
+        leadDaysDefault={leadDaysDefault}
+        categories={categories}
+        onClose={closeDrawer}
+        onSaved={(saved) => {
+          closeDrawer();
+          setHiddenSave(matchesFilters(saved, filters) ? null : saved);
+        }}
+        onReturnFocus={() => {
+          // The row that opened the drawer may be gone, filtered out by the
+          // change just saved.
+          const opener = openerRef.current;
+          (opener?.isConnected ? opener : newButtonRef.current)?.focus();
+        }}
+      />
     </div>
   );
 }
