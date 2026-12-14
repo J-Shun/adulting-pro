@@ -270,10 +270,12 @@ export type UndoCompletionInput = z.input<typeof undoCompletionSchema>;
 /**
  * POST /api/reminders/[id]/enable: re-enabling a disabled item or reopening
  * a completed one-time item. The next due date must be confirmed
- * (US-08-AC3, US-09-AC2).
+ * (US-08-AC3, US-09-AC2). Null confirms that a disabled item still has none,
+ * which is how disabling an item that needs setup is undone (US-09-AC4); the
+ * server refuses it for any other item.
  */
 export const enableReminderSchema = z.strictObject({
-  nextDueDate: calendarDaySchema,
+  nextDueDate: calendarDaySchema.nullable(),
 });
 
 export type EnableReminderInput = z.input<typeof enableReminderSchema>;

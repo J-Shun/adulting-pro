@@ -29,17 +29,25 @@ export function disableReminder(userId: string, id: string) {
  * as an edit, so confirming the date the item already had keeps its anchor
  * day and a new date resets it.
  *
- * Throws a 404 for a missing or someone else's item, and a 409 for an item
- * that is already active, so a resent request cannot overwrite a later edit.
+ * Throws a 404 for a missing or someone else's item, a 409 for an item that
+ * is already active, so a resent request cannot overwrite a later edit, and
+ * a 422 for no date, unless the item was disabled without one.
  */
 export function enableReminder(
   userId: string,
   id: string,
-  nextDueDate: CalendarDay,
+  nextDueDate: CalendarDay | null,
 ) {
   return changeReminder(userId, id, async (current, tx) => {
     if (current.lifecycle === "active") {
       throw new ApiError("conflict", "這個項目已經在進行中");
+    }
+    const hadNoDate =
+      current.lifecycle === "disabled" && current.nextDueDate === null;
+    if (nextDueDate === null && !hadNoDate) {
+      throw new ApiError("validation_failed", "輸入內容有誤", {
+        fieldErrors: { nextDueDate: ["請填寫下一次到期日"] },
+      });
     }
     return updateReminderRow(tx, current, {
       ...applyReminderPatch(current, { nextDueDate }),

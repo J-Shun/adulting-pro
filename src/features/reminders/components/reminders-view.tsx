@@ -19,6 +19,7 @@ import { groupByStatus } from "../groups";
 import type { ReminderDto } from "../types";
 import { useCompleteReminder } from "../use-complete-reminder";
 import { useListFocus } from "../use-list-focus";
+import { ReminderDetails } from "./reminder-details";
 import { ReminderDrawer } from "./reminder-drawer";
 import { ReminderFilterBar } from "./reminder-filter-bar";
 import { ReminderListSkeleton } from "./reminder-list-skeleton";
@@ -37,6 +38,10 @@ export function RemindersView({
     session: number;
     item: ReminderDto | null;
   }>({ open: false, session: 0, item: null });
+  const [details, setDetails] = useState<{
+    open: boolean;
+    item: ReminderDto | null;
+  }>({ open: false, item: null });
   // The reminder just saved, when the current filters leave it out.
   const [hiddenSave, setHiddenSave] = useState<ReminderDto | null>(null);
   const id = useId();
@@ -52,21 +57,32 @@ export function RemindersView({
   });
 
   // Next.js hides a page on navigation instead of unmounting it. Close the
-  // drawer then, so coming back does not show it still open.
+  // panels then, so coming back does not show them still open.
   useLayoutEffect(
-    () => () => setDrawer((current) => ({ ...current, open: false })),
+    () => () => {
+      setDrawer((current) => ({ ...current, open: false }));
+      setDetails((current) => ({ ...current, open: false }));
+    },
     [],
   );
 
   function openDrawer(item: ReminderDto | null, opener: HTMLElement) {
     openerRef.current = opener;
-    focus.forgetPlace();
     setHiddenSave(null);
     setDrawer(({ session }) => ({ open: true, session: session + 1, item }));
   }
 
   function closeDrawer() {
     setDrawer((current) => ({ ...current, open: false }));
+  }
+
+  function openDetails(item: ReminderDto, opener: HTMLElement) {
+    openerRef.current = opener;
+    setDetails({ open: true, item });
+  }
+
+  function closeDetails() {
+    setDetails((current) => ({ ...current, open: false }));
   }
 
   function changeFilters(next: typeof filters) {
@@ -191,8 +207,12 @@ export function RemindersView({
                     item={item}
                     today={today}
                     leadDaysDefault={leadDaysDefault}
+                    onView={openDetails}
                     onEdit={openDrawer}
                     onComplete={complete}
+                    onLifecycleChange={(id, action) =>
+                      action === "change" ? focus.keepPlace(id) : focus.goTo(id)
+                    }
                   />
                 ))}
               </ul>
@@ -200,6 +220,23 @@ export function RemindersView({
           ))}
         </>
       )}
+      <ReminderDetails
+        open={details.open}
+        // As it is now: the list may have been loaded again meanwhile.
+        item={items.find(({ id }) => id === details.item?.id) ?? details.item}
+        leadDaysDefault={leadDaysDefault}
+        onClose={closeDetails}
+        onUndo={(variables) => {
+          closeDetails();
+          undo(variables);
+        }}
+        onReturnFocus={() => {
+          const opener = openerRef.current;
+          if (opener?.isConnected) opener.focus();
+          // Undoing has moved the row to another group.
+          else if (details.item) focus.focusTitle(details.item.id);
+        }}
+      />
       <ReminderDrawer
         open={drawer.open}
         session={drawer.session}
@@ -211,18 +248,8 @@ export function RemindersView({
           closeDrawer();
           setHiddenSave(matchesFilters(saved, filters) ? null : saved);
         }}
-        onComplete={(variables) => {
-          closeDrawer();
-          complete(variables);
-        }}
-        onUndo={(variables) => {
-          closeDrawer();
-          undo(variables);
-        }}
-        onLifecycleChange={focus.keepPlace}
         onReturnFocus={() => {
           const opener = openerRef.current;
-          if (!opener?.isConnected && focus.returnToPlace()) return;
           // The change just saved can move the row to another group, which
           // renders a new button, or filter it out altogether.
           const target = opener?.isConnected

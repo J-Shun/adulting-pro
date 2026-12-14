@@ -27,8 +27,6 @@ export function useListFocus(
   items: ReminderDto[] | undefined,
 ) {
   const planRef = useRef<Plan>(null);
-  // Where the focus should go once an open drawer lets go of it.
-  const placeRef = useRef<string[]>(null);
 
   function focusFirst(ids: string[]) {
     for (const id of ids) {
@@ -52,9 +50,7 @@ export function useListFocus(
     }
     // Still in the same group: the row, and the focus in it, are untouched.
     if (plan.row.isConnected) return;
-    // A drawer that is closing moves the focus once more at the very end.
-    placeRef.current = plan.neighbours;
-    // Leave the focus alone where the user, or an open drawer, has it.
+    // Leave the focus alone where the user has put it meanwhile.
     if (document.activeElement === document.body) focusFirst(plan.neighbours);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when the list changes; focusFirst only reads refs
   }, [items]);
@@ -77,20 +73,9 @@ export function useListFocus(
     goTo(id: string) {
       planRef.current = { type: "go_to", id };
     },
-    /**
-     * For a drawer that has closed: focus the place keepPlace noted since it
-     * was opened. False if there is none.
-     */
-    returnToPlace(): boolean {
-      const place = placeRef.current;
-      placeRef.current = null;
-      if (place === null) return false;
-      focusFirst(place);
-      return true;
-    },
-    /** For a drawer that opens: what happened before is of no interest. */
-    forgetPlace() {
-      placeRef.current = null;
+    /** For a panel that has closed: focus this row now, if it is there. */
+    focusTitle(id: string) {
+      focusFirst([id]);
     },
   };
 }

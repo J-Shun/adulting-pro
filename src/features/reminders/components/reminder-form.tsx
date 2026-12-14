@@ -1,13 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import {
-  useEffect,
-  useId,
-  useRef,
-  type ReactNode,
-  type SubmitEvent,
-} from "react";
+import { useEffect, useId, useRef, type SubmitEvent } from "react";
 import { useForm, useWatch, type Resolver } from "react-hook-form";
 
 import { FieldError, FormField, RadioField } from "@/components/form-field";
@@ -104,9 +98,6 @@ export interface ReminderFormProps {
   /** Rejects with an ApiClientError, which the form shows. */
   onSave: (values: ReminderValues) => Promise<unknown>;
   onCancel: () => void;
-  /** Shown below the fields, outside the <form>: what it contains can have
-   *  forms of its own. */
-  children?: (form: { unsaved: boolean; saving: boolean }) => ReactNode;
 }
 
 /** The one form for creating and editing reminders (UI spec 4.2). */
@@ -116,7 +107,6 @@ export function ReminderForm({
   categories,
   onSave,
   onCancel,
-  children,
 }: ReminderFormProps) {
   const formId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -143,7 +133,7 @@ export function ReminderForm({
     // puts fields that appeared later (the interval) last.
     shouldFocusError: false,
   });
-  const { errors, isDirty, isSubmitting, submitCount } = formState;
+  const { errors, isSubmitting, submitCount } = formState;
   const values = useWatch({ control }) as ReminderFormValues;
   const recurring = values.kind === "recurring";
 
@@ -356,7 +346,6 @@ export function ReminderForm({
             {(control) => <Textarea {...control} {...register("note")} />}
           </FormField>
         </form>
-        {children?.({ unsaved: isDirty, saving: isSubmitting })}
       </div>
 
       <div className="flex flex-col gap-3 border-t p-4">

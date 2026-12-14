@@ -1,4 +1,11 @@
-import { useId, useState, type SubmitEvent } from "react";
+import { CheckIcon } from "lucide-react";
+import {
+  useId,
+  useRef,
+  useState,
+  type RefObject,
+  type SubmitEvent,
+} from "react";
 
 import { FormField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
@@ -20,43 +27,83 @@ import {
   nextDueProblem,
 } from "../transitions";
 import type { ReminderDto } from "../types";
-import type { CompleteVariables } from "../use-complete-reminder";
+import {
+  useIsChanging,
+  type CompleteVariables,
+} from "../use-complete-reminder";
 import { StatusBadge } from "./status-badge";
 
-interface CompleteOnDateProps {
+interface CompleteProps {
   item: ReminderDto;
   leadDaysDefault: number;
   onComplete: (variables: CompleteVariables) => void;
 }
 
-/** "Change date": complete on a past day, with a preview (UI spec 4.2). */
-export function CompleteOnDatePopover({
-  disabled,
-  ...props
-}: CompleteOnDateProps & { disabled: boolean }) {
+/**
+ * The "complete" button of a reminder in progress. It opens a panel with the
+ * completion date, today unless changed, and a preview (UI spec 4.2).
+ */
+export function CompletePopover(props: CompleteProps) {
+  const { item } = props;
   const [open, setOpen] = useTransientOpen();
+  const changing = useIsChanging(item.id);
+  const confirmRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
+  const hintId = useId();
+
+  if (!item.canComplete) {
+    return (
+      <div className="flex items-center gap-2">
+        <span id={hintId} className="text-sm text-muted-foreground">
+          請先完成設定
+        </span>
+        <Button
+          disabled
+          aria-label={`完成「${item.title}」`}
+          aria-describedby={hintId}
+        >
+          <CheckIcon aria-hidden />
+          完成
+        </Button>
+      </div>
+    );
+  }
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
-          variant="outline"
-          aria-label={`改日期完成「${props.item.title}」`}
-          aria-disabled={disabled}
+          aria-label={`完成「${item.title}」`}
+          // Not `disabled`, which would drop the keyboard focus.
+          aria-disabled={changing}
           className="aria-disabled:opacity-50"
-          onClick={(event) => disabled && event.preventDefault()}
+          onClick={(event) => {
+            // The second click of a double click (detail 2) would close the
+            // panel again, or open the one of a reminder that moved up.
+            if (changing || event.detail > 1) event.preventDefault();
+          }}
         >
-          改日期
+          <CheckIcon aria-hidden />
+          完成
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" aria-labelledby={titleId} className="p-4">
+      <PopoverContent
+        align="end"
+        aria-labelledby={titleId}
+        className="p-4"
+        onOpenAutoFocus={(event) => {
+          // Not the date: it is usually right, and then Enter is enough.
+          event.preventDefault();
+          confirmRef.current?.focus();
+        }}
+      >
         <PopoverTitle id={titleId} className="wrap-anywhere">
-          完成「{props.item.title}」
+          完成「{item.title}」
         </PopoverTitle>
         {/* Mounted only while open, so it starts afresh every time. */}
-        <CompleteOnDateForm
+        <CompleteForm
           {...props}
+          confirmRef={confirmRef}
           onComplete={(variables) => {
             setOpen(false);
             props.onComplete(variables);
@@ -67,11 +114,12 @@ export function CompleteOnDatePopover({
   );
 }
 
-function CompleteOnDateForm({
+function CompleteForm({
   item,
   leadDaysDefault,
   onComplete,
-}: CompleteOnDateProps) {
+  confirmRef,
+}: CompleteProps & { confirmRef: RefObject<HTMLButtonElement | null> }) {
   const today = todayInTaipei();
   const [completedOn, setCompletedOn] = useState(today);
   // Null until the user changes the computed date.
@@ -142,7 +190,16 @@ function CompleteOnDateForm({
       >
         {result !== null && <Preview result={result} />}
       </div>
-      <Button type="submit" disabled={!valid}>
+      <Button
+        ref={confirmRef}
+        type="submit"
+        disabled={!valid}
+        onKeyDown={(event) => {
+          // Holding Enter on "complete" opens the panel and keeps going; only
+          // a second press confirms.
+          if (event.repeat) event.preventDefault();
+        }}
+      >
         確認完成
       </Button>
     </form>
