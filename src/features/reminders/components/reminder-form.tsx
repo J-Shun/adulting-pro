@@ -14,10 +14,12 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { ApiClientError } from "@/lib/api/client";
 import { todayInTaipei } from "@/lib/date";
+import { formatFullDate } from "@/lib/date-format";
 
 import {
   EMPTY_FORM,
   formValuesOf,
+  nextDueFromLastCompleted,
   reminderFormSchemaFor,
   usesLastCompleted,
   type ReminderFormValues,
@@ -49,6 +51,24 @@ const MODE_OPTIONS = [
     hint: "適合洗冷氣、換濾芯等做完才開始算下一次的事項。",
   },
 ] as const;
+
+const DUE_SOURCE_OPTIONS = [
+  { value: "next_due_date", label: "直接填下一次到期日" },
+  { value: "last_completed", label: "改填上次完成日，自動換算" },
+] as const;
+
+/** What saving would set the next due date to, updated while typing. */
+function lastCompletedPreview(values: ReminderFormValues): string {
+  if (values.lastCompletedOn === "") {
+    return values.nextDueDate === ""
+      ? "填入日期後，這裡會顯示下一次到期日。"
+      : `留空會維持目前的下一次到期日：${formatFullDate(values.nextDueDate)}`;
+  }
+  const next = nextDueFromLastCompleted(values);
+  return next === null
+    ? "填好週期後，這裡會顯示下一次到期日。"
+    : `下一次到期日：${formatFullDate(next)}`;
+}
 
 const DATE_FIELDS = ["nextDueDate", "lastCompletedOn"] as const;
 
@@ -248,19 +268,49 @@ export function ReminderForm({
           </>
         )}
 
-        <FormField
-          label="下一次到期日"
-          hint={
-            recurring
-              ? "週期或日期可以先留空，補齊之前不會寄送提醒。"
-              : "可以先留空，補上日期之前不會寄送提醒。"
-          }
-          error={errors.nextDueDate?.message}
-        >
-          {(control) => (
-            <Input {...control} {...register("nextDueDate")} type="date" />
-          )}
-        </FormField>
+        {recurring && values.recurrenceMode === "completion_based" && (
+          <RadioField
+            legend="日期怎麼填"
+            options={DUE_SOURCE_OPTIONS}
+            error={errors.dueSource?.message}
+            inputProps={register("dueSource")}
+          />
+        )}
+
+        {usesLastCompleted(values) ? (
+          <div className="flex flex-col gap-1.5">
+            <FormField
+              label="上次完成日"
+              error={errors.lastCompletedOn?.message}
+            >
+              {(control) => (
+                <Input
+                  {...control}
+                  {...register("lastCompletedOn")}
+                  type="date"
+                  max={todayInTaipei()}
+                />
+              )}
+            </FormField>
+            <p aria-live="polite" className="text-sm text-muted-foreground">
+              {lastCompletedPreview(values)}
+            </p>
+          </div>
+        ) : (
+          <FormField
+            label="下一次到期日"
+            hint={
+              recurring
+                ? "週期或日期可以先留空，補齊之前不會寄送提醒。"
+                : "可以先留空，補上日期之前不會寄送提醒。"
+            }
+            error={errors.nextDueDate?.message}
+          >
+            {(control) => (
+              <Input {...control} {...register("nextDueDate")} type="date" />
+            )}
+          </FormField>
+        )}
 
         <FormField label="提前提醒" error={errors.leadDays?.message}>
           {(control) => (

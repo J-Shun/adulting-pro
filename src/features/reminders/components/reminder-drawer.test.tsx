@@ -359,3 +359,81 @@ describe("editing a reminder", () => {
     expect(screen.getByLabelText("單次")).toBeChecked();
   });
 });
+
+describe("last completed on", () => {
+  async function openCompletionBasedForm() {
+    const state = serveReminders();
+    await openNewForm();
+    await userEvent.type(screen.getByLabelText("名稱（必填）"), "洗冷氣濾網");
+    await userEvent.click(screen.getByLabelText("週期"));
+    await userEvent.click(screen.getByLabelText("依實際完成日推算"));
+    await userEvent.click(screen.getByLabelText("改填上次完成日，自動換算"));
+    return state;
+  }
+
+  it("US-04-AC3 shows the next due date while filling in the last completion", async () => {
+    const state = await openCompletionBasedForm();
+
+    await userEvent.type(screen.getByLabelText("每隔"), "3");
+    await userEvent.type(screen.getByLabelText("上次完成日"), "2026-04-10");
+    expect(
+      screen.getByText("下一次到期日：2026/07/10（五）"),
+    ).toBeInTheDocument();
+
+    await userEvent.selectOptions(screen.getByLabelText("單位"), "週");
+    expect(
+      screen.getByText("下一次到期日：2026/05/01（五）"),
+    ).toBeInTheDocument();
+
+    // The API only ever receives the result.
+    await save();
+    await waitFor(() => expect(state.bodies).toHaveLength(1));
+    expect(state.bodies[0]).toMatchObject({ nextDueDate: "2026-05-01" });
+    expect(state.bodies[0]).not.toHaveProperty("lastCompletedOn");
+  });
+
+  it("is offered only when counting from the completion date", async () => {
+    await openCompletionBasedForm();
+
+    await userEvent.click(screen.getByLabelText("依原到期日推算"));
+
+    expect(screen.queryByLabelText("上次完成日")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("下一次到期日")).toBeInTheDocument();
+  });
+
+  it("asks for the interval instead of dropping the date", async () => {
+    const state = await openCompletionBasedForm();
+    await userEvent.type(screen.getByLabelText("上次完成日"), "2026-04-10");
+    await save();
+
+    const interval = screen.getByLabelText("每隔");
+    await waitFor(() => expect(interval).toHaveFocus());
+    expect(interval).toHaveAccessibleDescription(
+      "請先填週期，才能用上次完成日換算",
+    );
+    expect(state.bodies).toEqual([]);
+  });
+
+  it("puts the server's due date error on the field in use", async () => {
+    await openCompletionBasedForm();
+    api.use(
+      http.post("/api/reminders", () =>
+        apiError(422, {
+          code: "validation_failed",
+          message: "輸入內容有誤",
+          fieldErrors: { nextDueDate: ["日期有誤"] },
+        }),
+      ),
+    );
+    await userEvent.type(screen.getByLabelText("每隔"), "3");
+    await userEvent.type(screen.getByLabelText("上次完成日"), "2026-04-10");
+    await save();
+
+    await waitFor(() =>
+      expect(screen.getByLabelText("上次完成日")).toHaveFocus(),
+    );
+    expect(screen.getByLabelText("上次完成日")).toHaveAccessibleDescription(
+      "日期有誤",
+    );
+  });
+});
