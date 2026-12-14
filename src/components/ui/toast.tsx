@@ -17,9 +17,8 @@ function ToastViewport({
     <ToastPrimitive.Viewport
       data-slot="toast-viewport"
       className={cn(
-        // Above the mobile tabs, and on top of an open drawer but clear of
-        // its buttons at the bottom right.
-        "fixed inset-x-0 bottom-16 z-60 mx-auto flex w-full max-w-md flex-col gap-2 p-4 outline-none md:bottom-0",
+        // On top of an open drawer, but clear of its buttons at the bottom.
+        "fixed inset-x-0 top-0 z-60 mx-auto flex w-full max-w-md flex-col gap-2 p-4 outline-none",
         className,
       )}
       {...props}
@@ -36,7 +35,7 @@ function Toast({
     <ToastPrimitive.Root
       data-slot="toast"
       className={cn(
-        "flex items-center gap-3 rounded-xl border bg-popover p-4 text-sm text-popover-foreground shadow-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50 data-[swipe=move]:translate-x-(--radix-toast-swipe-move-x) data-open:animate-in data-open:fade-in-0 data-open:slide-in-from-bottom-4",
+        "flex items-center gap-3 rounded-xl border bg-popover p-4 text-sm text-popover-foreground shadow-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50 data-[swipe=move]:translate-x-(--radix-toast-swipe-move-x) data-open:animate-in data-open:fade-in-0 data-open:slide-in-from-top-4",
         className,
       )}
       // An open drawer turns off pointer events on the rest of the page.
