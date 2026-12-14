@@ -274,3 +274,88 @@ describe("server errors", () => {
     expect(state.items).toHaveLength(items.length + 1);
   });
 });
+
+describe("editing a reminder", () => {
+  const rent = reminderDto({
+    title: "繳房租",
+    note: "匯款",
+    nextDueDate: "2026-03-01",
+    status: { status: "overdue", daysOverdue: 3 },
+  });
+
+  function servePatch(answer: (patch: Partial<ReminderDto>) => ReminderDto) {
+    const state = serveReminders([rent]);
+    api.use(
+      http.patch(`/api/reminders/${rent.id}`, async ({ request }) => {
+        const patch = (await request.json()) as Partial<ReminderDto>;
+        state.bodies.push(patch);
+        const item = answer(patch);
+        state.items = [item];
+        return HttpResponse.json({ item });
+      }),
+    );
+    return state;
+  }
+
+  async function openEditForm() {
+    renderWithQuery(<RemindersView leadDaysDefault={7} />);
+    await userEvent.click(
+      await screen.findByRole("button", { name: "編輯「繳房租」" }),
+    );
+    return screen.getByRole("dialog", { name: "編輯提醒" });
+  }
+
+  it("fills in the form, sends only the change and returns the focus", async () => {
+    const state = servePatch((patch) => ({ ...rent, ...patch }));
+    const dialog = await openEditForm();
+    expect(screen.getByLabelText("名稱（必填）")).toHaveValue("繳房租");
+    expect(screen.getByLabelText("下一次到期日")).toHaveValue("2026-03-01");
+
+    await userEvent.type(screen.getByLabelText("備註"), "給房東");
+    await save();
+
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    expect(state.bodies).toEqual([{ note: "匯款給房東" }]);
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "編輯「繳房租」" }),
+      ).toHaveFocus(),
+    );
+    expect(screen.queryByText(/已儲存/)).not.toBeInTheDocument();
+  });
+
+  it("finds another place for the focus when the row is filtered out", async () => {
+    servePatch((patch) => ({
+      ...rent,
+      ...patch,
+      status: { status: "normal", daysLeft: 99 },
+    }));
+    const dialog = await openEditForm();
+    const date = screen.getByLabelText("下一次到期日");
+    await userEvent.clear(date);
+    await userEvent.type(date, "2026-06-30");
+    await save();
+
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    expect(screen.getByText(/已儲存「繳房租」/)).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "新增提醒" })).toHaveFocus(),
+    );
+  });
+
+  it("explains a 409 and keeps the form", async () => {
+    const message = "這個項目已完成，請先重新開啟，再改成週期提醒";
+    serveReminders([rent]);
+    api.use(
+      http.patch(`/api/reminders/${rent.id}`, () =>
+        apiError(409, { code: "conflict", message }),
+      ),
+    );
+    await openEditForm();
+    await userEvent.click(screen.getByLabelText("單次"));
+    await save();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    expect(screen.getByLabelText("單次")).toBeChecked();
+  });
+});

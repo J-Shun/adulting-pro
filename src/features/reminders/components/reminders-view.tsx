@@ -147,7 +147,12 @@ export function RemindersView({
           ) : (
             <ul aria-label="提醒清單" className="flex flex-col gap-3">
               {visible.map((item) => (
-                <ReminderRow key={item.id} item={item} today={today} />
+                <ReminderRow
+                  key={item.id}
+                  item={item}
+                  today={today}
+                  onEdit={openDrawer}
+                />
               ))}
             </ul>
           )}
