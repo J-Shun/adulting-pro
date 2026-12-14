@@ -8,11 +8,7 @@ import {
   maintenanceItems,
   maintenanceLogs,
 } from "@/db/schema";
-import {
-  createReminderSchema,
-  type CreateReminderInput,
-} from "@/features/reminders/schemas";
-import { createReminder } from "@/features/reminders/server/queries";
+import type { CreateReminderInput } from "@/features/reminders/schemas";
 import type { ReminderResponse } from "@/features/reminders/types";
 import {
   apiRequest,
@@ -22,7 +18,7 @@ import {
 } from "@/test/api/test-requests";
 import { signInAsNewUser, signOut } from "@/test/api/test-session";
 import { freezeToday } from "@/test/api/test-today";
-import type { TestUser } from "@/test/db/test-users";
+import { itemOf, storedItem, storedLogs } from "@/test/db/test-reminders";
 
 import { DELETE, GET, PATCH } from "./route";
 
@@ -48,20 +44,6 @@ async function patched(id: string, body: unknown) {
   const response = await patch(id, body);
   expect(response.status).toBe(200);
   return (await bodyOf<ReminderResponse>(response)).item;
-}
-
-// Creates an item straight through the query layer; these tests are about
-// the [id] routes, not POST.
-function itemOf(user: TestUser, input: CreateReminderInput) {
-  return createReminder(user.id, createReminderSchema.parse(input));
-}
-
-async function storedItem(id: string) {
-  const [row] = await db
-    .select()
-    .from(maintenanceItems)
-    .where(eq(maintenanceItems.id, id));
-  return row;
 }
 
 const monthlyOn31st: CreateReminderInput = {
@@ -277,12 +259,7 @@ describe("DELETE /api/reminders/[id]", () => {
     expect(response.status).toBe(204);
     expect(await response.text()).toBe("");
     expect(await storedItem(item.id)).toBeUndefined();
-    expect(
-      await db
-        .select()
-        .from(maintenanceLogs)
-        .where(eq(maintenanceLogs.itemId, item.id)),
-    ).toEqual([]);
+    expect(await storedLogs(item.id)).toEqual([]);
     expect(
       await db
         .select()

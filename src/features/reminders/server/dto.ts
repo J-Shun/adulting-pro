@@ -1,11 +1,12 @@
 import "server-only";
 
-import type { maintenanceItems } from "@/db/schema";
+import type { maintenanceItems, maintenanceLogs } from "@/db/schema";
 import { canComplete, computeStatus, type CalendarDay } from "@/lib/date";
 
-import type { ReminderDto } from "../types";
+import type { ReminderDto, ReminderLogDto } from "../types";
 
 type MaintenanceItem = typeof maintenanceItems.$inferSelect;
+type MaintenanceLog = typeof maintenanceLogs.$inferSelect;
 
 /**
  * A database row as the API returns it, with the status computed for
@@ -35,5 +36,15 @@ export function toReminderDto(
     updatedAt: row.updatedAt.toISOString(),
     status: computeStatus(row, today, leadDaysDefault),
     canComplete: canComplete(row),
+  };
+}
+
+/** A completion log as the API returns it. */
+export function toReminderLogDto(log: MaintenanceLog): ReminderLogDto {
+  return {
+    id: log.id,
+    completedOn: log.completedOn,
+    dueBefore: log.dueBefore,
+    dueAfter: log.dueAfter,
   };
 }

@@ -6,12 +6,14 @@ import { afterAll, beforeAll, vi } from "vitest";
 /** The day the tests run on, in Taipei. */
 export const TODAY = "2026-04-10";
 
+/** The instant the clock is fixed at: noon in Taipei, far from midnight. */
+export const NOW = new Date("2026-04-10T04:00:00Z");
+
 /** Call at the top level of a test file. */
 export function freezeToday(): void {
   beforeAll(() => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    // Noon in Taipei, far from either midnight.
-    vi.setSystemTime(new Date("2026-04-10T04:00:00Z"));
+    vi.setSystemTime(NOW);
   });
   afterAll(() => {
     vi.useRealTimers();

@@ -84,7 +84,7 @@ export async function getReminder(
 
 /**
  * Runs `change` in a transaction, holding a row lock on the user's reminder,
- * and returns the item as `change` leaves it.
+ * and returns what `change` returns.
  *
  * SELECT … FOR UPDATE makes a second request on the same item (a double
  * click, two tabs) wait until this one commits, then read the new state, so
@@ -92,11 +92,11 @@ export async function getReminder(
  * Throws a 404 for a missing or someone else's item. Anything `change`
  * throws rolls back everything it wrote.
  */
-export async function changeReminder(
+export async function changeReminder<Result>(
   userId: string,
   id: string,
-  change: (current: MaintenanceItem, tx: Tx) => Promise<MaintenanceItem>,
-): Promise<MaintenanceItem> {
+  change: (current: MaintenanceItem, tx: Tx) => Promise<Result>,
+): Promise<Result> {
   return db.transaction(async (tx) => {
     const [current] = await tx
       .select()

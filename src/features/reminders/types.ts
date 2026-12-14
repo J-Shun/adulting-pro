@@ -1,9 +1,10 @@
 // Response shapes of the reminders API, shared by the Route Handlers and the
 // client. Type-only: nothing here reaches a bundle.
-import type { maintenanceItems } from "@/db/schema";
+import type { maintenanceItems, maintenanceLogs } from "@/db/schema";
 import type { ItemStatus } from "@/lib/date";
 
 type MaintenanceItem = typeof maintenanceItems.$inferSelect;
+type MaintenanceLog = typeof maintenanceLogs.$inferSelect;
 
 /**
  * One reminder as the API returns it. Status is computed on every read
@@ -32,6 +33,12 @@ export type ReminderDto = Pick<
   canComplete: boolean;
 };
 
+/** One completion in an item's history. Undo refers to it by `id`. */
+export type ReminderLogDto = Pick<
+  MaintenanceLog,
+  "id" | "completedOn" | "dueBefore" | "dueAfter"
+>;
+
 /** GET /api/reminders */
 export interface ListRemindersResponse {
   items: ReminderDto[];
@@ -40,4 +47,10 @@ export interface ListRemindersResponse {
 /** POST /api/reminders, GET/PATCH /api/reminders/[id] */
 export interface ReminderResponse {
   item: ReminderDto;
+}
+
+/** POST /api/reminders/[id]/complete */
+export interface CompleteReminderResponse {
+  item: ReminderDto;
+  log: ReminderLogDto;
 }
