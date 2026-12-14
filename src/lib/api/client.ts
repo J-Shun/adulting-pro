@@ -39,7 +39,8 @@ interface ApiFetchInit {
 }
 
 /**
- * Calls `path` and returns the JSON body. The caller names the response type
+ * Calls `path` and returns the JSON body, or undefined for an answer without
+ * one (204: name the type `void`). The caller names the response type
  * (src/features/*\/types.ts); it is not checked at runtime, because client
  * and server ship from the same commit.
  */
@@ -63,6 +64,7 @@ export async function apiFetch<Result>(
   }
 
   if (!response.ok) throw await errorFrom(response);
+  if (response.status === 204) return undefined as Result;
   return (await response.json()) as Result;
 }
 
