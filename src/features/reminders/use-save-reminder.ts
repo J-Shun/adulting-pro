@@ -1,7 +1,13 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { createReminder, remindersQuery, updateReminder } from "./api";
+import {
+  createReminder,
+  reminderKeys,
+  remindersQuery,
+  updateReminder,
+} from "./api";
 import { changedFields } from "./form";
+import { refreshReminders } from "./list-cache";
 import type { ReminderValues } from "./schemas";
 import type { ReminderDto } from "./types";
 
@@ -16,6 +22,7 @@ export function useSaveReminder() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    mutationKey: reminderKeys.changes(),
     mutationFn: ({ item, values }: SaveReminder) =>
       item === null
         ? createReminder(values)
@@ -31,10 +38,6 @@ export function useSaveReminder() {
     },
     // After a failure too: "not found" or "conflict" means the list on
     // screen is out of date.
-    onSettled: () => {
-      void queryClient.invalidateQueries({
-        queryKey: remindersQuery.queryKey,
-      });
-    },
+    onSettled: () => refreshReminders(queryClient),
   });
 }

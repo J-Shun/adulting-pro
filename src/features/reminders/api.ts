@@ -4,8 +4,14 @@ import { queryOptions } from "@tanstack/react-query";
 
 import { apiFetch } from "@/lib/api/client";
 
-import type { CreateReminderInput, UpdateReminderInput } from "./schemas";
 import type {
+  CompleteReminderInput,
+  CreateReminderInput,
+  UndoCompletionInput,
+  UpdateReminderInput,
+} from "./schemas";
+import type {
+  CompleteReminderResponse,
   ListRemindersResponse,
   ReminderDto,
   ReminderResponse,
@@ -14,6 +20,8 @@ import type {
 export const reminderKeys = {
   all: ["reminders"] as const,
   list: () => [...reminderKeys.all, "list"] as const,
+  /** The mutation key of everything that changes a reminder. */
+  changes: () => [...reminderKeys.all, "change"] as const,
 };
 
 /**
@@ -38,6 +46,27 @@ export async function createReminder(
     method: "POST",
     body: input,
   });
+  return item;
+}
+
+export function completeReminder(
+  id: string,
+  input: CompleteReminderInput,
+): Promise<CompleteReminderResponse> {
+  return apiFetch(`/api/reminders/${id}/complete`, {
+    method: "POST",
+    body: input,
+  });
+}
+
+export async function undoCompletion(
+  id: string,
+  input: UndoCompletionInput,
+): Promise<ReminderDto> {
+  const { item } = await apiFetch<ReminderResponse>(
+    `/api/reminders/${id}/undo`,
+    { method: "POST", body: input },
+  );
   return item;
 }
 

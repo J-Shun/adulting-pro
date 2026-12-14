@@ -12,7 +12,7 @@ import {
   NativeSelectOption,
 } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
-import { ApiClientError } from "@/lib/api/client";
+import { ApiClientError, errorMessage } from "@/lib/api/client";
 import { todayInTaipei } from "@/lib/date";
 import { formatFullDate } from "@/lib/date-format";
 
@@ -148,9 +148,7 @@ export function ReminderForm({
 
   function showServerError(error: unknown, submitted: ReminderFormValues) {
     if (!(error instanceof ApiClientError)) {
-      // A bug on our side. Log it, and still tell the user it did not work.
-      console.error(error);
-      setError("root", { message: "發生未預期的錯誤，請再試一次" });
+      setError("root", { message: errorMessage(error) });
       return;
     }
 

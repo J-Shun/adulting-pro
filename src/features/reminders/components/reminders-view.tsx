@@ -17,6 +17,8 @@ import {
 } from "../filters";
 import { groupByStatus } from "../groups";
 import type { ReminderDto } from "../types";
+import { useCompleteReminder } from "../use-complete-reminder";
+import { useListFocus } from "../use-list-focus";
 import { ReminderDrawer } from "./reminder-drawer";
 import { ReminderFilterBar } from "./reminder-filter-bar";
 import { ReminderListSkeleton } from "./reminder-list-skeleton";
@@ -41,6 +43,13 @@ export function RemindersView({
   const containerRef = useRef<HTMLDivElement>(null);
   const openerRef = useRef<HTMLElement>(null);
   const newButtonRef = useRef<HTMLButtonElement>(null);
+
+  const focus = useListFocus(containerRef, newButtonRef, items);
+  const { complete } = useCompleteReminder({
+    leadDaysDefault,
+    onChange: (id, action) =>
+      action === "complete" ? focus.keepPlace(id) : focus.goTo(id),
+  });
 
   // Next.js hides a page on navigation instead of unmounting it. Close the
   // drawer then, so coming back does not show it still open.
@@ -181,6 +190,7 @@ export function RemindersView({
                     item={item}
                     today={today}
                     onEdit={openDrawer}
+                    onComplete={complete}
                   />
                 ))}
               </ul>

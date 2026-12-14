@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { leadDaysLabel, scheduleSummary } from "./labels";
+import { reminderDto } from "@/test/api/test-reminder-dto";
+
+import { leadDaysLabel, nextDueSummary, scheduleSummary } from "./labels";
 
 describe("scheduleSummary", () => {
   it.each([
@@ -35,5 +37,31 @@ describe("leadDaysLabel", () => {
     expect(leadDaysLabel(0)).toBe("當天");
     expect(leadDaysLabel(7)).toBe("1 週");
     expect(leadDaysLabel(5)).toBe("5 天");
+  });
+});
+
+describe("nextDueSummary", () => {
+  const today = "2026-04-10";
+
+  it("gives the next date, and says when it has passed", () => {
+    const item = reminderDto({ nextDueDate: "2027-01-05" });
+    expect(nextDueSummary(item, today)).toBe("下一次 2027/1/5（二）");
+
+    expect(
+      nextDueSummary(
+        {
+          ...item,
+          nextDueDate: "2026-04-01",
+          status: { status: "overdue", daysOverdue: 9 },
+        },
+        today,
+      ),
+    ).toBe("下一次 4/1（三）・下一期仍逾期");
+  });
+
+  it("is empty for a one-time reminder that is done", () => {
+    expect(
+      nextDueSummary(reminderDto({ lifecycle: "completed" }), today),
+    ).toBeUndefined();
   });
 });

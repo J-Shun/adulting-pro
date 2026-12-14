@@ -6,6 +6,8 @@ import { formatDueDate } from "@/lib/date-format";
 
 import { scheduleSummary } from "../labels";
 import type { ReminderDto } from "../types";
+import type { CompleteVariables } from "../use-complete-reminder";
+import { CompleteActions } from "./complete-actions";
 import { StatusBadge } from "./status-badge";
 
 /** One reminder in the list (UI spec 4.1). Renders an <li>. */
@@ -13,22 +15,34 @@ export function ReminderRow({
   item,
   today,
   onEdit,
+  onComplete,
 }: {
   item: ReminderDto;
   today: CalendarDay;
   /** Gets the button too, so the focus can return to it. If the row moves
    *  to another group meanwhile, its data-reminder-id finds the new one. */
   onEdit: (item: ReminderDto, button: HTMLButtonElement) => void;
+  onComplete: (variables: CompleteVariables) => void;
 }) {
   const action = item.status.status === "needs_setup" ? "設定" : "編輯";
   const EmailIcon = item.emailEnabled ? MailIcon : MailXIcon;
   const emailText = item.emailEnabled ? "Email 通知：開" : "Email 通知：關";
 
   return (
-    <li className="flex items-start justify-between gap-3 rounded-xl border bg-card p-4 text-card-foreground">
-      <div className="flex min-w-0 flex-col gap-2">
+    <li
+      data-reminder-row={item.id}
+      className="flex flex-wrap items-start justify-between gap-3 rounded-xl border bg-card p-4 text-card-foreground"
+    >
+      <div className="flex min-w-0 flex-1 basis-64 flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className="min-w-0 font-medium wrap-anywhere">{item.title}</h3>
+          {/* Takes the focus when the row before it moves away
+              (useListFocus). */}
+          <h3
+            tabIndex={-1}
+            className="min-w-0 rounded-sm font-medium wrap-anywhere outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            {item.title}
+          </h3>
           <StatusBadge status={item.status} />
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
@@ -47,14 +61,19 @@ export function ReminderRow({
           </span>
         </div>
       </div>
-      <Button
-        variant="outline"
-        data-reminder-id={item.id}
-        aria-label={`${action}「${item.title}」`}
-        onClick={(event) => onEdit(item, event.currentTarget)}
-      >
-        {action}
-      </Button>
+      <div className="flex flex-wrap items-center gap-2">
+        {item.lifecycle === "active" && (
+          <CompleteActions item={item} onComplete={onComplete} />
+        )}
+        <Button
+          variant="outline"
+          data-reminder-id={item.id}
+          aria-label={`${action}「${item.title}」`}
+          onClick={(event) => onEdit(item, event.currentTarget)}
+        >
+          {action}
+        </Button>
+      </div>
     </li>
   );
 }

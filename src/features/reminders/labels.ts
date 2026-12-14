@@ -1,4 +1,7 @@
 // The Chinese wording of reminder values, shared by the list and the form.
+import type { CalendarDay } from "@/lib/date";
+import { formatShortDate } from "@/lib/date-format";
+
 import type { ReminderDto } from "./types";
 import { INTERVAL_UNIT_LABELS, type LEAD_DAYS_OPTIONS } from "./schemas";
 
@@ -18,6 +21,19 @@ export const LEAD_DAYS_LABELS: Record<LeadDays, string> = {
 /** Any number of lead days; one without a name is counted in days. */
 export function leadDaysLabel(days: number): string {
   return (LEAD_DAYS_LABELS as Record<number, string>)[days] ?? `${days} 天`;
+}
+
+/**
+ * "下一次 5/1（五）" for a reminder that was just completed, saying so when
+ * that day has passed too. Nothing for one that is done for good.
+ */
+export function nextDueSummary(
+  item: Pick<ReminderDto, "lifecycle" | "nextDueDate" | "status">,
+  today: CalendarDay,
+): string | undefined {
+  if (item.lifecycle !== "active" || item.nextDueDate === null) return;
+  const next = `下一次 ${formatShortDate(item.nextDueDate, today)}`;
+  return item.status.status === "overdue" ? `${next}・下一期仍逾期` : next;
 }
 
 /** "每 3 個月・依完成日", or what stands in for it without an interval. */
