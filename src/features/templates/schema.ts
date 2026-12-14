@@ -119,3 +119,65 @@ export const templateSchema = z
   });
 
 export type Template = z.output<typeof templateSchema>;
+
+/** The shape of the pack files in src/content/packs. */
+export const packSchema = z
+  .strictObject({
+    id: slugSchema,
+    name: text,
+    summary: text,
+    // Yes/no questions, asked in this order.
+    questions: z.array(z.strictObject({ id: slugSchema, text })),
+    // Listed in this order on the confirmation screen.
+    templates: z
+      .array(
+        z.strictObject({
+          templateId: slugSchema,
+          // The question that must be answered "yes"; null shows it always.
+          showWhen: slugSchema.nullable(),
+          checked: z.boolean(),
+          reason: text,
+        }),
+      )
+      .min(1),
+  })
+  .superRefine(({ questions, templates }, ctx) => {
+    const questionIds = questions.map(({ id }) => id);
+    const reportRepeats = (
+      field: "questions" | "templates",
+      ids: string[],
+    ): void => {
+      ids.forEach((id, index) => {
+        if (ids.indexOf(id) === index) return;
+        ctx.addIssue({
+          code: "custom",
+          path: [field, index],
+          message: `"${id}" is listed twice`,
+        });
+      });
+    };
+    reportRepeats("questions", questionIds);
+    reportRepeats(
+      "templates",
+      templates.map(({ templateId }) => templateId),
+    );
+
+    templates.forEach(({ showWhen }, index) => {
+      if (showWhen === null || questionIds.includes(showWhen)) return;
+      ctx.addIssue({
+        code: "custom",
+        path: ["templates", index, "showWhen"],
+        message: `There is no question "${showWhen}"`,
+      });
+    });
+    questionIds.forEach((id, index) => {
+      if (templates.some(({ showWhen }) => showWhen === id)) return;
+      ctx.addIssue({
+        code: "custom",
+        path: ["questions", index],
+        message: `No template depends on the answer to "${id}"`,
+      });
+    });
+  });
+
+export type Pack = z.output<typeof packSchema>;
