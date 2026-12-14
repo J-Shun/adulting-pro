@@ -27,6 +27,7 @@ Scripts live in `package.json`; `pnpm lint && pnpm typecheck && pnpm format:chec
 
 - pnpm comes from `packageManager` via corepack. Node 25+ no longer bundles corepack: `npm i -g corepack && corepack enable`.
 - One test by acceptance criterion: `pnpm test path/to/file.test.ts -t "US-05-AC2"`.
+- Integration tests (`*.int.test.ts`, the `integration` Vitest project) need `docker compose up -d`: their global setup drops, recreates and migrates `adulting_pro_test` on every run. `pnpm test:unit` runs only the unit project, with no database.
 - Vitest runs in Node by default; a component test starts with `// @vitest-environment jsdom`. Vitest globals are off, so import `describe`/`it`/`expect` from `vitest`.
 - After `pnpm dlx shadcn@latest add <component>`, run `pnpm format` (shadcn emits code without semicolons).
 - Local Postgres: `docker compose up -d` (data persists in a volume; `docker compose down -v` wipes it). Copy `.env.example` to `.env.local`.

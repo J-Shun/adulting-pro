@@ -153,8 +153,8 @@ export const maintenanceItems = pgTable(
   ],
 );
 
-// One row per completion. due_before/due_after let the latest completion be
-// undone by restoring the previous due date.
+// One row per completion. The *_before columns hold what the completion
+// changed, so the latest completion can be undone by writing them back.
 export const maintenanceLogs = pgTable(
   "maintenance_logs",
   {
@@ -164,12 +164,21 @@ export const maintenanceLogs = pgTable(
       .references(() => maintenanceItems.id, { onDelete: "cascade" }),
     userId: userId(),
     completedOn: calendarDay("completed_on").notNull(),
-    dueBefore: calendarDay("due_before").notNull(),
+    // Null when a completion_based item with an interval but no date yet is
+    // completed (the one "needs setup" item that can be, PRD 5.4).
+    dueBefore: calendarDay("due_before"),
     // Null when a one-time item is completed: there is no next due date.
     dueAfter: calendarDay("due_after"),
+    // A completion_based completion re-anchors the item on the completion
+    // day; undo puts this anchor back.
+    anchorDayBefore: smallint("anchor_day_before"),
     createdAt: createdAt(),
   },
   (table) => [
+    check(
+      "maintenance_logs_anchor_day_before_check",
+      sql`${table.anchorDayBefore} between 1 and 31`,
+    ),
     // Finds an item's latest completion (the only one that can be undone).
     index("maintenance_logs_item_id_created_at_idx").on(
       table.itemId,

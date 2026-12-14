@@ -7,6 +7,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 
+import { ApiError } from "./api/http";
 import { auth } from "./auth";
 
 // Only the fields the UI needs. The raw session also carries the session
@@ -15,19 +16,35 @@ export type CurrentUser = {
   id: string;
   name: string;
   email: string;
+  // N for items without their own lead days (computeStatus).
+  leadDaysDefault: number;
 };
 
 // React's cache() shares one result per request, so several components can
 // call this without querying the database again. Nothing is kept across
 // requests, so a sign-out takes effect on the next request.
-export const getCurrentUser = cache(async (): Promise<CurrentUser> => {
+export const getSessionUser = cache(async (): Promise<CurrentUser | null> => {
   const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) return null;
 
-  // redirect() throws, so the code below only runs with a valid session.
-  if (!session) {
-    redirect("/auth");
-  }
-
-  const { id, name, email } = session.user;
-  return { id, name, email };
+  const { id, name, email, leadDaysDefault } = session.user;
+  return { id, name, email, leadDaysDefault };
 });
+
+/** For pages: the signed-in user, or a redirect to the sign-in page. */
+export async function getCurrentUser(): Promise<CurrentUser> {
+  const user = await getSessionUser();
+  // redirect() throws, so the code below only runs with a valid session.
+  if (!user) redirect("/auth");
+  return user;
+}
+
+/**
+ * For Route Handlers: the signed-in user, or a 401. An API answers with a
+ * status code instead of redirecting, so the client can react to it.
+ */
+export async function requireApiUser(): Promise<CurrentUser> {
+  const user = await getSessionUser();
+  if (!user) throw new ApiError("unauthorized", "請先登入");
+  return user;
+}
