@@ -1,4 +1,5 @@
 import { AppNav } from "@/components/app-shell/app-nav";
+import { SiteFooter } from "@/components/app-shell/site-footer";
 
 import { Providers } from "./providers";
 
@@ -13,6 +14,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         {/* Bottom padding keeps content clear of the fixed mobile tabs. */}
         <div className="flex min-w-0 flex-1 flex-col pb-20 md:pb-0">
           {children}
+          <SiteFooter />
         </div>
       </div>
     </Providers>
