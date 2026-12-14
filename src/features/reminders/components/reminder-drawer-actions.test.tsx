@@ -69,7 +69,7 @@ describe("completion history", () => {
     );
     expect(list.getAllByRole("listitem")).toHaveLength(5);
     const [latest] = list.getAllByRole("listitem");
-    expect(latest).toHaveTextContent("2026/03/28（六） 完成");
+    expect(latest).toHaveTextContent("2026/03/28（六）完成");
     expect(latest).toHaveTextContent(
       "原到期日 2026/03/07（六），下一次 2026/04/07（二）",
     );

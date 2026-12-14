@@ -61,7 +61,7 @@ export function ReminderHistory({
             className="flex items-center justify-between gap-3 py-2"
           >
             <div>
-              <p>{formatFullDate(log.completedOn)} 完成</p>
+              <p>{formatFullDate(log.completedOn)}完成</p>
               <p className="text-muted-foreground">{dueDates(log)}</p>
             </div>
             {i === 0 && canUndo && (

@@ -17,8 +17,9 @@ function ToastViewport({
     <ToastPrimitive.Viewport
       data-slot="toast-viewport"
       className={cn(
-        // Above the mobile tabs, and above an open drawer.
-        "fixed right-0 bottom-16 z-60 flex w-full flex-col gap-2 p-4 outline-none md:bottom-0 md:max-w-sm",
+        // Above the mobile tabs, and on top of an open drawer but clear of
+        // its buttons at the bottom right.
+        "fixed inset-x-0 bottom-16 z-60 mx-auto flex w-full max-w-md flex-col gap-2 p-4 outline-none md:bottom-0",
         className,
       )}
       {...props}
