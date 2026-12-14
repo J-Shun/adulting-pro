@@ -1,0 +1,44 @@
+import { getSessionCookie } from "better-auth/cookies";
+import { headers } from "next/headers";
+import Link from "next/link";
+import { Suspense } from "react";
+
+import { Button } from "@/components/ui/button";
+
+/** The header of the public pages (UI spec 3.2). */
+export function SiteHeader() {
+  return (
+    <header className="border-b">
+      <div className="mx-auto flex h-14 w-full max-w-3xl items-center justify-between gap-4 px-4 md:px-6">
+        <Link
+          href="/"
+          className="rounded-sm font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          超越初級大人
+        </Link>
+        {/* Reads a cookie, so it streams in; the page around it is static. */}
+        <Suspense>
+          <SignInOrBack />
+        </Suspense>
+      </div>
+    </header>
+  );
+}
+
+/**
+ * Only looks whether there is a session cookie, without asking the database:
+ * this decides on a label. With an expired one, /dashboard redirects to
+ * /auth.
+ */
+export async function SignInOrBack() {
+  const signedIn = getSessionCookie(await headers()) !== null;
+  return (
+    <Button asChild variant="outline">
+      {signedIn ? (
+        <Link href="/dashboard">回到提醒</Link>
+      ) : (
+        <Link href="/auth">登入</Link>
+      )}
+    </Button>
+  );
+}

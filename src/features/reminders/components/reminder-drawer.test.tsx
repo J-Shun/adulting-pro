@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { delay, http, HttpResponse } from "msw";
+import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 
 import type { ApiErrorBody } from "@/lib/api/http";
@@ -209,10 +209,11 @@ describe("creating a reminder", () => {
   it("blocks a second submit and closing while saving", async () => {
     serveReminders();
     let calls = 0;
+    const answer = Promise.withResolvers<void>();
     api.use(
       http.post("/api/reminders", async () => {
         calls++;
-        await delay(50);
+        await answer.promise;
         return HttpResponse.json({ item: reminderDto() }, { status: 201 });
       }),
     );
@@ -224,6 +225,7 @@ describe("creating a reminder", () => {
     await userEvent.keyboard("{Escape}");
     expect(dialog).toBeInTheDocument();
 
+    answer.resolve();
     await waitFor(() => expect(dialog).not.toBeInTheDocument());
     expect(calls).toBe(1);
   });
