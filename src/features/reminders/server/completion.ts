@@ -1,13 +1,17 @@
 import "server-only";
 
-import { sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 
-import { maintenanceLogs } from "@/db/schema";
+import { db } from "@/db";
+import { maintenanceLogs, type maintenanceItems } from "@/db/schema";
 import { ApiError } from "@/lib/api/http";
 import { canComplete, nextDueAfterCompletion } from "@/lib/date";
 
 import type { Completion } from "../schemas";
-import { changeReminder, updateReminderRow } from "./queries";
+import { changeReminder, updateReminderRow, type Tx } from "./queries";
+
+type MaintenanceItem = typeof maintenanceItems.$inferSelect;
+type MaintenanceLog = typeof maintenanceLogs.$inferSelect;
 
 /**
  * Completes the user's reminder on `completedOn` (already checked not to be
@@ -62,5 +66,68 @@ export function completeReminder(
 
     const item = await updateReminderRow(tx, current, next);
     return { item, log };
+  });
+}
+
+/** The item's most recent completion, or null if it was never completed. */
+export async function latestLogOf(
+  item: MaintenanceItem,
+  executor: Tx | typeof db = db,
+): Promise<MaintenanceLog | null> {
+  const [log] = await executor
+    .select()
+    .from(maintenanceLogs)
+    .where(
+      and(
+        eq(maintenanceLogs.itemId, item.id),
+        eq(maintenanceLogs.userId, item.userId),
+      ),
+    )
+    .orderBy(desc(maintenanceLogs.createdAt), desc(maintenanceLogs.id))
+    .limit(1);
+  return log ?? null;
+}
+
+/**
+ * Whether the item is still as its latest completion left it. Edits,
+ * disabling and reopening write no log, so this is how undo notices them:
+ * writing the old date back would silently discard such a change.
+ */
+export function canUndo(
+  item: MaintenanceItem,
+  latestLog: MaintenanceLog | null,
+): boolean {
+  if (latestLog === null) return false;
+  // No next due date means a one-time item was completed: it was closed and
+  // kept the due date it had.
+  return latestLog.dueAfter === null
+    ? item.lifecycle === "completed" && item.nextDueDate === latestLog.dueBefore
+    : item.lifecycle === "active" && item.nextDueDate === latestLog.dueAfter;
+}
+
+/**
+ * Undoes the completion `logId`: deletes its log and puts back the due date
+ * and anchor day it replaced, in one transaction.
+ *
+ * Throws a 404 for a missing or someone else's item, and a 409 when `logId`
+ * is not the latest completion or the item has changed since (canUndo).
+ */
+export function undoCompletion(userId: string, id: string, logId: string) {
+  return changeReminder(userId, id, async (current, tx) => {
+    const log = await latestLogOf(current, tx);
+    if (log?.id !== logId) {
+      throw new ApiError("conflict", "只能復原最近一次的完成紀錄");
+    }
+    if (!canUndo(current, log)) {
+      throw new ApiError("conflict", "這個項目在完成後已經變更，無法復原");
+    }
+
+    await tx.delete(maintenanceLogs).where(eq(maintenanceLogs.id, log.id));
+    return updateReminderRow(tx, current, {
+      // Only active items can be completed, so that is what it was before.
+      lifecycle: "active",
+      nextDueDate: log.dueBefore,
+      anchorDay: log.anchorDayBefore,
+    });
   });
 }

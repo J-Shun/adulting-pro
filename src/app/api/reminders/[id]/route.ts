@@ -2,7 +2,11 @@
 // Someone else's item answers exactly like a missing one (404), so the API
 // never confirms that an id exists.
 import { updateReminderSchema } from "@/features/reminders/schemas";
-import { toReminderDto } from "@/features/reminders/server/dto";
+import { canUndo, latestLogOf } from "@/features/reminders/server/completion";
+import {
+  toReminderDto,
+  toReminderLogDto,
+} from "@/features/reminders/server/dto";
 import { applyReminderPatch } from "@/features/reminders/server/edit";
 import {
   changeReminder,
@@ -11,22 +15,28 @@ import {
   updateReminderRow,
 } from "@/features/reminders/server/queries";
 import { reminderIdFrom } from "@/features/reminders/server/route-params";
-import type { ReminderResponse } from "@/features/reminders/types";
+import type {
+  ReminderDetailResponse,
+  ReminderResponse,
+} from "@/features/reminders/types";
 import { apiHandler, parseWith, readJson } from "@/lib/api/http";
 import { todayInTaipei } from "@/lib/date";
 import { requireApiUser } from "@/lib/session";
 
 type Context = RouteContext<"/api/reminders/[id]">;
 
-/** GET /api/reminders/[id] */
+/** GET /api/reminders/[id]: the item and its latest completion. */
 export const GET = apiHandler(async (_request: Request, context: Context) => {
   const user = await requireApiUser();
   const id = await reminderIdFrom(context);
 
   const row = await getReminder(user.id, id);
+  const latestLog = await latestLogOf(row);
 
-  const body: ReminderResponse = {
+  const body: ReminderDetailResponse = {
     item: toReminderDto(row, todayInTaipei(), user.leadDaysDefault),
+    latestLog: latestLog && toReminderLogDto(latestLog),
+    canUndo: canUndo(row, latestLog),
   };
   return Response.json(body);
 });

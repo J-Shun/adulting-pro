@@ -44,7 +44,7 @@ export interface ListRemindersResponse {
   items: ReminderDto[];
 }
 
-/** POST /api/reminders, GET/PATCH /api/reminders/[id] */
+/** POST /api/reminders, PATCH /api/reminders/[id], …/undo */
 export interface ReminderResponse {
   item: ReminderDto;
 }
@@ -53,4 +53,13 @@ export interface ReminderResponse {
 export interface CompleteReminderResponse {
   item: ReminderDto;
   log: ReminderLogDto;
+}
+
+/** GET /api/reminders/[id] */
+export interface ReminderDetailResponse {
+  item: ReminderDto;
+  latestLog: ReminderLogDto | null;
+  // Whether `latestLog` can be undone: false once the item has been edited,
+  // disabled or reopened since.
+  canUndo: boolean;
 }
