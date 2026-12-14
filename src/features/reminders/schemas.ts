@@ -233,16 +233,20 @@ export type ReminderPatch = z.output<typeof updateReminderSchema>;
  * button (null for an item without one). When given, the completion only
  * goes through if the item still has it, so a double click or a resent
  * request cannot complete a second period. Left out, nothing is compared.
+ *
+ * `nextDueDate` replaces the computed next due date. The server takes it only
+ * when that date has passed too (canReplaceNextDue).
  */
 export function completeReminderSchemaFor(today: CalendarDay) {
   return z
     .strictObject({
       completedOn: calendarDaySchema.optional(),
       expectedDueDate: calendarDaySchema.nullable().optional(),
+      nextDueDate: calendarDaySchema.optional(),
     })
-    .transform(({ completedOn, expectedDueDate }) => ({
-      completedOn: completedOn ?? today,
-      expectedDueDate,
+    .transform((input) => ({
+      ...input,
+      completedOn: input.completedOn ?? today,
     }))
     .refine(({ completedOn }) => completedOn <= today, {
       path: ["completedOn"],

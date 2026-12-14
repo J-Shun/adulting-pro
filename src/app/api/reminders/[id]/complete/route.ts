@@ -16,7 +16,8 @@ type Context = RouteContext<"/api/reminders/[id]/complete">;
 /**
  * POST /api/reminders/[id]/complete: today by default (no body needed), or
  * on a past `completedOn`. Send `expectedDueDate` to guard against double
- * submits. Returns the moved-on item and the new log.
+ * submits, and `nextDueDate` to replace a next due date that has passed as
+ * well. Returns the moved-on item and the new log.
  */
 export const POST = apiHandler(async (request: Request, context: Context) => {
   const user = await requireApiUser();
@@ -29,7 +30,7 @@ export const POST = apiHandler(async (request: Request, context: Context) => {
     await readJson(request),
   );
 
-  const { item, log } = await completeReminder(user.id, id, completion);
+  const { item, log } = await completeReminder(user.id, id, completion, today);
 
   const body: CompleteReminderResponse = {
     item: toReminderDto(item, today, user.leadDaysDefault),

@@ -19,4 +19,7 @@ if (typeof window !== "undefined") {
       addListener: () => {},
       removeListener: () => {},
     });
+
+  // Nor pointer capture, which Radix asks about on every click on a toast.
+  Element.prototype.hasPointerCapture ??= () => false;
 }

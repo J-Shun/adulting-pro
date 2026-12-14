@@ -30,6 +30,19 @@ describe("apiFetch", () => {
     ).resolves.toEqual({ received: { a: 1 }, type: "application/json" });
   });
 
+  it("returns nothing for an answer without a body", async () => {
+    api.use(
+      http.delete(
+        "/api/things/1",
+        () => new HttpResponse(null, { status: 204 }),
+      ),
+    );
+
+    await expect(
+      apiFetch<void>("/api/things/1", { method: "DELETE" }),
+    ).resolves.toBeUndefined();
+  });
+
   it("keeps the code, message and field errors of an API error", async () => {
     const fieldErrors = { title: ["請輸入名稱"] };
     api.use(

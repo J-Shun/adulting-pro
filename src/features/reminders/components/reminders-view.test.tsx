@@ -116,7 +116,8 @@ describe("RemindersView groups", () => {
     ]);
     renderWithQuery(<RemindersView leadDaysDefault={7} />);
 
-    const [first] = await screen.findAllByRole("region");
+    await screen.findByText("換護照");
+    const [first] = screen.getAllByRole("region");
     expect(first).toHaveAccessibleName("待設定 1 項");
     expect(
       within(first!).getByText("尚未設定・不會寄送提醒"),

@@ -17,6 +17,8 @@ import {
 } from "../filters";
 import { groupByStatus } from "../groups";
 import type { ReminderDto } from "../types";
+import { useCompleteReminder } from "../use-complete-reminder";
+import { useListFocus } from "../use-list-focus";
 import { ReminderDrawer } from "./reminder-drawer";
 import { ReminderFilterBar } from "./reminder-filter-bar";
 import { ReminderListSkeleton } from "./reminder-list-skeleton";
@@ -42,6 +44,13 @@ export function RemindersView({
   const openerRef = useRef<HTMLElement>(null);
   const newButtonRef = useRef<HTMLButtonElement>(null);
 
+  const focus = useListFocus(containerRef, newButtonRef, items);
+  const { complete, undo } = useCompleteReminder({
+    leadDaysDefault,
+    onChange: (id, action) =>
+      action === "complete" ? focus.keepPlace(id) : focus.goTo(id),
+  });
+
   // Next.js hides a page on navigation instead of unmounting it. Close the
   // drawer then, so coming back does not show it still open.
   useLayoutEffect(
@@ -51,6 +60,7 @@ export function RemindersView({
 
   function openDrawer(item: ReminderDto | null, opener: HTMLElement) {
     openerRef.current = opener;
+    focus.forgetPlace();
     setHiddenSave(null);
     setDrawer(({ session }) => ({ open: true, session: session + 1, item }));
   }
@@ -180,7 +190,9 @@ export function RemindersView({
                     key={item.id}
                     item={item}
                     today={today}
+                    leadDaysDefault={leadDaysDefault}
                     onEdit={openDrawer}
+                    onComplete={complete}
                   />
                 ))}
               </ul>
@@ -199,10 +211,20 @@ export function RemindersView({
           closeDrawer();
           setHiddenSave(matchesFilters(saved, filters) ? null : saved);
         }}
+        onComplete={(variables) => {
+          closeDrawer();
+          complete(variables);
+        }}
+        onUndo={(variables) => {
+          closeDrawer();
+          undo(variables);
+        }}
+        onLifecycleChange={focus.keepPlace}
         onReturnFocus={() => {
+          const opener = openerRef.current;
+          if (!opener?.isConnected && focus.returnToPlace()) return;
           // The change just saved can move the row to another group, which
           // renders a new button, or filter it out altogether.
-          const opener = openerRef.current;
           const target = opener?.isConnected
             ? opener
             : (containerRef.current?.querySelector<HTMLElement>(

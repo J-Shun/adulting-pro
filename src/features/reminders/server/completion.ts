@@ -5,9 +5,10 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { maintenanceLogs, type maintenanceItems } from "@/db/schema";
 import { ApiError } from "@/lib/api/http";
-import { canComplete, nextDueAfterCompletion } from "@/lib/date";
+import { canComplete, todayInTaipei, type CalendarDay } from "@/lib/date";
 
 import type { Completion } from "../schemas";
+import { completionResult, nextDueProblem } from "../transitions";
 import { changeReminder, updateReminderRow, type Tx } from "./queries";
 
 type MaintenanceItem = typeof maintenanceItems.$inferSelect;
@@ -17,14 +18,16 @@ type MaintenanceLog = typeof maintenanceLogs.$inferSelect;
  * Completes the user's reminder on `completedOn` (already checked not to be
  * in the future): adds a log row and moves the item on, in one transaction.
  *
- * Throws a 404 for a missing or someone else's item, and a 409 for an item
- * that cannot be completed now or whose due date is no longer the expected
- * one (see completeReminderSchemaFor).
+ * Throws a 404 for a missing or someone else's item, a 409 for an item that
+ * cannot be completed now or whose due date is no longer the expected one
+ * (see completeReminderSchemaFor), and a 422 for a `nextDueDate` that is not
+ * allowed.
  */
 export function completeReminder(
   userId: string,
   id: string,
-  { completedOn, expectedDueDate }: Completion,
+  { completedOn, expectedDueDate, nextDueDate }: Completion,
+  today: CalendarDay = todayInTaipei(),
 ) {
   return changeReminder(userId, id, async (current, tx) => {
     if (!canComplete(current)) {
@@ -43,7 +46,16 @@ export function completeReminder(
     ) {
       throw new ApiError("conflict", "這個項目的到期日已經變更，請重新確認");
     }
-    const next = nextDueAfterCompletion(current, completedOn);
+    if (nextDueDate !== undefined) {
+      const computed = completionResult(current, { completedOn });
+      const problem = nextDueProblem(current, computed, nextDueDate, today);
+      if (problem !== null) {
+        throw new ApiError("validation_failed", "輸入內容有誤", {
+          fieldErrors: { nextDueDate: [problem] },
+        });
+      }
+    }
+    const next = completionResult(current, { completedOn, nextDueDate });
 
     const [log] = await tx
       .insert(maintenanceLogs)
@@ -69,12 +81,13 @@ export function completeReminder(
   });
 }
 
-/** The item's most recent completion, or null if it was never completed. */
-export async function latestLogOf(
-  item: MaintenanceItem,
-  executor: Tx | typeof db = db,
-): Promise<MaintenanceLog | null> {
-  const [log] = await executor
+/**
+ * The item's completions, latest first. That is the order they were entered
+ * in, not their completion dates: undo takes back the last thing the user
+ * did, which may have been filling in an older date.
+ */
+function logsOf(item: MaintenanceItem, executor: Tx | typeof db) {
+  return executor
     .select()
     .from(maintenanceLogs)
     .where(
@@ -83,8 +96,22 @@ export async function latestLogOf(
         eq(maintenanceLogs.userId, item.userId),
       ),
     )
-    .orderBy(desc(maintenanceLogs.createdAt), desc(maintenanceLogs.id))
-    .limit(1);
+    .orderBy(desc(maintenanceLogs.createdAt), desc(maintenanceLogs.id));
+}
+
+/** The item's whole completion history, latest first. */
+export async function listLogs(
+  item: MaintenanceItem,
+): Promise<MaintenanceLog[]> {
+  return logsOf(item, db);
+}
+
+/** The item's most recent completion, or null if it was never completed. */
+export async function latestLogOf(
+  item: MaintenanceItem,
+  executor: Tx | typeof db = db,
+): Promise<MaintenanceLog | null> {
+  const [log] = await logsOf(item, executor).limit(1);
   return log ?? null;
 }
 

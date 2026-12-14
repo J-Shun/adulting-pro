@@ -19,6 +19,9 @@ function serveReminders(initial: ReminderDto[] = []) {
   const state = { items: initial, bodies: [] as unknown[] };
   api.use(
     http.get("/api/reminders", () => HttpResponse.json({ items: state.items })),
+    http.get("/api/reminders/:id/logs", () =>
+      HttpResponse.json({ logs: [], canUndo: false }),
+    ),
     http.post("/api/reminders", async ({ request }) => {
       const body = (await request.json()) as Partial<ReminderDto>;
       state.bodies.push(body);

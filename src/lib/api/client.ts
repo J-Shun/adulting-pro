@@ -32,6 +32,21 @@ export function isRetryable(error: unknown): boolean {
   );
 }
 
+/**
+ * What to tell the user about a failed request: the problems with single
+ * fields if there are any, or else the message as a whole.
+ */
+export function errorMessage(error: unknown): string {
+  if (!(error instanceof ApiClientError)) {
+    // A bug on our side. Log it, and still tell the user it did not work.
+    console.error(error);
+    return "發生未預期的錯誤，請再試一次";
+  }
+  const { fieldErrors = {}, formErrors = [] } = error.details;
+  const problems = [...formErrors, ...Object.values(fieldErrors).flat()];
+  return problems.join("；") || error.message;
+}
+
 interface ApiFetchInit {
   method?: "GET" | "POST" | "PATCH" | "DELETE";
   body?: unknown;
@@ -39,7 +54,8 @@ interface ApiFetchInit {
 }
 
 /**
- * Calls `path` and returns the JSON body. The caller names the response type
+ * Calls `path` and returns the JSON body, or undefined for an answer without
+ * one (204: name the type `void`). The caller names the response type
  * (src/features/*\/types.ts); it is not checked at runtime, because client
  * and server ship from the same commit.
  */
@@ -63,6 +79,7 @@ export async function apiFetch<Result>(
   }
 
   if (!response.ok) throw await errorFrom(response);
+  if (response.status === 204) return undefined as Result;
   return (await response.json()) as Result;
 }
 
