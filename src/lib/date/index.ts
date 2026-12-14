@@ -20,6 +20,7 @@ export {
 export { evaluateNode } from "./nodes";
 export { computeStatus, effectiveLeadDays } from "./status";
 export { todayInTaipei } from "./today";
+export { nextYearlyDay } from "./yearly-day";
 export type {
   CalendarDay,
   DateEngineItem,
