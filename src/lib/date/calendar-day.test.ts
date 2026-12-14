@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   addDays,
+  dayOfWeek,
   daysInMonth,
   diffDays,
   formatDay,
@@ -129,6 +130,27 @@ describe("diffDays", () => {
           expect(diffDays(addDays(day, n), day)).toBe(n);
         },
       ),
+    );
+  });
+});
+
+describe("dayOfWeek", () => {
+  it.each([
+    ["2026-05-01", 5], // Friday
+    ["2026-05-03", 0], // Sunday
+    ["1970-01-01", 4], // day number 0
+    ["1969-12-31", 3], // negative day number
+    ["2028-02-29", 2],
+  ])("%s → %i", (day, expected) => {
+    expect(dayOfWeek(day)).toBe(expected);
+  });
+
+  it("moves one weekday per day and repeats every 7", () => {
+    fc.assert(
+      fc.property(anyDay, (day) => {
+        expect(dayOfWeek(addDays(day, 1))).toBe((dayOfWeek(day) + 1) % 7);
+        expect(dayOfWeek(addDays(day, 7))).toBe(dayOfWeek(day));
+      }),
     );
   });
 });

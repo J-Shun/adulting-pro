@@ -41,7 +41,7 @@ export const INTERVAL_MAX: Record<IntervalUnit, number> = {
   year: 10,
 };
 
-const INTERVAL_UNIT_LABELS: Record<IntervalUnit, string> = {
+export const INTERVAL_UNIT_LABELS: Record<IntervalUnit, string> = {
   day: "天",
   week: "週",
   month: "個月",

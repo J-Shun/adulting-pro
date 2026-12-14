@@ -4,6 +4,7 @@
 export { addPeriod, anchorFromDate } from "./add-period";
 export {
   addDays,
+  dayOfWeek,
   daysInMonth,
   diffDays,
   formatDay,
