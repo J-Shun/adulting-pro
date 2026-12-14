@@ -1,7 +1,13 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect, useId, useRef, type SubmitEvent } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  type ReactNode,
+  type SubmitEvent,
+} from "react";
 import { useForm, useWatch, type Resolver } from "react-hook-form";
 
 import { FieldError, FormField, RadioField } from "@/components/form-field";
@@ -98,6 +104,9 @@ export interface ReminderFormProps {
   /** Rejects with an ApiClientError, which the form shows. */
   onSave: (values: ReminderValues) => Promise<unknown>;
   onCancel: () => void;
+  /** Shown below the fields, outside the <form>: what it contains can have
+   *  forms of its own. */
+  children?: (form: { unsaved: boolean; saving: boolean }) => ReactNode;
 }
 
 /** The one form for creating and editing reminders (UI spec 4.2). */
@@ -107,7 +116,10 @@ export function ReminderForm({
   categories,
   onSave,
   onCancel,
+  children,
 }: ReminderFormProps) {
+  const formId = useId();
+  const rootRef = useRef<HTMLDivElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const categoryListId = useId();
 
@@ -131,7 +143,7 @@ export function ReminderForm({
     // puts fields that appeared later (the interval) last.
     shouldFocusError: false,
   });
-  const { errors, isSubmitting, submitCount } = formState;
+  const { errors, isDirty, isSubmitting, submitCount } = formState;
   const values = useWatch({ control }) as ReminderFormValues;
   const recurring = values.kind === "recurring";
 
@@ -139,7 +151,7 @@ export function ReminderForm({
   // the first problem in the order it appears on screen.
   useEffect(() => {
     if (submitCount === 0) return;
-    formRef.current
+    rootRef.current
       ?.querySelector<HTMLElement>(
         '[aria-invalid="true"], [data-invalid], [data-form-error]',
       )
@@ -183,164 +195,168 @@ export function ReminderForm({
   }
 
   return (
-    <form
-      ref={formRef}
-      onSubmit={submit}
-      noValidate
-      className="flex min-h-0 flex-1 flex-col"
-    >
+    <div ref={rootRef} className="flex min-h-0 flex-1 flex-col">
       <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pb-4">
-        <FormField label="名稱（必填）" error={errors.title?.message}>
-          {(control) => (
-            <Input
-              {...control}
-              {...register("title")}
-              aria-required
-              autoComplete="off"
-            />
-          )}
-        </FormField>
-
-        <FormField label="分類" error={errors.category?.message}>
-          {(control) => (
-            <>
+        <form
+          id={formId}
+          ref={formRef}
+          onSubmit={submit}
+          noValidate
+          className="flex flex-col gap-5"
+        >
+          <FormField label="名稱（必填）" error={errors.title?.message}>
+            {(control) => (
               <Input
                 {...control}
-                {...register("category")}
-                list={categoryListId}
+                {...register("title")}
+                aria-required
                 autoComplete="off"
-                placeholder="例如：居家、交通"
               />
-              <datalist id={categoryListId}>
-                {categories.map((name) => (
-                  <option key={name} value={name} />
-                ))}
-              </datalist>
+            )}
+          </FormField>
+
+          <FormField label="分類" error={errors.category?.message}>
+            {(control) => (
+              <>
+                <Input
+                  {...control}
+                  {...register("category")}
+                  list={categoryListId}
+                  autoComplete="off"
+                  placeholder="例如：居家、交通"
+                />
+                <datalist id={categoryListId}>
+                  {categories.map((name) => (
+                    <option key={name} value={name} />
+                  ))}
+                </datalist>
+              </>
+            )}
+          </FormField>
+
+          <RadioField
+            legend="類型"
+            options={KIND_OPTIONS}
+            error={errors.kind?.message}
+            inputProps={register("kind")}
+          />
+
+          {recurring && (
+            <>
+              <div className="grid grid-cols-2 items-start gap-3">
+                <FormField label="每隔" error={errors.intervalValue?.message}>
+                  {(control) => (
+                    <Input
+                      {...control}
+                      {...register("intervalValue")}
+                      inputMode="numeric"
+                      autoComplete="off"
+                      placeholder={`1–${INTERVAL_MAX[values.intervalUnit]}`}
+                    />
+                  )}
+                </FormField>
+                <FormField label="單位" error={errors.intervalUnit?.message}>
+                  {(control) => (
+                    <NativeSelect
+                      {...control}
+                      {...register("intervalUnit")}
+                      className="w-full"
+                    >
+                      {INTERVAL_UNITS.map((unit) => (
+                        <NativeSelectOption key={unit} value={unit}>
+                          {INTERVAL_UNIT_LABELS[unit]}
+                        </NativeSelectOption>
+                      ))}
+                    </NativeSelect>
+                  )}
+                </FormField>
+              </div>
+              <RadioField
+                legend="下一次怎麼算"
+                options={MODE_OPTIONS}
+                error={errors.recurrenceMode?.message}
+                inputProps={register("recurrenceMode")}
+              />
             </>
           )}
-        </FormField>
 
-        <RadioField
-          legend="類型"
-          options={KIND_OPTIONS}
-          error={errors.kind?.message}
-          inputProps={register("kind")}
-        />
+          {recurring && values.recurrenceMode === "completion_based" && (
+            <RadioField
+              legend="日期怎麼填"
+              options={DUE_SOURCE_OPTIONS}
+              error={errors.dueSource?.message}
+              inputProps={register("dueSource")}
+            />
+          )}
 
-        {recurring && (
-          <>
-            <div className="grid grid-cols-2 items-start gap-3">
-              <FormField label="每隔" error={errors.intervalValue?.message}>
+          {usesLastCompleted(values) ? (
+            <div className="flex flex-col gap-1.5">
+              <FormField
+                label="上次完成日"
+                error={errors.lastCompletedOn?.message}
+              >
                 {(control) => (
                   <Input
                     {...control}
-                    {...register("intervalValue")}
-                    inputMode="numeric"
-                    autoComplete="off"
-                    placeholder={`1–${INTERVAL_MAX[values.intervalUnit]}`}
+                    {...register("lastCompletedOn")}
+                    type="date"
+                    max={todayInTaipei()}
                   />
                 )}
               </FormField>
-              <FormField label="單位" error={errors.intervalUnit?.message}>
-                {(control) => (
-                  <NativeSelect
-                    {...control}
-                    {...register("intervalUnit")}
-                    className="w-full"
-                  >
-                    {INTERVAL_UNITS.map((unit) => (
-                      <NativeSelectOption key={unit} value={unit}>
-                        {INTERVAL_UNIT_LABELS[unit]}
-                      </NativeSelectOption>
-                    ))}
-                  </NativeSelect>
-                )}
-              </FormField>
+              <p aria-live="polite" className="text-sm text-muted-foreground">
+                {lastCompletedPreview(values)}
+              </p>
             </div>
-            <RadioField
-              legend="下一次怎麼算"
-              options={MODE_OPTIONS}
-              error={errors.recurrenceMode?.message}
-              inputProps={register("recurrenceMode")}
-            />
-          </>
-        )}
-
-        {recurring && values.recurrenceMode === "completion_based" && (
-          <RadioField
-            legend="日期怎麼填"
-            options={DUE_SOURCE_OPTIONS}
-            error={errors.dueSource?.message}
-            inputProps={register("dueSource")}
-          />
-        )}
-
-        {usesLastCompleted(values) ? (
-          <div className="flex flex-col gap-1.5">
+          ) : (
             <FormField
-              label="上次完成日"
-              error={errors.lastCompletedOn?.message}
+              label="下一次到期日"
+              hint={
+                recurring
+                  ? "週期或日期可以先留空，補齊之前不會寄送提醒。"
+                  : "可以先留空，補上日期之前不會寄送提醒。"
+              }
+              error={errors.nextDueDate?.message}
             >
               {(control) => (
-                <Input
-                  {...control}
-                  {...register("lastCompletedOn")}
-                  type="date"
-                  max={todayInTaipei()}
-                />
+                <Input {...control} {...register("nextDueDate")} type="date" />
               )}
             </FormField>
-            <p aria-live="polite" className="text-sm text-muted-foreground">
-              {lastCompletedPreview(values)}
-            </p>
-          </div>
-        ) : (
-          <FormField
-            label="下一次到期日"
-            hint={
-              recurring
-                ? "週期或日期可以先留空，補齊之前不會寄送提醒。"
-                : "可以先留空，補上日期之前不會寄送提醒。"
-            }
-            error={errors.nextDueDate?.message}
-          >
+          )}
+
+          <FormField label="提前提醒" error={errors.leadDays?.message}>
             {(control) => (
-              <Input {...control} {...register("nextDueDate")} type="date" />
+              <NativeSelect
+                {...control}
+                {...register("leadDays")}
+                className="w-full"
+              >
+                <NativeSelectOption value="">
+                  沿用全域（目前 {leadDaysLabel(leadDaysDefault)}）
+                </NativeSelectOption>
+                {LEAD_DAYS_OPTIONS.map((days) => (
+                  <NativeSelectOption key={days} value={days}>
+                    {LEAD_DAYS_LABELS[days]}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
             )}
           </FormField>
-        )}
 
-        <FormField label="提前提醒" error={errors.leadDays?.message}>
-          {(control) => (
-            <NativeSelect
-              {...control}
-              {...register("leadDays")}
-              className="w-full"
-            >
-              <NativeSelectOption value="">
-                沿用全域（目前 {leadDaysLabel(leadDaysDefault)}）
-              </NativeSelectOption>
-              {LEAD_DAYS_OPTIONS.map((days) => (
-                <NativeSelectOption key={days} value={days}>
-                  {LEAD_DAYS_LABELS[days]}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-          )}
-        </FormField>
+          <label className="flex items-center gap-2 text-sm font-medium">
+            <input
+              type="checkbox"
+              {...register("emailEnabled")}
+              className="size-4 accent-primary"
+            />
+            用 Email 通知我
+          </label>
 
-        <label className="flex items-center gap-2 text-sm font-medium">
-          <input
-            type="checkbox"
-            {...register("emailEnabled")}
-            className="size-4 accent-primary"
-          />
-          用 Email 通知我
-        </label>
-
-        <FormField label="備註" error={errors.note?.message}>
-          {(control) => <Textarea {...control} {...register("note")} />}
-        </FormField>
+          <FormField label="備註" error={errors.note?.message}>
+            {(control) => <Textarea {...control} {...register("note")} />}
+          </FormField>
+        </form>
+        {children?.({ unsaved: isDirty, saving: isSubmitting })}
       </div>
 
       <div className="flex flex-col gap-3 border-t p-4">
@@ -359,11 +375,11 @@ export function ReminderForm({
           >
             取消
           </Button>
-          <Button type="submit" size="lg" disabled={isSubmitting}>
+          <Button type="submit" form={formId} size="lg" disabled={isSubmitting}>
             {isSubmitting ? "儲存中…" : "儲存"}
           </Button>
         </div>
       </div>
-    </form>
+    </div>
   );
 }

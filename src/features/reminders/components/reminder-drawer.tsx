@@ -12,7 +12,12 @@ import {
 import { useMediaQuery } from "@/hooks/use-media-query";
 
 import type { ReminderDto } from "../types";
+import type {
+  CompleteVariables,
+  UndoVariables,
+} from "../use-complete-reminder";
 import { useSaveReminder } from "../use-save-reminder";
+import { ReminderDrawerActions } from "./reminder-drawer-actions";
 import { ReminderForm } from "./reminder-form";
 
 /**
@@ -28,6 +33,8 @@ export function ReminderDrawer({
   categories,
   onClose,
   onSaved,
+  onComplete,
+  onUndo,
   onReturnFocus,
 }: {
   open: boolean;
@@ -39,6 +46,9 @@ export function ReminderDrawer({
   categories: string[];
   onClose: () => void;
   onSaved: (saved: ReminderDto) => void;
+  /** Both close the drawer: it would keep the focus away from the toast. */
+  onComplete: (variables: CompleteVariables) => void;
+  onUndo: (variables: UndoVariables) => void;
   /** Called once the drawer is gone, to put the focus back on the page. */
   onReturnFocus: () => void;
 }) {
@@ -82,7 +92,20 @@ export function ReminderDrawer({
             onSaved(await save.mutateAsync({ item, values }));
           }}
           onCancel={close}
-        />
+        >
+          {({ unsaved, saving }) =>
+            item !== null && (
+              <ReminderDrawerActions
+                item={item}
+                leadDaysDefault={leadDaysDefault}
+                unsaved={unsaved}
+                saving={saving}
+                onComplete={onComplete}
+                onUndo={onUndo}
+              />
+            )
+          }
+        </ReminderForm>
       </SheetContent>
     </Sheet>
   );

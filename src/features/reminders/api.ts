@@ -14,12 +14,14 @@ import type {
   CompleteReminderResponse,
   ListRemindersResponse,
   ReminderDto,
+  ReminderLogsResponse,
   ReminderResponse,
 } from "./types";
 
 export const reminderKeys = {
   all: ["reminders"] as const,
   list: () => [...reminderKeys.all, "list"] as const,
+  logs: (id: string) => [...reminderKeys.all, "logs", id] as const,
   /** The mutation key of everything that changes a reminder. */
   changes: () => [...reminderKeys.all, "change"] as const,
 };
@@ -38,6 +40,14 @@ export const remindersQuery = queryOptions({
     return items;
   },
 });
+
+/** The completion history of one reminder, latest first. */
+export const reminderLogsQuery = (id: string) =>
+  queryOptions({
+    queryKey: reminderKeys.logs(id),
+    queryFn: ({ signal }) =>
+      apiFetch<ReminderLogsResponse>(`/api/reminders/${id}/logs`, { signal }),
+  });
 
 export async function createReminder(
   input: CreateReminderInput,

@@ -45,7 +45,7 @@ export function RemindersView({
   const newButtonRef = useRef<HTMLButtonElement>(null);
 
   const focus = useListFocus(containerRef, newButtonRef, items);
-  const { complete } = useCompleteReminder({
+  const { complete, undo } = useCompleteReminder({
     leadDaysDefault,
     onChange: (id, action) =>
       action === "complete" ? focus.keepPlace(id) : focus.goTo(id),
@@ -60,6 +60,7 @@ export function RemindersView({
 
   function openDrawer(item: ReminderDto | null, opener: HTMLElement) {
     openerRef.current = opener;
+    focus.forgetPlace();
     setHiddenSave(null);
     setDrawer(({ session }) => ({ open: true, session: session + 1, item }));
   }
@@ -210,10 +211,19 @@ export function RemindersView({
           closeDrawer();
           setHiddenSave(matchesFilters(saved, filters) ? null : saved);
         }}
+        onComplete={(variables) => {
+          closeDrawer();
+          complete(variables);
+        }}
+        onUndo={(variables) => {
+          closeDrawer();
+          undo(variables);
+        }}
         onReturnFocus={() => {
+          const opener = openerRef.current;
+          if (!opener?.isConnected && focus.returnToPlace()) return;
           // The change just saved can move the row to another group, which
           // renders a new button, or filter it out altogether.
-          const opener = openerRef.current;
           const target = opener?.isConnected
             ? opener
             : (containerRef.current?.querySelector<HTMLElement>(

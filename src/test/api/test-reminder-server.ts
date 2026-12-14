@@ -45,6 +45,8 @@ export function serveReminders(
   const state = {
     items: initial,
     logs: {} as Record<string, ReminderLogDto[]>,
+    /** False stands for an item edited since its latest completion. */
+    canUndo: true,
     /** Every change asked for: "complete", "undo"… with its body. */
     requests: [] as { action: string; id: string; body: unknown }[],
   };
@@ -60,7 +62,10 @@ export function serveReminders(
     http.get("/api/reminders", () => HttpResponse.json({ items: state.items })),
     http.get("/api/reminders/:id/logs", ({ params }) => {
       const logs = logsOf(String(params.id));
-      const body: ReminderLogsResponse = { logs, canUndo: logs.length > 0 };
+      const body: ReminderLogsResponse = {
+        logs,
+        canUndo: state.canUndo && logs.length > 0,
+      };
       return HttpResponse.json(body);
     }),
     http.post("/api/reminders/:id/:action", async ({ params, request }) => {

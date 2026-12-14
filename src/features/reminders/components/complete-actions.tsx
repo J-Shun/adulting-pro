@@ -14,13 +14,15 @@ import { CompleteOnDatePopover } from "./complete-on-date-popover";
 export function CompleteActions({
   item,
   leadDaysDefault,
+  disabled = false,
   onComplete,
 }: {
   item: ReminderDto;
   leadDaysDefault: number;
+  disabled?: boolean;
   onComplete: (variables: CompleteVariables) => void;
 }) {
-  const changing = useIsChanging(item.id);
+  const inactive = useIsChanging(item.id) || disabled;
   const hintId = useId();
 
   if (!item.canComplete) {
@@ -46,13 +48,13 @@ export function CompleteActions({
       <Button
         aria-label={`完成「${item.title}」`}
         // Not `disabled`, which would drop the keyboard focus.
-        aria-disabled={changing}
+        aria-disabled={inactive}
         className="aria-disabled:opacity-50"
         onClick={(event) => {
           // The second click of a double click (detail 2). The first one moved
           // this reminder away and may have put another one under the pointer,
           // which nobody meant to complete.
-          if (changing || event.detail > 1) return;
+          if (inactive || event.detail > 1) return;
           onComplete({ item });
         }}
       >
@@ -62,7 +64,7 @@ export function CompleteActions({
       <CompleteOnDatePopover
         item={item}
         leadDaysDefault={leadDaysDefault}
-        disabled={changing}
+        disabled={inactive}
         onComplete={onComplete}
       />
     </div>
