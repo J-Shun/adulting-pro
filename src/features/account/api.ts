@@ -21,20 +21,14 @@ export const digestAlertQuery = queryOptions({
     apiFetch<DigestAlertResponse>("/api/me/digest-alert", { signal }),
 });
 
-/**
- * The notification settings (UI spec 4.6). Kept while the tab lives, not
- * the default 5 minutes: once the settings page has loaded them, they are
- * the newest values this tab knows, and the dashboard reads the default
- * lead days from here (useLeadDaysDefault). endSession() still clears them.
- */
+/** The notification settings (UI spec 4.6). */
 export const settingsQuery = queryOptions({
   queryKey: accountKeys.settings(),
   queryFn: ({ signal }) =>
     apiFetch<SettingsResponse>("/api/me/settings", { signal }),
-  gcTime: Infinity,
 });
 
-/** Changes the default lead days, pausing all email, or both. */
+/** Pauses or resumes all email. */
 export function updateSettings(
   input: UpdateSettingsInput,
 ): Promise<SettingsResponse> {

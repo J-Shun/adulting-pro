@@ -18,7 +18,6 @@ export async function getSettings(userId: string): Promise<SettingsResponse> {
     .select({
       name: user.name,
       email: user.email,
-      leadDaysDefault: user.leadDaysDefault,
       emailPaused: user.emailPaused,
     })
     .from(user)

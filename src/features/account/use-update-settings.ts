@@ -1,18 +1,15 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { useToast } from "@/components/toaster";
-import { reminderKeys } from "@/features/reminders/api";
-import { leadDaysLabel } from "@/features/reminders/labels";
 import { errorMessage, isRetryable } from "@/lib/api/client";
 
 import { accountKeys, settingsQuery, updateSettings } from "./api";
 import type { SettingsPatch } from "./schemas";
-import type { SettingsResponse } from "./types";
 
 /**
- * Changes a setting with the result on screen at once (UI spec 5). A toast
- * confirms it once saved; when the server refuses, the setting goes back
- * and an error toast says why.
+ * Pauses or resumes all email with the result on screen at once (UI spec
+ * 5). A toast confirms it once saved; when the server refuses, the switch
+ * goes back and an error toast says why.
  */
 export function useUpdateSettings() {
   const queryClient = useQueryClient();
@@ -34,11 +31,7 @@ export function useUpdateSettings() {
       return previous;
     },
     onError: (error, patch, previous) => {
-      if (previous) {
-        queryClient.setQueryData(settingsQuery.queryKey, (current) =>
-          current ? revert(current, previous, patch) : previous,
-        );
-      }
+      if (previous) queryClient.setQueryData(settingsQuery.queryKey, previous);
       toast({
         type: "error",
         title: "設定沒有儲存",
@@ -50,39 +43,12 @@ export function useUpdateSettings() {
     },
     onSuccess: (settings, patch) => {
       queryClient.setQueryData(settingsQuery.queryKey, settings);
-      toast({ type: "success", title: savedText(patch) });
-      // The server computes each reminder's status with the default lead
-      // days, so the list must be loaded again: now if the dashboard is on
-      // screen, otherwise when it shows again.
-      if (patch.leadDaysDefault !== undefined) {
-        void queryClient.invalidateQueries({ queryKey: reminderKeys.all });
-      }
+      toast({
+        type: "success",
+        title: patch.emailPaused ? "已暫停全部 Email" : "已恢復寄送 Email",
+      });
     },
   });
 
   return mutation;
-}
-
-function savedText(patch: SettingsPatch): string {
-  if (patch.leadDaysDefault !== undefined) {
-    return `預設提前天數已改為「${leadDaysLabel(patch.leadDaysDefault)}」`;
-  }
-  return patch.emailPaused ? "已暫停全部 Email" : "已恢復寄送 Email";
-}
-
-/** Puts back only what `patch` changed. */
-function revert(
-  current: SettingsResponse,
-  previous: SettingsResponse,
-  patch: SettingsPatch,
-): SettingsResponse {
-  return {
-    ...current,
-    ...(patch.leadDaysDefault !== undefined && {
-      leadDaysDefault: previous.leadDaysDefault,
-    }),
-    ...(patch.emailPaused !== undefined && {
-      emailPaused: previous.emailPaused,
-    }),
-  };
 }

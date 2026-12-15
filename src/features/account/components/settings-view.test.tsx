@@ -13,9 +13,6 @@ import {
   vi,
 } from "vitest";
 
-import { RemindersView } from "@/features/reminders/components/reminders-view";
-import type { ReminderDto } from "@/features/reminders/types";
-import { reminderDto } from "@/test/api/test-reminder-dto";
 import { mockApi } from "@/test/msw/server";
 import { renderWithQuery } from "@/test/render-with-query";
 
@@ -43,7 +40,6 @@ afterAll(() => {
 const SETTINGS: SettingsResponse = {
   name: "王小明",
   email: "ming@example.com",
-  leadDaysDefault: 7,
   emailPaused: false,
   lastDigest: null,
 };
@@ -99,9 +95,9 @@ describe("SettingsView", () => {
     ).toBeInTheDocument();
     // Shown as text, never as a field to edit.
     expect(within(email).queryByRole("textbox")).not.toBeInTheDocument();
-    expect(
-      within(email).getByRole("combobox", { name: "預設提前天數" }),
-    ).toHaveValue("7");
+    // Each reminder sets its own lead days: there is no global one here.
+    expect(within(email).queryByRole("combobox")).not.toBeInTheDocument();
+    expect(screen.queryByText(/預設提前天數/)).not.toBeInTheDocument();
 
     const about = screen.getByRole("region", { name: "關於" });
     expect(
@@ -158,7 +154,7 @@ describe("SettingsView", () => {
     expect(patches).toEqual([{ emailPaused: false }]);
   });
 
-  it("shows the change at once and disables the controls until it is saved", async () => {
+  it("shows the change at once and disables the switch until it is saved", async () => {
     api.use(
       http.patch("/api/me/settings", async () => {
         await delay(50);
@@ -171,7 +167,6 @@ describe("SettingsView", () => {
 
     expect(toggle).toHaveAttribute("aria-checked", "true");
     expect(toggle).toBeDisabled();
-    expect(screen.getByRole("combobox")).toBeDisabled();
     expect(await screen.findByText("已暫停全部 Email")).toBeInTheDocument();
     expect(toggle).toBeEnabled();
   });
@@ -185,17 +180,6 @@ describe("SettingsView", () => {
     expect(await screen.findByText("設定沒有儲存")).toBeInTheDocument();
     expect(screen.getByText("伺服器發生錯誤")).toBeInTheDocument();
     expect(toggle).toHaveAttribute("aria-checked", "false");
-  });
-
-  it("puts the default lead days back when saving fails", async () => {
-    changesFail();
-    await loaded();
-    const select = screen.getByRole("combobox", { name: "預設提前天數" });
-
-    await userEvent.selectOptions(select, "1 個月");
-
-    expect(await screen.findByText("設定沒有儲存")).toBeInTheDocument();
-    expect(select).toHaveValue("7");
   });
 
   it("explains when and what the daily digest sends", async () => {
@@ -239,49 +223,5 @@ describe("SettingsView last digest", () => {
     await loaded();
 
     expect(screen.getByText("2025/12/31（三）已送出")).toBeInTheDocument();
-  });
-});
-
-describe("Changing the default lead days", () => {
-  // Due in 20 days: normal with N = 7, due soon with N = 30. The server
-  // computes the status, so the list it returns follows the stored N.
-  function rent(): ReminderDto {
-    return reminderDto({
-      id: "00000000-0000-4000-8000-000000000099",
-      title: "繳房租",
-      nextDueDate: "2027-01-04",
-      status:
-        stored.leadDaysDefault >= 20
-          ? { status: "due_soon", daysLeft: 20 }
-          : { status: "normal", daysLeft: 20 },
-    });
-  }
-
-  it("updates the statuses on the dashboard once saved", async () => {
-    api.use(
-      http.get("/api/reminders", () => HttpResponse.json({ items: [rent()] })),
-    );
-    renderWithQuery(
-      <>
-        <SettingsView />
-        <RemindersView leadDaysDefault={7} />
-      </>,
-    );
-    const row = await screen.findByRole("listitem");
-    expect(within(row).getByText("正常")).toBeInTheDocument();
-
-    await userEvent.selectOptions(
-      await screen.findByRole("combobox", { name: "預設提前天數" }),
-      "1 個月",
-    );
-
-    expect(
-      await screen.findByText("預設提前天數已改為「1 個月」"),
-    ).toBeInTheDocument();
-    // Due soon moves the reminder to another group, so look for it again.
-    const badge = await screen.findByText("20 天後到期");
-    expect(badge.closest("li")).toHaveTextContent("繳房租");
-    expect(badge.closest("li")).not.toHaveTextContent("正常");
-    expect(patches).toEqual([{ leadDaysDefault: 30 }]);
   });
 });

@@ -39,13 +39,12 @@ async function storedSettings(id: string) {
 }
 
 describe("GET /api/me/settings", () => {
-  it("returns the Google email, the defaults and no digest for a new user", async () => {
+  it("returns the Google email, email not paused and no digest for a new user", async () => {
     const me = await signInAsNewUser({ name: "王小明" });
 
     expect(await settingsFrom(await get())).toEqual({
       name: "王小明",
       email: me.email,
-      leadDaysDefault: 7,
       emailPaused: false,
       lastDigest: null,
     });
@@ -108,31 +107,22 @@ describe("PATCH /api/me/settings", () => {
     expect((await storedSettings(someoneElse.id))?.emailPaused).toBe(false);
   });
 
-  it("changes the default lead days and resumes email in one request", async () => {
+  it("resumes email", async () => {
     const me = await signInAsNewUser({ emailPaused: true });
 
-    const settings = await settingsFrom(
-      await patch({ leadDaysDefault: 30, emailPaused: false }),
-    );
+    const settings = await settingsFrom(await patch({ emailPaused: false }));
 
-    expect(settings).toMatchObject({ leadDaysDefault: 30, emailPaused: false });
-    expect(await storedSettings(me.id)).toEqual({
-      leadDaysDefault: 30,
-      emailPaused: false,
-    });
-  });
-
-  it("accepts the same-day option as the default", async () => {
-    await signInAsNewUser();
-
-    const settings = await settingsFrom(await patch({ leadDaysDefault: 0 }));
-
-    expect(settings.leadDaysDefault).toBe(0);
+    expect(settings.emailPaused).toBe(false);
+    expect((await storedSettings(me.id))?.emailPaused).toBe(false);
   });
 
   it.each([
-    ["a lead-day count that is not an option", { leadDaysDefault: 5 }],
-    ["a lead-day count as text", { leadDaysDefault: "7" }],
+    // The global default lead days is going away: it cannot be changed.
+    ["the default lead days", { leadDaysDefault: 30 }],
+    [
+      "the default lead days beside the pause",
+      { leadDaysDefault: 30, emailPaused: true },
+    ],
     ["a pause flag that is not a boolean", { emailPaused: "yes" }],
     ["an unknown field", { email: "someone@example.com" }],
     ["an empty body", {}],

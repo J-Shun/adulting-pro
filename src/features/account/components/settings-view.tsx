@@ -5,15 +5,8 @@ import { CircleAlertIcon } from "lucide-react";
 import Link from "next/link";
 import { useId, type ReactNode } from "react";
 
-import { FormField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
-import {
-  NativeSelect,
-  NativeSelectOption,
-} from "@/components/ui/native-select";
 import { SignOutButton } from "@/features/auth/sign-out-button";
-import { LEAD_DAYS_LABELS } from "@/features/reminders/labels";
-import { LEAD_DAYS_OPTIONS } from "@/features/reminders/schemas";
 import { errorMessage } from "@/lib/api/client";
 import { todayInTaipei } from "@/lib/date";
 
@@ -90,11 +83,6 @@ function EmailSection({ settings }: { settings: SettingsResponse }) {
     useIsMutating({ mutationKey: accountKeys.settingsChanges() }) > 0;
   const pauseHintId = useId();
 
-  function changeLeadDays(value: string) {
-    const days = LEAD_DAYS_OPTIONS.find((option) => String(option) === value);
-    if (days !== undefined) update.mutate({ leadDaysDefault: days });
-  }
-
   return (
     <Section title="Email 每日摘要">
       <dl className="flex flex-col gap-4">
@@ -117,27 +105,6 @@ function EmailSection({ settings }: { settings: SettingsResponse }) {
           </dd>
         </div>
       </dl>
-
-      <FormField
-        label="預設提前天數"
-        hint="提醒沒有自己設定提前天數時，就用這個值判斷「即將到期」和寄送提醒。"
-      >
-        {(control) => (
-          <NativeSelect
-            {...control}
-            value={String(settings.leadDaysDefault)}
-            onChange={(event) => changeLeadDays(event.target.value)}
-            disabled={saving}
-            className="w-full sm:w-60"
-          >
-            {LEAD_DAYS_OPTIONS.map((days) => (
-              <NativeSelectOption key={days} value={days}>
-                {LEAD_DAYS_LABELS[days]}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-        )}
-      </FormField>
 
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between gap-4">
