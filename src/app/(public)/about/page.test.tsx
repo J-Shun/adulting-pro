@@ -28,7 +28,7 @@ describe("the about page", () => {
       "這不是什麼",
       "我們保存哪些資料",
       "資料放在哪裡",
-      "怎麼寄信給你開發中",
+      "怎麼寄信給你",
       "如何刪除帳號開發中",
     ]);
   });
@@ -74,5 +74,25 @@ describe("the about page", () => {
     expect(stored).toHaveTextContent(
       "每封摘要信的日期、寄送狀態、嘗試次數和錯誤訊息",
     );
+    expect(stored).toHaveTextContent("狀態記為「未寄出」");
+  });
+
+  it("describes the digest as working, except pausing all email", () => {
+    render(<AboutPage />);
+
+    const what = screen.getByRole("region", { name: "這是什麼" });
+    expect(
+      within(what)
+        .getByText(/^每日摘要信：/)
+        .closest("li"),
+    ).not.toHaveTextContent("開發中");
+
+    const email = screen.getByRole("region", { name: "怎麼寄信給你" });
+    expect(email).toHaveTextContent("不含備註和 Life Vault 的內容");
+    expect(within(email).getAllByText("開發中")).toHaveLength(1);
+    expect(within(email).getByText("開發中").closest("p")).toHaveTextContent(
+      "暫停全部信件",
+    );
+    expect(email).toHaveTextContent("不含內容的帳號識別碼");
   });
 });
