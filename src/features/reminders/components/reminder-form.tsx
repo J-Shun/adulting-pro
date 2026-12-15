@@ -100,6 +100,9 @@ export interface ReminderFormProps {
   /** Rejects with an ApiClientError, which the form shows. */
   onSave: (values: ReminderValues) => Promise<unknown>;
   onCancel: () => void;
+  cancelLabel?: string;
+  /** While setting items up one by one: leave this one as it is. */
+  onSkip?: () => void;
 }
 
 /** The one form for creating and editing reminders (UI spec 4.2). */
@@ -110,6 +113,8 @@ export function ReminderForm({
   categories,
   onSave,
   onCancel,
+  cancelLabel = "取消",
+  onSkip,
 }: ReminderFormProps) {
   const formId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -358,7 +363,19 @@ export function ReminderForm({
             <FieldError>{errors.root.message}</FieldError>
           </div>
         )}
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
+          {onSkip && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="lg"
+              className="me-auto"
+              onClick={onSkip}
+              disabled={isSubmitting}
+            >
+              跳過這項
+            </Button>
+          )}
           <Button
             type="button"
             variant="outline"
@@ -366,7 +383,7 @@ export function ReminderForm({
             onClick={onCancel}
             disabled={isSubmitting}
           >
-            取消
+            {cancelLabel}
           </Button>
           <Button type="submit" form={formId} size="lg" disabled={isSubmitting}>
             {isSubmitting ? "儲存中…" : "儲存"}
