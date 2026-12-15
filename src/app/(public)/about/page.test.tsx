@@ -65,4 +65,14 @@ describe("the about page", () => {
     expect(stored).toHaveTextContent("Starter Pack 的回答不會保存");
     expect(stored).toHaveTextContent("歡迎視窗出現的時間");
   });
+
+  it("says what the digest records keep", () => {
+    render(<AboutPage />);
+
+    const stored = screen.getByRole("region", { name: "我們保存哪些資料" });
+    expect(stored).toHaveTextContent("寄信紀錄");
+    expect(stored).toHaveTextContent(
+      "每封摘要信的日期、寄送狀態、嘗試次數和錯誤訊息",
+    );
+  });
 });

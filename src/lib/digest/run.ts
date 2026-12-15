@@ -1,0 +1,319 @@
+// The daily digest job (PRD 7). One run:
+//
+//   1. record: for each user with at least one node today, create today's
+//      digest and its digest_nodes in one transaction. A digest that already
+//      exists is left as it is, so its content never changes after it is
+//      created and a rerun records nothing new.
+//   2. send: every digest of today still pending goes to the sender, after
+//      checking again that the account is not being deleted and email is not
+//      paused. Accepted digests are never sent again; a failed send stays
+//      pending, so a later run (or the retry job) sends the same digest with
+//      the same idempotency key.
+//
+// Safe to run again the same day: the UNIQUE keys on digests
+// (user_id, digest_date) and digest_nodes (item_id, due_date, node) make
+// every write a no-op the second time.
+import "server-only";
+
+import { and, asc, eq, gte, isNotNull, sql } from "drizzle-orm";
+
+import { db } from "@/db";
+import { digestNodes, digests, maintenanceItems, user } from "@/db/schema";
+import {
+  addDays,
+  computeStatus,
+  todayInTaipei,
+  type CalendarDay,
+} from "@/lib/date";
+
+import {
+  digestNodesFor,
+  upcomingPreview,
+  type DigestItem,
+  type PlannedNode,
+} from "./plan";
+import {
+  digestIdempotencyKey,
+  type DigestMessage,
+  type DigestMessageItem,
+  type DigestSender,
+} from "./sender";
+
+/** The last day a node can fire after the due date: overdue_8 (d = −8). */
+const LAST_OVERDUE_NODE = 8;
+
+/** How much of a provider error is kept in digests.last_error. */
+const MAX_ERROR_LENGTH = 500;
+
+export interface RecordResult {
+  digestsCreated: number;
+  nodesCreated: number;
+  /** Users whose digest could not be recorded; a rerun tries them again. */
+  errors: number;
+}
+
+export interface SendResult {
+  /** Digests the sender accepted in this run. */
+  sent: number;
+  /** Digests whose send failed in this run; they stay pending. */
+  failed: number;
+  /** Pending digests not sent: account being deleted or email paused. */
+  skipped: number;
+}
+
+export type DigestRunResult = { date: CalendarDay } & RecordResult & SendResult;
+
+/** Runs the whole job for the Taipei day of `now`. */
+export async function runDigest({
+  now = new Date(),
+  sender,
+}: {
+  now?: Date;
+  sender: DigestSender;
+}): Promise<DigestRunResult> {
+  const today = todayInTaipei(now);
+  const recorded = await recordDigests(today);
+  const sent = await sendPendingDigests(today, sender);
+  return { date: today, ...recorded, ...sent };
+}
+
+// ---------------------------------------------------------------------------
+// 1. Record
+// ---------------------------------------------------------------------------
+
+type EvaluatedItem = DigestItem & {
+  userId: string;
+  title: string;
+  leadDaysDefault: number;
+};
+
+/**
+ * The items the digest looks at on `today`: active, email on, with a due
+ * date, of users who have not paused all email and are not being deleted.
+ * Items more than 8 days overdue are left out: they can hit no node and are
+ * not in the preview. With `userId`, only that user's items.
+ */
+function loadEvaluatedItems(
+  today: CalendarDay,
+  userId?: string,
+): Promise<EvaluatedItem[]> {
+  return db
+    .select({
+      id: maintenanceItems.id,
+      userId: maintenanceItems.userId,
+      title: maintenanceItems.title,
+      kind: maintenanceItems.kind,
+      recurrenceMode: maintenanceItems.recurrenceMode,
+      intervalValue: maintenanceItems.intervalValue,
+      intervalUnit: maintenanceItems.intervalUnit,
+      nextDueDate: maintenanceItems.nextDueDate,
+      anchorDay: maintenanceItems.anchorDay,
+      leadDays: maintenanceItems.leadDays,
+      lifecycle: maintenanceItems.lifecycle,
+      emailEnabled: maintenanceItems.emailEnabled,
+      leadDaysDefault: user.leadDaysDefault,
+    })
+    .from(maintenanceItems)
+    .innerJoin(user, eq(user.id, maintenanceItems.userId))
+    .where(
+      and(
+        userId === undefined ? undefined : eq(maintenanceItems.userId, userId),
+        eq(user.status, "active"),
+        eq(user.emailPaused, false),
+        eq(maintenanceItems.lifecycle, "active"),
+        eq(maintenanceItems.emailEnabled, true),
+        isNotNull(maintenanceItems.nextDueDate),
+        gte(maintenanceItems.nextDueDate, addDays(today, -LAST_OVERDUE_NODE)),
+      ),
+    );
+}
+
+/** Creates today's digests and their nodes. */
+export async function recordDigests(today: CalendarDay): Promise<RecordResult> {
+  const byUser = new Map<string, EvaluatedItem[]>();
+  for (const item of await loadEvaluatedItems(today)) {
+    const items = byUser.get(item.userId) ?? [];
+    items.push(item);
+    byUser.set(item.userId, items);
+  }
+
+  const result: RecordResult = {
+    digestsCreated: 0,
+    nodesCreated: 0,
+    errors: 0,
+  };
+  for (const [userId, items] of byUser) {
+    // The default is the same on every row of one user.
+    const nodes = digestNodesFor(items, today, items[0]!.leadDaysDefault);
+    if (nodes.length === 0) continue;
+    try {
+      const created = await recordUserDigest(userId, today, nodes);
+      if (created > 0) {
+        result.digestsCreated += 1;
+        result.nodesCreated += created;
+      }
+    } catch (error) {
+      // One user's failure (such as an item deleted mid-run) must not stop
+      // the others. Only the id is logged: no reminder content.
+      console.error(`digest: recording failed for user ${userId}`, error);
+      result.errors += 1;
+    }
+  }
+  return result;
+}
+
+/**
+ * Creates the user's digest for `today` with `nodes`, in one transaction.
+ * Returns how many nodes were written: 0 when the digest already existed
+ * (it is never added to) or when every node was already sent in an earlier
+ * digest, in which case no digest is kept either.
+ */
+async function recordUserDigest(
+  userId: string,
+  today: CalendarDay,
+  nodes: PlannedNode[],
+): Promise<number> {
+  return db.transaction(async (tx) => {
+    const [digest] = await tx
+      .insert(digests)
+      .values({ userId, digestDate: today })
+      .onConflictDoNothing({ target: [digests.userId, digests.digestDate] })
+      .returning({ id: digests.id });
+    if (!digest) return 0;
+
+    const inserted = await tx
+      .insert(digestNodes)
+      .values(nodes.map((node) => ({ digestId: digest.id, ...node })))
+      .onConflictDoNothing({
+        target: [digestNodes.itemId, digestNodes.dueDate, digestNodes.node],
+      })
+      .returning({ id: digestNodes.id });
+
+    // Nothing new to tell: no digest means no email.
+    if (inserted.length === 0) {
+      await tx.delete(digests).where(eq(digests.id, digest.id));
+    }
+    return inserted.length;
+  });
+}
+
+// ---------------------------------------------------------------------------
+// 2. Send
+// ---------------------------------------------------------------------------
+
+/** Sends every pending digest of `today` through `sender`. */
+export async function sendPendingDigests(
+  today: CalendarDay,
+  sender: DigestSender,
+): Promise<SendResult> {
+  const pending = await db
+    .select({ id: digests.id, userId: digests.userId })
+    .from(digests)
+    .where(and(eq(digests.digestDate, today), eq(digests.status, "pending")));
+
+  const result: SendResult = { sent: 0, failed: 0, skipped: 0 };
+  for (const digest of pending) {
+    // Built right before sending, so an account deleted or email paused
+    // since the digest was recorded is caught here.
+    const message = await buildMessage(digest.id, digest.userId, today);
+    if (!message) {
+      result.skipped += 1;
+      continue;
+    }
+
+    try {
+      const { providerMessageId } = await sender.send(message, {
+        idempotencyKey: digestIdempotencyKey(digest.userId, today),
+      });
+      await db
+        .update(digests)
+        .set({
+          status: "accepted",
+          attempts: sqlIncrement(),
+          providerMessageId,
+          lastError: null,
+        })
+        .where(eq(digests.id, digest.id));
+      result.sent += 1;
+    } catch (error) {
+      console.error(`digest: sending failed for digest ${digest.id}`, error);
+      await db
+        .update(digests)
+        .set({ attempts: sqlIncrement(), lastError: errorText(error) })
+        .where(eq(digests.id, digest.id));
+      result.failed += 1;
+    }
+  }
+  return result;
+}
+
+/**
+ * The email for one digest, or null when it must not be sent: the account
+ * is being deleted, the user paused all email, or every item in it has
+ * since been deleted.
+ */
+async function buildMessage(
+  digestId: string,
+  userId: string,
+  today: CalendarDay,
+): Promise<DigestMessage | null> {
+  const [owner] = await db
+    .select({
+      email: user.email,
+      status: user.status,
+      emailPaused: user.emailPaused,
+      leadDaysDefault: user.leadDaysDefault,
+    })
+    .from(user)
+    .where(eq(user.id, userId));
+  if (!owner || owner.status !== "active" || owner.emailPaused) return null;
+
+  const nodes = await db
+    .select({
+      node: digestNodes.node,
+      dueDate: digestNodes.dueDate,
+      item: maintenanceItems,
+    })
+    .from(digestNodes)
+    .innerJoin(maintenanceItems, eq(maintenanceItems.id, digestNodes.itemId))
+    .where(eq(digestNodes.digestId, digestId))
+    .orderBy(asc(digestNodes.dueDate), asc(maintenanceItems.title));
+  if (nodes.length === 0) return null;
+
+  const inToday = new Set(nodes.map(({ item }) => item.id));
+  const upcoming = upcomingPreview(
+    await loadEvaluatedItems(today, userId),
+    today,
+    owner.leadDaysDefault,
+    inToday,
+  );
+
+  const toMessageItem = (
+    item: EvaluatedItem | typeof maintenanceItems.$inferSelect,
+    dueDate: CalendarDay,
+  ): DigestMessageItem => ({
+    itemId: item.id,
+    title: item.title,
+    dueDate,
+    status: computeStatus(item, today, owner.leadDaysDefault),
+  });
+
+  return {
+    to: owner.email,
+    digestDate: today,
+    today: nodes.map(({ node, dueDate, item }) => ({
+      ...toMessageItem(item, dueDate),
+      node,
+    })),
+    upcoming: upcoming.map((item) => toMessageItem(item, item.nextDueDate!)),
+  };
+}
+
+function sqlIncrement() {
+  return sql`${digests.attempts} + 1`;
+}
+
+function errorText(error: unknown): string {
+  const text = error instanceof Error ? error.message : String(error);
+  return text.slice(0, MAX_ERROR_LENGTH);
+}
