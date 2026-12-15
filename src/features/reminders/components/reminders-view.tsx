@@ -2,9 +2,10 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { LayoutTemplateIcon, PlusIcon } from "lucide-react";
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { markWelcomeSeen } from "@/features/account/api";
 import {
   TemplatesDialog,
   type TemplatesEntry,
@@ -35,8 +36,11 @@ import { ReminderRow } from "./reminder-row";
 /** The dashboard below its heading: loading, error, empty and grouped list. */
 export function RemindersView({
   leadDaysDefault,
+  showWelcome = false,
 }: {
   leadDaysDefault: number;
+  /** A first sign-in: open the welcome dialog (US-01-AC2). */
+  showWelcome?: boolean;
 }) {
   const { data: items, error, isFetching, refetch } = useQuery(remindersQuery);
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
@@ -106,7 +110,7 @@ export function RemindersView({
     }));
   }
 
-  function openTemplates(entry: TemplatesEntry, opener: HTMLElement) {
+  function openTemplates(entry: TemplatesEntry, opener: HTMLElement | null) {
     openerRef.current = opener;
     afterTemplatesRef.current = "opener";
     setHiddenSave(null);
@@ -117,6 +121,18 @@ export function RemindersView({
       entry,
     }));
   }
+
+  // The welcome dialog, once. It counts as seen as soon as it opens, so it
+  // never shows again whichever way it is closed (US-01-AC3). Not again
+  // either when Next.js shows this hidden page again: the ref remembers.
+  const welcomedRef = useRef(false);
+  useEffect(() => {
+    if (!showWelcome || welcomedRef.current) return;
+    welcomedRef.current = true;
+    openTemplates("welcome", null);
+    // If this fails, the welcome shows once more at the next sign-in.
+    markWelcomeSeen().catch(() => {});
+  }, [showWelcome]);
 
   function closeTemplates() {
     setTemplates((current) => ({ ...current, open: false }));
@@ -264,6 +280,19 @@ export function RemindersView({
           <p className="text-sm text-muted-foreground">
             把容易忘記的事交給這裡，例如繳房租、洗冷氣或換護照。
           </p>
+          <div className="flex flex-wrap justify-center gap-2 pt-2">
+            <Button
+              onClick={(event) => openTemplates("starter", event.currentTarget)}
+            >
+              用 Starter Pack 快速開始
+            </Button>
+            <Button
+              variant="outline"
+              onClick={(event) => openDrawer(null, event.currentTarget)}
+            >
+              手動新增第一筆提醒
+            </Button>
+          </div>
         </div>
       ) : (
         <>

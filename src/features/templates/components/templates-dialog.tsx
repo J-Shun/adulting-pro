@@ -9,6 +9,8 @@ import {
   type RefObject,
 } from "react";
 
+import Link from "next/link";
+
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -19,6 +21,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { WELCOME_SUMMARY } from "@/features/account/welcome";
 import type { ReminderDto } from "@/features/reminders/types";
 import { ApiClientError, errorMessage } from "@/lib/api/client";
 
@@ -38,8 +41,11 @@ import { templateSetup, type TemplateSetup } from "../to-reminder";
 import { useCreateBatch } from "../use-create-batch";
 import { SetupTag } from "./setup-tag";
 
-/** Where the dialog starts: the list of packs and templates, or a pack. */
-export type TemplatesEntry = "choose" | "starter";
+/**
+ * Where the dialog starts: the welcome for a first sign-in, the list of
+ * packs and templates, or the Starter Pack.
+ */
+export type TemplatesEntry = "welcome" | "choose" | "starter";
 
 type CreateBatch = ReturnType<typeof useCreateBatch>;
 
@@ -78,6 +84,16 @@ export function TemplatesDialog({
   return (
     <Dialog open={open} onOpenChange={(next) => !next && close()}>
       <DialogContent
+        onOpenAutoFocus={(event) => {
+          // Radix picks the first control; a step can name a better one.
+          const preferred =
+            event.currentTarget instanceof HTMLElement &&
+            event.currentTarget.querySelector<HTMLElement>("[data-autofocus]");
+          if (preferred) {
+            event.preventDefault();
+            preferred.focus();
+          }
+        }}
         onCloseAutoFocus={(event) => {
           // There is no trigger button for Radix to return to: several
           // buttons on the page open this dialog.
@@ -99,12 +115,17 @@ export function TemplatesDialog({
 }
 
 function initialState(entry: TemplatesEntry): FlowState {
+  if (entry === "welcome") return { step: "welcome" };
   const choose: FlowState = { step: "choose" };
   if (entry === "choose") return choose;
 
+  return flowReducer(choose, startPack(starterPack()));
+}
+
+function starterPack(): Pack {
   const pack = findPack(STARTER_PACK_ID);
   if (!pack) throw new Error(`No pack "${STARTER_PACK_ID}"`);
-  return flowReducer(choose, startPack(pack));
+  return pack;
 }
 
 /** A new run of the pack gets a new idempotency key. */
@@ -143,7 +164,12 @@ function Steps({
 
   switch (state.step) {
     case "welcome":
-      return null;
+      return (
+        <WelcomeStep
+          onStart={() => dispatch(startPack(starterPack()))}
+          onSkip={onClose}
+        />
+      );
     case "choose":
       return (
         <ChooseStep
@@ -176,6 +202,44 @@ function Steps({
 }
 
 const headingClass = "text-base font-semibold outline-none";
+
+/** First sign-in only (UI spec 4.0). It is never shown again. */
+function WelcomeStep({
+  onStart,
+  onSkip,
+}: {
+  onStart: () => void;
+  onSkip: () => void;
+}) {
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>歡迎使用超越初級大人</DialogTitle>
+        <DialogDescription className="text-base text-foreground">
+          {WELCOME_SUMMARY.join("")}
+        </DialogDescription>
+      </DialogHeader>
+      <DialogBody>
+        <Link
+          href="/about"
+          target="_blank"
+          rel="noopener"
+          className="text-primary underline underline-offset-4"
+        >
+          了解更多（另開分頁）
+        </Link>
+      </DialogBody>
+      <DialogFooter>
+        <Button size="lg" data-autofocus onClick={onStart}>
+          用 Starter Pack 快速開始
+        </Button>
+        <Button size="lg" variant="ghost" onClick={onSkip}>
+          先自己看看
+        </Button>
+      </DialogFooter>
+    </>
+  );
+}
 
 function ChooseStep({
   headingRef,
