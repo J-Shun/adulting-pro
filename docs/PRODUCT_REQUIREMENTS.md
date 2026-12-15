@@ -202,7 +202,7 @@ Starter Pack 不是問卷，而是協助新使用者完成初次設定的引導�
 - **閱讀形式**：以網頁文字呈現（可被螢幕閱讀器朗讀、可搜尋），採步驟卡片、一句一動作、重點加粗並搭配圖示；頁首以純文字標示 110／119 等緊急電話，不做可點擊撥號的按鈕或連結，以免誤觸（並關閉行動瀏覽器的電話號碼自動偵測）。不提供圖片版或 PDF 版。
 - **離線**：提供「一鍵儲存全部手冊」。Service Worker 以版本化 cache 名稱整批下載，全部成功後才刪除舊版；失敗時保留舊版。
 - **可能過時提示**：連線時伺服器版本較新，或查證日期超過 180 天時顯示。
-- **內容來源**：repo 內 `content/emergency/*.md`，frontmatter 必填 `version`、`region`、`source_url`、`verified_at`。手冊與模板內容由開發者透過 repo 維護與查證，MVP 不建管理後台。不得由 AI 生成或覆寫正式 SOP。
+- **內容來源**：repo 內 `src/content/emergency/*.md`，frontmatter 必填 `version`、`region`、`source_url`、`verified_at`（另有列表順序 `order`），撰寫格式見 `docs/EMERGENCY_HANDBOOK_FORMAT.md`。手冊與模板內容由開發者透過 repo 維護與查證，MVP 不建管理後台。不得由 AI 生成或覆寫正式 SOP。
 
 ## 9. Life Vault（最小版）
 
