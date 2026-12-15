@@ -137,6 +137,19 @@ describe("the emergency handbooks", () => {
     );
   });
 
+  it("says on every handbook, before the first step, that it is for general reference", async () => {
+    for (const { slug } of TEST_HANDBOOKS) {
+      const { container, unmount } = await renderHandbook(slug);
+      const disclaimer = screen.getByText(
+        "本手冊依上列官方資料整理，僅供一般參考；法規以主管機關最新公告為準。",
+      );
+      expect(
+        disclaimer.compareDocumentPosition(container.querySelector("ol")!),
+      ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      unmount();
+    }
+  });
+
   it("US-18-AC4 read well with a screen reader: numbered steps, key points in words", async () => {
     const { container } = await renderHandbook(first.slug);
 

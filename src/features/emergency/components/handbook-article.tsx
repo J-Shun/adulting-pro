@@ -6,6 +6,13 @@ import type { Handbook, Step, TextPart } from "../schema";
 import { HandbookFacts } from "./handbook-facts";
 
 /**
+ * Shown on every handbook right under its sources and verification date, so
+ * no handbook file can leave it out (UI spec 4.4).
+ */
+export const DISCLAIMER =
+  "本手冊依上列官方資料整理，僅供一般參考；法規以主管機關最新公告為準。";
+
+/**
  * One handbook as numbered step cards, one sentence per action, key points
  * in bold with an icon (UI spec 4.4). The step numbers are part of each
  * heading, so a screen reader announces them when jumping between headings
@@ -25,6 +32,7 @@ export function HandbookArticle({ handbook }: { handbook: Handbook }) {
           {handbook.title}
         </h1>
         <HandbookFacts handbook={handbook} withSources />
+        <p className="text-sm text-muted-foreground">{DISCLAIMER}</p>
       </div>
 
       {handbook.intro.map((paragraph, index) => (
