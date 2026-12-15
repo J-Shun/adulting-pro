@@ -63,7 +63,6 @@ e2e/                   Playwright
 > Better Auth 會自動產生 `user`、`session`、`account`、`verification` 四張表；以下為在 `user` 上擴充的欄位與業務表。所有業務表皆以 `user_id` FK `ON DELETE CASCADE`。
 
 **user（擴充欄位）**
-- `lead_days_default` int，預設 7
 - `welcome_seen_at` timestamp，可空（空值代表尚未看過歡迎視窗；視窗一出現就寫入）
 - `email_paused` bool，預設 false
 - `status` enum `active | deleting`
@@ -76,7 +75,7 @@ e2e/                   Playwright
 - `interval_value` int、`interval_unit` enum `day | week | month | year`，可空（週期項目為空時狀態為待設定）
 - `next_due_date` date，可空（空值即待設定）
 - `anchor_day` smallint、`anchor_month` smallint，可空
-- `lead_days` int，可空（空值即沿用全域）
+- `lead_days` int，NOT NULL，預設 7（每個提醒都存自己的提前天數，沒有全域預設值）
 - `email_enabled` bool
 - `lifecycle` enum `active | completed | disabled`
 - `created_at`、`updated_at`
@@ -113,12 +112,12 @@ e2e/                   Playwright
 - `created_item_ids` uuid[]
 - `created_at`
 
-> 狀態（6 種）不存 DB，由 `computeStatus(item, todayTaipei, leadDaysDefault)` 計算。查詢「需處理」時以 `next_due_date <= today + lead_days` 範圍查詢。
+> 狀態（6 種）不存 DB，由 `computeStatus(item, todayTaipei)` 計算，`N` 即該項的 `lead_days`。查詢「需處理」時以 `next_due_date <= today + lead_days` 範圍查詢。
 
 ## 4. 關鍵實作重點
 
 1. **日期引擎（`lib/date`）**：
-   - `todayInTaipei(now?)`、`addPeriod(date, value, unit, anchorDay?)`、`nextDueAfterCompletion(item, completedOn)`（搭配 `canComplete(item)`）、`computeStatus(item, today, leadDaysDefault)`、`evaluateNode(item, today, leadDaysDefault)`（同一天最多踩中一個節點，回傳該節點或 `null`）。
+   - `todayInTaipei(now?)`、`addPeriod(date, value, unit, anchorDay?)`、`nextDueAfterCompletion(item, completedOn)`（搭配 `canComplete(item)`）、`computeStatus(item, today)`、`evaluateNode(item, today)`（同一天最多踩中一個節點，回傳該節點或 `null`）。
    - 全部是純函式，100% 單元測試。
    - fast-check 驗證不變量，例如「基準日 31 的月週期，結果必為該月最後一天或 31 日」。
 2. **完成與復原**：使用 Drizzle transaction，同時寫入 log 並更新 item；復原時刪除最新一筆 log 並還原 `due_before`。前端以 TanStack Query 做樂觀更新，失敗時回滾。
