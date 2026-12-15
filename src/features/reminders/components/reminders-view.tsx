@@ -27,6 +27,8 @@ import type { ReminderValues } from "../schemas";
 import type { ReminderDto } from "../types";
 import { useCompleteReminder } from "../use-complete-reminder";
 import { useListFocus } from "../use-list-focus";
+import { stillNeedingSetup } from "../walkthrough";
+import { type BatchResult, BatchResultBanner } from "./batch-result-banner";
 import { ReminderDetails } from "./reminder-details";
 import { ReminderDrawer } from "./reminder-drawer";
 import { ReminderFilterBar } from "./reminder-filter-bar";
@@ -56,12 +58,8 @@ export function RemindersView({
     session: number;
     entry: TemplatesEntry;
   }>({ open: false, session: 0, entry: "choose" });
-  // What the last batch from templates created. Until the result banner
-  // (part 3 of week 3), one line of text.
-  const [batchResult, setBatchResult] = useState<{
-    created: number;
-    needsSetup: number;
-  } | null>(null);
+  // What the last batch from templates created, for the result banner.
+  const [batchResult, setBatchResult] = useState<BatchResult | null>(null);
   const [details, setDetails] = useState<{
     open: boolean;
     item: ReminderDto | null;
@@ -90,6 +88,8 @@ export function RemindersView({
       setDrawer((current) => ({ ...current, open: false }));
       setDetails((current) => ({ ...current, open: false }));
       setTemplates((current) => ({ ...current, open: false }));
+      // The banner is about what just happened, not about coming back.
+      setBatchResult(null);
     },
     [],
   );
@@ -151,9 +151,9 @@ export function RemindersView({
     closeTemplates();
     setBatchResult({
       created: created.length,
-      needsSetup: created.filter(
-        ({ status }) => status.status === "needs_setup",
-      ).length,
+      needingSetupIds: created
+        .filter(({ status }) => status.status === "needs_setup")
+        .map(({ id }) => id),
     });
   }
 
@@ -245,15 +245,15 @@ export function RemindersView({
       {/* Always present, so screen readers announce text added later. */}
       <div role="status" className="empty:hidden">
         {batchResult !== null && (
-          <p
-            ref={batchResultRef}
-            tabIndex={-1}
-            className="rounded-xl border bg-muted p-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-          >
-            {batchResult.needsSetup > 0
-              ? `已建立 ${batchResult.created} 項，其中 ${batchResult.needsSetup} 項還需要設定。`
-              : `已建立 ${batchResult.created} 項，都已設定好。`}
-          </p>
+          <BatchResultBanner
+            result={batchResult}
+            remaining={stillNeedingSetup(batchResult.needingSetupIds, items)}
+            messageRef={batchResultRef}
+            onDismiss={() => {
+              setBatchResult(null);
+              newButtonRef.current?.focus();
+            }}
+          />
         )}
         {hiddenSave !== null && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-muted p-4">

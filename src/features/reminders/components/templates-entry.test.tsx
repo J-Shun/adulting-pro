@@ -179,7 +179,7 @@ describe("使用模板", () => {
     await click("確認建立");
 
     const result = await screen.findByText(
-      "已建立 6 項，其中 5 項還需要設定。",
+      "已建立 6 項，其中 5 項還需要設定。目前還剩 5 項。",
     );
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(result).toHaveFocus();
