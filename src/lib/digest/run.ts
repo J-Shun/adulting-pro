@@ -13,12 +13,20 @@
 //      never sent again; a failed send stays pending, so a later run (or the
 //      retry job) sends the digest again with the same idempotency key.
 //
-// Safe to run again the same day: the UNIQUE keys on digests
-// (user_id, digest_date) and digest_nodes (item_id, due_date, node) make
-// every write a no-op the second time.
+// The retry job (runDigestRetry, 03:00 UTC) does step 2 only: it records
+// nothing, because a node missed by the morning run is never sent (PRD 7).
+// A digest it still cannot send is marked failed, which the signed-in user
+// sees as a notice, and is never tried again.
+//
+// Safe to run again the same day, and the two jobs may overlap: the UNIQUE
+// keys on digests (user_id, digest_date) and digest_nodes (item_id,
+// due_date, node) make every write a no-op the second time, every status
+// change applies only to a digest still pending, and every attempt at one
+// digest uses the same idempotency key, so the provider sends it once.
 import "server-only";
 
 import { and, asc, eq, gte, isNotNull, sql } from "drizzle-orm";
+import type { PgUpdateSetSource } from "drizzle-orm/pg-core";
 
 import { db } from "@/db";
 import { digestNodes, digests, maintenanceItems, user } from "@/db/schema";
@@ -38,6 +46,7 @@ import {
 import {
   digestIdempotencyKey,
   isRetryable,
+  SenderNotConfiguredError,
   type DigestMessage,
   type DigestMessageItem,
   type DigestSender,
@@ -76,7 +85,10 @@ export interface RecordResult {
 export interface SendResult {
   /** Digests the sender accepted in this run. */
   sent: number;
-  /** Digests whose send failed in this run; they stay pending. */
+  /**
+   * Digests whose send failed in this run. They stay pending, except in the
+   * retry run, which marks them failed.
+   */
   failed: number;
   /** Digests marked skipped: nothing left to tell, or email paused. */
   skipped: number;
@@ -85,6 +97,8 @@ export interface SendResult {
 }
 
 export type DigestRunResult = { date: CalendarDay } & RecordResult & SendResult;
+
+export type DigestRetryResult = { date: CalendarDay } & SendResult;
 
 /** Runs the whole job for the Taipei day of `now`. */
 export async function runDigest({
@@ -100,6 +114,26 @@ export async function runDigest({
   const recorded = await recordDigests(today);
   const sent = await sendPendingDigests(today, sender, sleep);
   return { date: today, ...recorded, ...sent };
+}
+
+/**
+ * The retry job for the Taipei day of `now`: sends today's digests that are
+ * still pending, and marks failed the ones it cannot send. Records nothing.
+ */
+export async function runDigestRetry({
+  now = new Date(),
+  sender,
+  sleep,
+}: {
+  now?: Date;
+  sender: DigestSender;
+  sleep?: Sleep;
+}): Promise<DigestRetryResult> {
+  const today = todayInTaipei(now);
+  const sent = await sendPendingDigests(today, sender, sleep, {
+    lastTry: true,
+  });
+  return { date: today, ...sent };
 }
 
 // ---------------------------------------------------------------------------
@@ -228,12 +262,16 @@ async function recordUserDigest(
 
 /**
  * Sends every pending digest of `today` through `sender`, trying each up
- * to MAX_SEND_ATTEMPTS times while the failure is worth retrying.
+ * to MAX_SEND_ATTEMPTS times while the failure is worth retrying. With
+ * `lastTry`, a digest that still fails is marked failed instead of staying
+ * pending; one that failed only because no sender is configured stays
+ * pending, as nothing was really tried.
  */
 export async function sendPendingDigests(
   today: CalendarDay,
   sender: DigestSender,
   sleep: Sleep = sleepFor,
+  { lastTry = false }: { lastTry?: boolean } = {},
 ): Promise<SendResult> {
   const pending = await db
     .select({ id: digests.id, userId: digests.userId })
@@ -250,11 +288,9 @@ export async function sendPendingDigests(
       continue;
     }
     if (built.kind === "skip") {
-      await db
-        .update(digests)
-        .set({ status: "skipped" })
-        .where(eq(digests.id, digest.id));
-      result.skipped += 1;
+      if (await updatePending(digest.id, { status: "skipped" })) {
+        result.skipped += 1;
+      }
       continue;
     }
     const { message } = built;
@@ -266,29 +302,26 @@ export async function sendPendingDigests(
       sleep,
     );
     if (outcome.ok) {
-      await db
-        .update(digests)
-        .set({
-          status: "accepted",
-          attempts: sqlIncrement(outcome.attempts),
-          providerMessageId: outcome.providerMessageId,
-          lastError: null,
-        })
-        .where(eq(digests.id, digest.id));
-      result.sent += 1;
+      const updated = await updatePending(digest.id, {
+        status: "accepted",
+        attempts: sqlIncrement(outcome.attempts),
+        providerMessageId: outcome.providerMessageId,
+        lastError: null,
+      });
+      if (updated) result.sent += 1;
     } else {
       console.error(
         `digest: sending failed for digest ${digest.id}`,
         outcome.error,
       );
-      await db
-        .update(digests)
-        .set({
-          attempts: sqlIncrement(outcome.attempts),
-          lastError: errorText(outcome.error),
-        })
-        .where(eq(digests.id, digest.id));
-      result.failed += 1;
+      const giveUp =
+        lastTry && !(outcome.error instanceof SenderNotConfiguredError);
+      const updated = await updatePending(digest.id, {
+        ...(giveUp && { status: "failed" as const }),
+        attempts: sqlIncrement(outcome.attempts),
+        lastError: errorText(outcome.error),
+      });
+      if (updated) result.failed += 1;
     }
   }
   return result;
@@ -398,6 +431,23 @@ async function buildMessage(
     upcoming: upcoming.map((item) => toMessageItem(item, item.nextDueDate!)),
   };
   return { kind: "send", message };
+}
+
+/**
+ * Updates a digest only while it is still pending, so a run that overlaps
+ * another never changes a digest the other already settled (such as
+ * marking failed one that was just accepted). Returns whether it did.
+ */
+async function updatePending(
+  digestId: string,
+  values: PgUpdateSetSource<typeof digests>,
+): Promise<boolean> {
+  const updated = await db
+    .update(digests)
+    .set(values)
+    .where(and(eq(digests.id, digestId), eq(digests.status, "pending")))
+    .returning({ id: digests.id });
+  return updated.length > 0;
 }
 
 function sqlIncrement(by: number) {

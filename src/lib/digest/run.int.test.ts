@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
 import { db } from "@/db";
-import { maintenanceItems, user, vaultEntries } from "@/db/schema";
+import { digests, maintenanceItems, user, vaultEntries } from "@/db/schema";
 import { addDays, computeStatus } from "@/lib/date";
 import { fakeSender, fakeSleep } from "@/test/digest/fake-sender";
 import { storedDigests } from "@/test/db/test-digests";
@@ -18,8 +18,10 @@ import {
   RETRY_DELAYS_MS,
   recordDigests,
   runDigest,
+  runDigestRetry,
   sendPendingDigests,
 } from "./run";
+import { DigestSendError, notConfiguredSender } from "./sender";
 
 const DAY = "2027-03-01";
 
@@ -28,6 +30,9 @@ const morningOf = (day: string) => new Date(`${day}T00:05:00Z`);
 
 /** 10:00 in Taipei on `day`. */
 const tenOClockOf = (day: string) => new Date(`${day}T02:00:00Z`);
+
+/** 11:05 in Taipei on `day`: when the 03:00 UTC retry cron has just started. */
+const retryTimeOf = (day: string) => new Date(`${day}T03:05:00Z`);
 
 describe("recordDigests", () => {
   it("writes one pending digest with the nodes each item hits today", async () => {
@@ -593,7 +598,7 @@ describe("runDigest", () => {
 
   describe("US-16 no duplicates", () => {
     it("US-16-AC1 running twice the same day sends one email", async () => {
-      const { sender, sentTo } = fakeSender();
+      const { sender, sentTo, attemptsTo } = fakeSender();
       const owner = await createTestUser();
       await itemOf(owner, { title: "繳房租", nextDueDate: DAY2 });
 
@@ -601,6 +606,8 @@ describe("runDigest", () => {
       await runDigest({ now: morningOf(DAY2), sender });
 
       expect(sentTo(owner.email)).toHaveLength(1);
+      // The second run did not even try: the digest was already accepted.
+      expect(attemptsTo(owner.email)).toHaveLength(1);
       expect(await storedDigests(owner.id)).toHaveLength(1);
     });
 
@@ -666,6 +673,212 @@ describe("runDigest", () => {
         status: "due_soon",
         daysLeft: 0,
       });
+    });
+  });
+});
+
+describe("runDigestRetry", () => {
+  // Each test has its own day: a run sends for every user with a pending
+  // digest that day, and a test may leave one pending on purpose.
+
+  it("sends a digest still pending since the morning, with the same key", async () => {
+    const day = "2028-01-03";
+    const { sender, sentTo, failFor, recover } = fakeSender();
+    const { sleep } = fakeSleep();
+    const owner = await createTestUser();
+    await itemOf(owner, { title: "繳房租", nextDueDate: day });
+    failFor(owner.email);
+    await runDigest({ now: morningOf(day), sender, sleep });
+    recover(owner.email);
+
+    const result = await runDigestRetry({
+      now: retryTimeOf(day),
+      sender,
+      sleep,
+    });
+
+    expect(result.date).toBe(day);
+    const [sent, ...more] = sentTo(owner.email);
+    expect(more).toEqual([]);
+    expect(sent!.idempotencyKey).toBe(`digest:${owner.id}:${day}`);
+    const [digest] = await storedDigests(owner.id);
+    expect(digest).toMatchObject({
+      status: "accepted",
+      attempts: MAX_SEND_ATTEMPTS + 1,
+      lastError: null,
+    });
+  });
+
+  it("marks failed a digest it still cannot send after 3 attempts, and never tries it again", async () => {
+    const day = "2028-01-04";
+    const { sender, attemptsTo, failFor } = fakeSender();
+    const { sleep } = fakeSleep();
+    const owner = await createTestUser();
+    await itemOf(owner, { title: "繳房租", nextDueDate: day });
+    failFor(owner.email);
+    await runDigest({ now: morningOf(day), sender, sleep });
+
+    const result = await runDigestRetry({
+      now: retryTimeOf(day),
+      sender,
+      sleep,
+    });
+
+    expect(result.failed).toBeGreaterThanOrEqual(1);
+    expect(attemptsTo(owner.email)).toHaveLength(2 * MAX_SEND_ATTEMPTS);
+    const [digest] = await storedDigests(owner.id);
+    expect(digest).toMatchObject({
+      status: "failed",
+      attempts: 2 * MAX_SEND_ATTEMPTS,
+      lastError: "fake provider rejected the email",
+    });
+
+    // Neither job sends a failed digest again, the same day or the next.
+    await runDigestRetry({ now: retryTimeOf(day), sender, sleep });
+    await runDigest({ now: morningOf(day), sender, sleep });
+    await runDigest({ now: morningOf(addDays(day, 1)), sender, sleep });
+    // The next day has a digest of its own (overdue day 1), with its own key.
+    const key = `digest:${owner.id}:${day}`;
+    expect(
+      attemptsTo(owner.email).filter((a) => a.idempotencyKey === key),
+    ).toHaveLength(2 * MAX_SEND_ATTEMPTS);
+  });
+
+  it("tries once and marks failed when retrying cannot help", async () => {
+    const day = "2028-01-05";
+    const { sender, attemptsTo, failFor } = fakeSender();
+    const { sleep } = fakeSleep();
+    const owner = await createTestUser();
+    await itemOf(owner, { title: "繳房租", nextDueDate: day });
+    await recordDigests(day);
+    failFor(owner.email, { retryable: false });
+
+    await runDigestRetry({ now: retryTimeOf(day), sender, sleep });
+
+    expect(attemptsTo(owner.email)).toHaveLength(1);
+    const [digest] = await storedDigests(owner.id);
+    expect(digest).toMatchObject({ status: "failed", attempts: 1 });
+  });
+
+  it("keeps the digest pending when no email sender is configured", async () => {
+    const day = "2028-01-06";
+    const { sleep } = fakeSleep();
+    const owner = await createTestUser();
+    await itemOf(owner, { title: "繳房租", nextDueDate: day });
+    await recordDigests(day);
+
+    await runDigestRetry({
+      now: retryTimeOf(day),
+      sender: notConfiguredSender,
+      sleep,
+    });
+
+    const [digest] = await storedDigests(owner.id);
+    expect(digest).toMatchObject({ status: "pending", attempts: 1 });
+  });
+
+  it("records nothing: an item created after the morning run is not sent by the retry", async () => {
+    const day = "2028-01-07";
+    const { sender, sentTo } = fakeSender();
+    const owner = await createTestUser();
+    await runDigest({ now: morningOf(day), sender });
+    await itemOf(owner, { title: "繳房租", nextDueDate: day });
+
+    await runDigestRetry({ now: retryTimeOf(day), sender });
+
+    expect(sentTo(owner.email)).toEqual([]);
+    expect(await storedDigests(owner.id)).toEqual([]);
+  });
+
+  it("does not send again a digest the morning run already sent", async () => {
+    const day = "2028-01-10";
+    const { sender, attemptsTo } = fakeSender();
+    const owner = await createTestUser();
+    await itemOf(owner, { title: "繳房租", nextDueDate: day });
+    await runDigest({ now: morningOf(day), sender });
+
+    await runDigestRetry({ now: retryTimeOf(day), sender });
+
+    expect(attemptsTo(owner.email)).toHaveLength(1);
+    const [digest] = await storedDigests(owner.id);
+    expect(digest!.status).toBe("accepted");
+  });
+
+  it("leaves out items dealt with since the morning, and marks the digest skipped when nothing is left", async () => {
+    const day = "2028-01-11";
+    const { sender, attemptsTo, failFor, recover } = fakeSender();
+    const { sleep } = fakeSleep();
+    const owner = await createTestUser();
+    const rent = await itemOf(owner, { title: "繳房租", nextDueDate: day });
+    failFor(owner.email);
+    await runDigest({ now: morningOf(day), sender, sleep });
+    recover(owner.email);
+    await db
+      .update(maintenanceItems)
+      .set({ nextDueDate: addDays(day, 30) })
+      .where(eq(maintenanceItems.id, rent.id));
+
+    const result = await runDigestRetry({
+      now: retryTimeOf(day),
+      sender,
+      sleep,
+    });
+
+    expect(result.skipped).toBeGreaterThanOrEqual(1);
+    expect(attemptsTo(owner.email)).toHaveLength(MAX_SEND_ATTEMPTS);
+    const [digest] = await storedDigests(owner.id);
+    expect(digest!.status).toBe("skipped");
+  });
+
+  it("sends one email when the morning run and the retry run overlap", async () => {
+    const day = "2028-01-12";
+    const { sender, sentTo } = fakeSender();
+    const { sleep } = fakeSleep();
+    const owner = await createTestUser();
+    await itemOf(owner, { title: "繳房租", nextDueDate: day });
+    await recordDigests(day);
+
+    await Promise.all([
+      sendPendingDigests(day, sender, sleep),
+      runDigestRetry({ now: retryTimeOf(day), sender, sleep }),
+    ]);
+
+    const [sent, ...more] = sentTo(owner.email);
+    expect(more).toEqual([]);
+    expect(sent!.idempotencyKey).toBe(`digest:${owner.id}:${day}`);
+    const [digest] = await storedDigests(owner.id);
+    expect(digest!.status).toBe("accepted");
+  });
+
+  it("never marks failed a digest that an overlapping run accepted meanwhile", async () => {
+    const day = "2028-01-13";
+    const { sleep } = fakeSleep();
+    const owner = await createTestUser();
+    await itemOf(owner, { title: "繳房租", nextDueDate: day });
+    await recordDigests(day);
+
+    const result = await runDigestRetry({
+      now: retryTimeOf(day),
+      sleep,
+      sender: {
+        async send(message) {
+          if (message.to !== owner.email) return { providerMessageId: null };
+          // The other run accepts the digest while this attempt fails.
+          await db
+            .update(digests)
+            .set({ status: "accepted", providerMessageId: "other-run" })
+            .where(eq(digests.userId, owner.id));
+          throw new DigestSendError("rejected", false);
+        },
+      },
+    });
+
+    expect(result.failed).toBe(0);
+    const [digest] = await storedDigests(owner.id);
+    expect(digest).toMatchObject({
+      status: "accepted",
+      providerMessageId: "other-run",
+      lastError: null,
     });
   });
 });

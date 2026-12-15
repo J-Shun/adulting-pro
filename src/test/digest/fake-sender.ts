@@ -1,6 +1,8 @@
 // Test double for DigestSender: records every send instead of emailing, and
 // can be told to fail for one address. The digest job sends for every user
 // in the shared test database, so tests look only at their own address.
+// Like Resend, it accepts an idempotency key once: a later send with a key
+// it already accepted is answered with the same id and not sent again.
 import {
   DigestSendError,
   type DigestMessage,
@@ -25,6 +27,8 @@ export function fakeSender() {
   /** Every attempt, sent or not, with the key it used. */
   const attempts: SentDigest[] = [];
   const failing = new Map<string, Failure>();
+  /** Provider ids of the keys already accepted. */
+  const acceptedKeys = new Map<string, string>();
 
   const sender: DigestSender = {
     async send(message: DigestMessage, { idempotencyKey }: SendOptions) {
@@ -37,8 +41,12 @@ export function fakeSender() {
           failure.retryable,
         );
       }
+      const earlier = acceptedKeys.get(idempotencyKey);
+      if (earlier !== undefined) return { providerMessageId: earlier };
       sent.push({ message, idempotencyKey });
-      return { providerMessageId: `fake-${sent.length}` };
+      const providerMessageId = `fake-${sent.length}`;
+      acceptedKeys.set(idempotencyKey, providerMessageId);
+      return { providerMessageId };
     },
   };
 
