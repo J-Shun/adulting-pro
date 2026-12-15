@@ -1,6 +1,6 @@
 // The seam between the digest job and the email provider. The job builds a
-// DigestMessage and hands it to a DigestSender; the Resend + React Email
-// sender plugs in here later, and tests pass a fake.
+// DigestMessage and hands it to a DigestSender: the Resend sender
+// (resend-sender.ts) in production, a fake in tests.
 import type { CalendarDay, DigestNode, ItemStatus } from "@/lib/date";
 
 /** A reminder as the email shows it: no note, no Vault data, nothing else. */
@@ -82,17 +82,12 @@ export class SenderNotConfiguredError extends DigestSendError {
 }
 
 /**
- * Stands in until the real email provider is wired up: every send fails, so
- * digests stay pending (and can still be sent later the same day) instead of
- * being marked as sent when nothing was.
+ * Used while the email provider is not configured (such as locally without
+ * a Resend key): every send fails, so digests stay pending (and can still be
+ * sent later the same day) instead of being marked as sent when nothing was.
  */
 export const notConfiguredSender: DigestSender = {
   async send() {
     throw new SenderNotConfiguredError();
   },
 };
-
-/** The sender the cron routes use. */
-export function getDigestSender(): DigestSender {
-  return notConfiguredSender;
-}

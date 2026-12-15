@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   digestIdempotencyKey,
   DigestSendError,
-  getDigestSender,
   isRetryable,
+  notConfiguredSender,
   SenderNotConfiguredError,
 } from "./sender";
 
@@ -19,9 +19,9 @@ describe("digestIdempotencyKey", () => {
   });
 });
 
-describe("getDigestSender", () => {
-  it("fails every send until a real provider is configured", async () => {
-    const send = getDigestSender().send(
+describe("notConfiguredSender", () => {
+  it("fails every send, so digests stay pending", async () => {
+    const send = notConfiguredSender.send(
       {
         to: "a@example.test",
         digestDate: "2026-12-11",
