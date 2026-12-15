@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClientProvider } from "@tanstack/react-query";
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { Activity } from "react";
@@ -16,6 +16,7 @@ import {
   reminderOn,
   serveReminders,
 } from "@/test/api/test-reminder-server";
+import { evaluateNode } from "@/lib/date";
 import { freezeToday, TODAY } from "@/test/api/test-today";
 import { mockApi } from "@/test/msw/server";
 import { renderWithQuery } from "@/test/render-with-query";
@@ -189,5 +190,223 @@ describe("建立結果橫幅", () => {
     expect(
       await screen.findByRole("region", { name: "待設定 10 項" }),
     ).toBeInTheDocument();
+  });
+});
+
+// Three items to set up, in the section's order, and one that is ready.
+function itemsToSetUp() {
+  return [
+    reminderOn(TODAY, {
+      title: "護照效期",
+      intervalValue: 10,
+      intervalUnit: "year",
+      nextDueDate: null,
+      anchorDay: null,
+    }),
+    reminderOn(TODAY, {
+      title: "機車保養",
+      intervalValue: null,
+      nextDueDate: null,
+      anchorDay: null,
+    }),
+    reminderOn(TODAY, {
+      title: "健保卡",
+      kind: "one_time",
+      recurrenceMode: null,
+      intervalValue: null,
+      intervalUnit: null,
+      nextDueDate: null,
+      anchorDay: null,
+    }),
+    reminderOn(TODAY, { title: "繳房租" }),
+  ];
+}
+
+const drawer = () => screen.getByRole("dialog");
+
+/** Checks the drawer shows `title` at `progress`, with the focus on top. */
+async function expectStep(progress: string, title: string) {
+  await waitFor(() =>
+    expect(within(drawer()).getByLabelText("名稱（必填）")).toHaveValue(title),
+  );
+  expect(drawer()).toHaveAccessibleName(`編輯提醒逐項設定 ${progress}`);
+}
+
+async function startFromSection() {
+  const section = await screen.findByRole("region", { name: /^待設定/ });
+  const button = within(section).getByRole("button", { name: "逐項設定" });
+  await userEvent.click(button);
+  return button;
+}
+
+describe("逐項設定", () => {
+  it("US-22-AC3 opens each item's edit form in turn, with progress, skip and close", async () => {
+    const server = serve(itemsToSetUp());
+    renderWithQuery(view);
+
+    const button = await startFromSection();
+
+    // The same form as editing, one after another.
+    await expectStep("1/3", "護照效期");
+    expect(within(drawer()).getByLabelText("每隔")).toHaveValue("10");
+    await click("跳過這項");
+    await expectStep("2/3", "機車保養");
+    expect(
+      screen.getByRole("heading", { name: /逐項設定 2\/3/ }),
+    ).toHaveFocus();
+
+    await click("結束設定");
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    await waitFor(() => expect(button).toHaveFocus());
+    expect(server.patches).toEqual([]);
+    expect(screen.queryByText(/項待設定。|都補完了/)).not.toBeInTheDocument();
+  });
+
+  it("US-22-AC6 goes on after a save that leaves the item not set up, and says how many are left after the round", async () => {
+    const server = serve(itemsToSetUp());
+    renderWithQuery(view);
+    await startFromSection();
+
+    // Saved, still without a date.
+    await expectStep("1/3", "護照效期");
+    await userEvent.type(
+      within(drawer()).getByLabelText("備註"),
+      "放在書桌抽屜",
+    );
+    await click("儲存");
+    await expectStep("2/3", "機車保養");
+    expect(
+      screen.getByRole("heading", { name: /逐項設定 2\/3/ }),
+    ).toHaveFocus();
+    await click("跳過這項");
+    await expectStep("3/3", "健保卡");
+    await userEvent.type(
+      within(drawer()).getByLabelText("下一次到期日"),
+      "2026-12-31",
+    );
+    await click("儲存");
+
+    const result = await screen.findByText("還有 2 項待設定。");
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    await waitFor(() => expect(result).toHaveFocus());
+    expect(server.patches.map(({ body }) => body)).toEqual([
+      { note: "放在書桌抽屜" },
+      { nextDueDate: "2026-12-31" },
+    ]);
+    const section = screen.getByRole("region", { name: "待設定 2 項" });
+    expect(within(section).getByText("護照效期")).toBeInTheDocument();
+    expect(within(section).getByText("機車保養")).toBeInTheDocument();
+  });
+
+  it("US-22-AC4 takes an item out of 待設定 once it has a date and an interval, and it starts to remind", async () => {
+    const server = serve(itemsToSetUp());
+    renderWithQuery(view);
+    await startFromSection();
+
+    await expectStep("1/3", "護照效期");
+    await userEvent.type(
+      within(drawer()).getByLabelText("下一次到期日"),
+      "2026-06-01",
+    );
+    await click("儲存");
+    await expectStep("2/3", "機車保養");
+    await click("結束設定");
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole("region", { name: "待設定 2 項" }),
+      ).not.toHaveTextContent("護照效期"),
+    );
+    const normal = screen.getByRole("region", { name: /^正常/ });
+    expect(within(normal).getByText("護照效期")).toBeInTheDocument();
+    // The daily digest picks it up: N days before, on the day, overdue.
+    const passport = server.items.find(({ title }) => title === "護照效期")!;
+    expect(evaluateNode(passport, "2026-05-25", LEAD_DAYS_DEFAULT)).toBe(
+      "lead",
+    );
+    expect(evaluateNode(passport, "2026-06-01", LEAD_DAYS_DEFAULT)).toBe("due");
+  });
+
+  it("starts from the banner too, and the banner counts down meanwhile", async () => {
+    serve();
+    renderWithQuery(view);
+    const message = await createBatch();
+
+    await userEvent.click(
+      within(message.parentElement!).getByRole("button", { name: "逐項設定" }),
+    );
+    const first = within(drawer()).getByLabelText("名稱（必填）");
+    await waitFor(() => expect(first).toHaveFocus());
+    // Whatever it lacked, a date on a one-time item sets it up.
+    await userEvent.click(within(drawer()).getByLabelText("單次"));
+    await userEvent.type(
+      within(drawer()).getByLabelText("下一次到期日"),
+      "2026-12-31",
+    );
+    await click("儲存");
+
+    await waitFor(() =>
+      expect(drawer()).toHaveAccessibleName(/逐項設定 2\/5$/),
+    );
+    await waitFor(() => expect(message).toHaveTextContent("目前還剩 4 項。"));
+    expect(message).toHaveTextContent("已建立 6 項，其中 5 項還需要設定。");
+  });
+
+  it("passes over items deleted or set up elsewhere meanwhile", async () => {
+    const server = serve(itemsToSetUp());
+    const { queryClient } = renderWithQuery(view);
+    await startFromSection();
+    await expectStep("1/3", "護照效期");
+
+    // Another device deletes 機車保養.
+    server.items = server.items.filter(({ title }) => title !== "機車保養");
+    await queryClient.refetchQueries();
+    await click("跳過這項");
+
+    await expectStep("3/3", "健保卡");
+  });
+
+  it("keeps the item and what was typed when saving fails", async () => {
+    const server = serve(itemsToSetUp());
+    renderWithQuery(view);
+    await startFromSection();
+    await expectStep("1/3", "護照效期");
+
+    // Deleted on another device while open.
+    server.items = server.items.filter(({ title }) => title !== "護照效期");
+    await userEvent.type(within(drawer()).getByLabelText("備註"), "抽屜");
+    await click("儲存");
+
+    const alert = await within(drawer()).findByRole("alert");
+    expect(alert).toHaveTextContent("找不到這個項目");
+    await waitFor(() => expect(alert).toHaveFocus());
+    await expectStep("1/3", "護照效期");
+    expect(within(drawer()).getByLabelText("備註")).toHaveValue("抽屜");
+
+    await click("跳過這項");
+    await expectStep("2/3", "機車保養");
+  });
+
+  it("says all are done when a round leaves nothing to set up", async () => {
+    serve(itemsToSetUp().slice(2));
+    renderWithQuery(view);
+    await startFromSection();
+    await expectStep("1/1", "健保卡");
+
+    await userEvent.type(
+      within(drawer()).getByLabelText("下一次到期日"),
+      "2026-12-31",
+    );
+    await click("儲存");
+
+    const result = await screen.findByText("待設定的項目都補完了。");
+    await waitFor(() => expect(result).toHaveFocus());
+    expect(
+      screen.queryByRole("region", { name: /^待設定/ }),
+    ).not.toBeInTheDocument();
   });
 });
