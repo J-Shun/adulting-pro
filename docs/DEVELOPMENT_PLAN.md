@@ -129,7 +129,9 @@ e2e/                   Playwright
    - 信件內容在寄送當下組成（`emails/` 的 React Email 模板先 render 成 html＋text，再交給 Resend），不把信件內容存進 DB。寄送前拿掉過時的節點：項目不是 `active`、`next_due_date` ≠ 節點的 `due_date`，或已關閉該項 Email。全部拿掉或使用者已暫停全部 Email 時標記 `skipped`。
    - 單次執行內每封最多嘗試 3 次（短暫退避）。只重試短暫錯誤：429 `rate_limit_exceeded`、5xx、409 `concurrent_idempotent_requests`、網路錯誤。
    - Resend 回覆 409 `invalid_idempotent_request`（同一把 key、內容不同）時視為已送出（`provider_message_id` 為 null）：內容每次嘗試都重新組成，此錯誤代表先前某次嘗試已被接受。
-   - 環境變數：`RESEND_API_KEY`、`EMAIL_FROM`、`APP_URL`（信中站內連結的網址）。任一未設定時不寄信，摘要維持 `pending`。
+   - 環境變數：`RESEND_API_KEY`、`EMAIL_FROM`、`APP_URL`（信中站內連結的網址）。任一未設定時不寄信，摘要維持 `pending`（補寄排程也一樣，不標記 `failed`）。
+   - 補寄排程 `/api/cron/digest-retry`（`03:00 UTC`）只寄當日仍為 `pending` 的摘要，不寫入新節點（錯過的節點不補寄），規則與主排程相同；仍失敗即標記 `failed`。狀態只在仍為 `pending` 時更新，兩個排程重疊時不會互相覆蓋。
+   - 站內寄送失敗提示：`GET /api/me/digest-alert` 只看**今天**的摘要是否為 `failed`，只回傳日期（不含 `last_error`）。提示放在 `(app)` layout，可關閉（只存在記憶體，重新整理後再出現）；「查看需處理項目」透過記憶體中的篩選請求把儀表板切到「需處理」，不寫進網址。
 4. **Service Worker**：`/api/**` 一律 network-only；手冊 cache 名稱帶內容版本（`emergency-v{hash}`），整批下載成功後才刪除舊 cache。
 5. **帳號刪除**：
    - 確認重新驗證時間在 5 分鐘內 → `status = deleting` → 單一交易刪除 `user`（cascade）。
