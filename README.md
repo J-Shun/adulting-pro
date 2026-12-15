@@ -20,6 +20,23 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## Daily digest email
+
+Preview the template with sample data (no database, no sending):
+
+```bash
+pnpm email:dev   # http://localhost:3001
+```
+
+Send a real digest to yourself:
+
+1. Create an API key at [Resend](https://resend.com). Without a verified domain, use `EMAIL_FROM=onboarding@resend.dev`: it only delivers to the email address of your Resend account, so sign in to the app with that Google account.
+2. In `.env.local`, set `RESEND_API_KEY`, `EMAIL_FROM`, `APP_URL=http://localhost:3000` and `CRON_SECRET`.
+3. `docker compose up -d && pnpm dev`, sign in, and create a reminder due today.
+4. Run the job: `curl -H "Authorization: Bearer <CRON_SECRET>" http://localhost:3000/api/cron/digest`. The response holds counts only (`sent`, `failed`, `skipped`, `held`).
+
+A digest is sent at most once per user per day, and the idempotency key `digest:{user_id}:{date}` stops Resend from delivering a second one for 24 hours. Deleting today's row in `digests` (`pnpm db:studio`; its `digest_nodes` go with it) lets the job record and try again, but Resend will not send a second email: it returns the first one, or reports a key conflict, which the job counts as sent. To see a new email, try again the next day.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:
