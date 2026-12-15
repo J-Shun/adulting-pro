@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import { QueryClientProvider } from "@tanstack/react-query";
 import {
   act,
   fireEvent,
@@ -12,7 +11,6 @@ import { http, HttpResponse } from "msw";
 import { Activity } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { Toaster } from "@/components/toaster";
 import {
   LEAD_DAYS_DEFAULT,
   reminderOn,
@@ -298,14 +296,10 @@ describe("leaving the page", () => {
     ["the question", "刪除", "alertdialog"],
   ] as const)("closes %s", async (_name, entry, role) => {
     serveReminders(api, [rent]);
-    const { queryClient, rerender } = renderWithQuery(null);
+    const { rerender } = renderWithQuery(null);
     // What Next.js does with a page the user leaves.
     const page = (mode: "visible" | "hidden") => (
-      <QueryClientProvider client={queryClient}>
-        <Toaster>
-          <Activity mode={mode}>{view}</Activity>
-        </Toaster>
-      </QueryClientProvider>
+      <Activity mode={mode}>{view}</Activity>
     );
     rerender(page("visible"));
     await screen.findByRole("heading", { name: "繳房租" });

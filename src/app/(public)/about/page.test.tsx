@@ -75,6 +75,16 @@ describe("the about page", () => {
       "每封摘要信的日期、寄送狀態、嘗試次數和錯誤訊息",
     );
     expect(stored).toHaveTextContent("狀態記為「未寄出」");
+    expect(stored).toHaveTextContent("記為「寄送失敗」");
+  });
+
+  it("says when a failed email is tried again, and that it is then shown on the site", () => {
+    render(<AboutPage />);
+
+    const email = screen.getByRole("region", { name: "怎麼寄信給你" });
+    expect(email).toHaveTextContent("11 點到 12 點之間再試一次");
+    expect(email).toHaveTextContent("不再補寄");
+    expect(email).toHaveTextContent("登入後於網站上方顯示提示");
   });
 
   it("describes the digest as working, except pausing all email", () => {

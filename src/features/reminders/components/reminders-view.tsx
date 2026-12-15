@@ -23,6 +23,7 @@ import {
   SHOW_ALL,
   STATUS_FILTER_LABELS,
 } from "../filters";
+import { useFilterRequest } from "../filter-request";
 import { groupByStatus } from "../groups";
 import type { ReminderValues } from "../schemas";
 import type { ReminderDto } from "../types";
@@ -64,6 +65,25 @@ export function RemindersView({
   }>({ open: false, item: null });
   // The reminder just saved, when the current filters leave it out.
   const [hiddenSave, setHiddenSave] = useState<ReminderDto | null>(null);
+  const statusFilterRef = useRef<HTMLSelectElement>(null);
+
+  // A filter asked for elsewhere, such as by the digest failure notice:
+  // set it while rendering, then clear the request and move the focus to
+  // the status filter, which screen readers then read out.
+  const filterRequest = useFilterRequest();
+  const [handledRequest, setHandledRequest] = useState<number | null>(null);
+  const request = filterRequest.request;
+  if (request !== null && request.id !== handledRequest) {
+    setHandledRequest(request.id);
+    setHiddenSave(null);
+    setFilters({ ...DEFAULT_FILTERS, status: request.status });
+  }
+  const clearRequest = filterRequest.clear;
+  useEffect(() => {
+    if (request === null) return;
+    clearRequest(request.id);
+    statusFilterRef.current?.focus();
+  }, [request, clearRequest]);
   const id = useId();
   const containerRef = useRef<HTMLDivElement>(null);
   const openerRef = useRef<HTMLElement>(null);
@@ -331,6 +351,7 @@ export function RemindersView({
       ) : (
         <>
           <ReminderFilterBar
+            statusRef={statusFilterRef}
             filters={filters}
             categories={categories}
             onChange={changeFilters}

@@ -37,6 +37,15 @@ Send a real digest to yourself:
 
 A digest is sent at most once per user per day, and the idempotency key `digest:{user_id}:{date}` stops Resend from delivering a second one for 24 hours. Deleting today's row in `digests` (`pnpm db:studio`; its `digest_nodes` go with it) lets the job record and try again, but Resend will not send a second email: it returns the first one, or reports a key conflict, which the job counts as sent. To see a new email, try again the next day.
 
+The retry job (`/api/cron/digest-retry`, 03:00 UTC = 11:00 in Taiwan) sends today's digests that are still pending, with the same key, and marks failed those it still cannot send. Signed-in users then see a notice above every page. To see it locally, set `RESEND_API_KEY` to a key Resend rejects (such as `re_invalid`), restart `pnpm dev`, and run both jobs:
+
+```bash
+curl -H "Authorization: Bearer <CRON_SECRET>" http://localhost:3000/api/cron/digest
+curl -H "Authorization: Bearer <CRON_SECRET>" http://localhost:3000/api/cron/digest-retry
+```
+
+With no `RESEND_API_KEY` at all, nothing is really tried, so the digest stays pending and no notice shows.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

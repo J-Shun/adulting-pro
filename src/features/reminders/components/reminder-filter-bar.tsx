@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, type Ref } from "react";
 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -18,10 +18,13 @@ export function ReminderFilterBar({
   filters,
   categories,
   onChange,
+  statusRef,
 }: {
   filters: ReminderFilters;
   categories: string[];
   onChange: (filters: ReminderFilters) => void;
+  /** The status <select>, for moving the focus to it. */
+  statusRef?: Ref<HTMLSelectElement>;
 }) {
   const id = useId();
 
@@ -40,6 +43,7 @@ export function ReminderFilterBar({
       <div className="flex flex-col gap-1.5">
         <Label htmlFor={`${id}-status`}>狀態</Label>
         <NativeSelect
+          ref={statusRef}
           id={`${id}-status`}
           className="w-full"
           value={filters.status}

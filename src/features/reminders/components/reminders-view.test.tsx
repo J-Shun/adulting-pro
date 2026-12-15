@@ -2,12 +2,14 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
+import { useState } from "react";
 import { describe, expect, it } from "vitest";
 
 import { reminderDto } from "@/test/api/test-reminder-dto";
 import { mockApi } from "@/test/msw/server";
 import { renderWithQuery } from "@/test/render-with-query";
 
+import { useAskForFilter } from "../filter-request";
 import type { ReminderDto } from "../types";
 import { RemindersView } from "./reminders-view";
 
@@ -166,6 +168,80 @@ describe("RemindersView filters", () => {
 
     expect(screen.getAllByRole("listitem")).toHaveLength(3);
     expect(screen.getByLabelText("狀態")).toHaveDisplayValue("進行中");
+  });
+
+  function AskForNeedsAttention() {
+    const ask = useAskForFilter();
+    return (
+      <button type="button" onClick={() => ask("needs_attention")}>
+        要求需處理
+      </button>
+    );
+  }
+
+  const mixedList = () =>
+    listReturns([
+      overdue("繳房租"),
+      reminderDto({
+        title: "換濾網",
+        status: { status: "due_soon", daysLeft: 2 },
+      }),
+      reminderDto({
+        title: "洗車",
+        status: { status: "normal", daysLeft: 30 },
+      }),
+      reminderDto({ title: "換護照", status: { status: "needs_setup" } }),
+    ]);
+
+  it("switches to 需處理 when asked from elsewhere, and moves the focus to the status filter", async () => {
+    mixedList();
+    renderWithQuery(
+      <>
+        <AskForNeedsAttention />
+        <RemindersView leadDaysDefault={7} />
+      </>,
+    );
+    await screen.findByText("繳房租");
+    await userEvent.selectOptions(screen.getByLabelText("狀態"), "normal");
+    await userEvent.type(screen.getByLabelText("搜尋"), "洗");
+
+    await userEvent.click(screen.getByRole("button", { name: "要求需處理" }));
+
+    const status = screen.getByLabelText("狀態");
+    expect(status).toHaveDisplayValue("需處理");
+    expect(status).toHaveFocus();
+    expect(screen.getByLabelText("搜尋")).toHaveValue("");
+    const titles = screen
+      .getAllByRole("listitem")
+      .map((row) => row.textContent);
+    expect(titles).toEqual([
+      expect.stringContaining("繳房租"),
+      expect.stringContaining("換濾網"),
+    ]);
+  });
+
+  it("shows 需處理 when the request came before the dashboard opened", async () => {
+    mixedList();
+    function App() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <AskForNeedsAttention />
+          <button type="button" onClick={() => setOpen(true)}>
+            開啟提醒
+          </button>
+          {open && <RemindersView leadDaysDefault={7} />}
+        </>
+      );
+    }
+    renderWithQuery(<App />);
+
+    await userEvent.click(screen.getByRole("button", { name: "要求需處理" }));
+    await userEvent.click(screen.getByRole("button", { name: "開啟提醒" }));
+
+    await screen.findByText("繳房租");
+    expect(screen.getByLabelText("狀態")).toHaveDisplayValue("需處理");
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
   });
 
   it("offers the rest when nothing is in progress", async () => {

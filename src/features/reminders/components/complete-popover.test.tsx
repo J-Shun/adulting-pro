@@ -1,11 +1,9 @@
 // @vitest-environment jsdom
-import { QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Activity } from "react";
 import { describe, expect, it } from "vitest";
 
-import { Toaster } from "@/components/toaster";
 import {
   LEAD_DAYS_DEFAULT,
   reminderOn,
@@ -173,14 +171,10 @@ describe("the panel and the page", () => {
   it("is closed when the user comes back from another page", async () => {
     // What Next.js does with a page the user leaves.
     const page = (mode: "visible" | "hidden") => (
-      <QueryClientProvider client={queryClient}>
-        <Toaster>
-          <Activity mode={mode}>{view}</Activity>
-        </Toaster>
-      </QueryClientProvider>
+      <Activity mode={mode}>{view}</Activity>
     );
     serveReminders(api, [rent]);
-    const { queryClient, rerender } = renderWithQuery(null);
+    const { rerender } = renderWithQuery(null);
     rerender(page("visible"));
     await userEvent.click(
       await screen.findByRole("button", { name: "完成「繳房租」" }),
