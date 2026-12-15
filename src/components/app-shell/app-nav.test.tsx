@@ -8,17 +8,29 @@ const { usePathname } = vi.hoisted(() => ({ usePathname: vi.fn() }));
 vi.mock("next/navigation", () => ({ usePathname }));
 
 describe("AppNav", () => {
-  it("links to the reminders and the settings, in the spec's order", () => {
+  it("links to the reminders, the handbooks and the settings, in the spec's order", () => {
     usePathname.mockReturnValue("/dashboard");
     render(<AppNav />);
 
     const nav = screen.getByRole("navigation", { name: "主要導覽" });
     const links = within(nav).getAllByRole("link");
-    expect(links.map((link) => link.textContent)).toEqual(["提醒", "設定"]);
+    expect(
+      links.map((link) => link.getAttribute("aria-label") ?? link.textContent),
+    ).toEqual(["提醒", "緊急手冊", "設定"]);
     expect(links.map((link) => link.getAttribute("href"))).toEqual([
       "/dashboard",
+      "/emergency",
       "/settings",
     ]);
+  });
+
+  it("shortens the handbook tab on phones, keeping the full name for screen readers", () => {
+    usePathname.mockReturnValue("/dashboard");
+    render(<AppNav />);
+
+    const link = screen.getByRole("link", { name: "緊急手冊" });
+    expect(within(link).getByText("手冊")).toHaveClass("md:hidden");
+    expect(within(link).getByText("緊急手冊")).toHaveClass("hidden md:inline");
   });
 
   it("marks only the current page's link", () => {
