@@ -11,6 +11,8 @@ import { cn } from "cn";
 
 import type { ItemStatus } from "@/lib/date";
 
+import { statusLabel } from "../labels";
+
 const STYLES: Record<
   ItemStatus["status"],
   { icon: LucideIcon; className: string }
@@ -41,23 +43,6 @@ const STYLES: Record<
   },
 };
 
-function statusText(status: ItemStatus): string {
-  switch (status.status) {
-    case "overdue":
-      return `逾期 ${status.daysOverdue} 天`;
-    case "due_soon":
-      return status.daysLeft === 0 ? "今天到期" : `${status.daysLeft} 天後到期`;
-    case "normal":
-      return "正常";
-    case "needs_setup":
-      return "尚未設定・不會寄送提醒";
-    case "completed":
-      return "已完成";
-    case "disabled":
-      return "已停用";
-  }
-}
-
 /** A status as color, icon and text together, never color alone. */
 export function StatusBadge({ status }: { status: ItemStatus }) {
   const { icon: Icon, className } = STYLES[status.status];
@@ -69,7 +54,7 @@ export function StatusBadge({ status }: { status: ItemStatus }) {
       )}
     >
       <Icon aria-hidden className="size-3.5 shrink-0" />
-      {statusText(status)}
+      {statusLabel(status)}
     </span>
   );
 }

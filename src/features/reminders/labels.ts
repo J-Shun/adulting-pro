@@ -1,5 +1,5 @@
 // The Chinese wording of reminder values, shared by the list and the form.
-import type { CalendarDay } from "@/lib/date";
+import type { CalendarDay, ItemStatus } from "@/lib/date";
 import { formatShortDate } from "@/lib/date-format";
 
 import type { ReminderDto } from "./types";
@@ -17,6 +17,27 @@ export const LEAD_DAYS_LABELS: Record<LeadDays, string> = {
   180: "6 個月",
   365: "1 年",
 };
+
+/**
+ * A status in words, as the badge and the digest email show it next to its
+ * color and icon.
+ */
+export function statusLabel(status: ItemStatus): string {
+  switch (status.status) {
+    case "overdue":
+      return `逾期 ${status.daysOverdue} 天`;
+    case "due_soon":
+      return status.daysLeft === 0 ? "今天到期" : `${status.daysLeft} 天後到期`;
+    case "normal":
+      return "正常";
+    case "needs_setup":
+      return "尚未設定・不會寄送提醒";
+    case "completed":
+      return "已完成";
+    case "disabled":
+      return "已停用";
+  }
+}
 
 /** Any number of lead days; one without a name is counted in days. */
 export function leadDaysLabel(days: number): string {
