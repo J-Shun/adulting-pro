@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/sheet";
 import { useMediaQuery } from "@/hooks/use-media-query";
 
+import type { ReminderValues } from "../schemas";
 import type { ReminderDto } from "../types";
 import { useSaveReminder } from "../use-save-reminder";
 import { ReminderForm } from "./reminder-form";
@@ -24,6 +25,7 @@ export function ReminderDrawer({
   open,
   session,
   item,
+  prefill = null,
   leadDaysDefault,
   categories,
   onClose,
@@ -35,6 +37,8 @@ export function ReminderDrawer({
   session: number;
   /** The reminder to edit, or null for a new one. */
   item: ReminderDto | null;
+  /** For a new one: values to start with, such as a template's. */
+  prefill?: ReminderValues | null;
   leadDaysDefault: number;
   categories: string[];
   onClose: () => void;
@@ -70,12 +74,15 @@ export function ReminderDrawer({
         <SheetHeader>
           <SheetTitle>{item === null ? "新增提醒" : "編輯提醒"}</SheetTitle>
           <SheetDescription>
-            只有名稱是必填，其他可以之後再補。
+            {item === null && prefill !== null
+              ? "已帶入模板內容，按儲存才會建立。"
+              : "只有名稱是必填，其他可以之後再補。"}
           </SheetDescription>
         </SheetHeader>
         <ReminderForm
           key={session}
           item={item}
+          prefill={prefill}
           leadDaysDefault={leadDaysDefault}
           categories={categories}
           onSave={async (values) => {

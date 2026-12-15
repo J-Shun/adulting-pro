@@ -1,10 +1,16 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { PlusIcon } from "lucide-react";
+import { LayoutTemplateIcon, PlusIcon } from "lucide-react";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import {
+  TemplatesDialog,
+  type TemplatesEntry,
+} from "@/features/templates/components/templates-dialog";
+import type { Template } from "@/features/templates/schema";
+import { templateToReminder } from "@/features/templates/to-reminder";
 import { todayInTaipei } from "@/lib/date";
 
 import { remindersQuery } from "../api";
@@ -16,6 +22,7 @@ import {
   STATUS_FILTER_LABELS,
 } from "../filters";
 import { groupByStatus } from "../groups";
+import type { ReminderValues } from "../schemas";
 import type { ReminderDto } from "../types";
 import { useCompleteReminder } from "../use-complete-reminder";
 import { useListFocus } from "../use-list-focus";
@@ -37,7 +44,20 @@ export function RemindersView({
     open: boolean;
     session: number;
     item: ReminderDto | null;
-  }>({ open: false, session: 0, item: null });
+    // A template's values for a new reminder.
+    prefill: ReminderValues | null;
+  }>({ open: false, session: 0, item: null, prefill: null });
+  const [templates, setTemplates] = useState<{
+    open: boolean;
+    session: number;
+    entry: TemplatesEntry;
+  }>({ open: false, session: 0, entry: "choose" });
+  // What the last batch from templates created. Until the result banner
+  // (part 3 of week 3), one line of text.
+  const [batchResult, setBatchResult] = useState<{
+    created: number;
+    needsSetup: number;
+  } | null>(null);
   const [details, setDetails] = useState<{
     open: boolean;
     item: ReminderDto | null;
@@ -48,6 +68,9 @@ export function RemindersView({
   const containerRef = useRef<HTMLDivElement>(null);
   const openerRef = useRef<HTMLElement>(null);
   const newButtonRef = useRef<HTMLButtonElement>(null);
+  const batchResultRef = useRef<HTMLParagraphElement>(null);
+  // Where the focus goes once the templates dialog is gone.
+  const afterTemplatesRef = useRef<"opener" | "result" | "drawer">("opener");
 
   const focus = useListFocus(containerRef, newButtonRef, items);
   const { complete, undo } = useCompleteReminder({
@@ -62,14 +85,75 @@ export function RemindersView({
     () => () => {
       setDrawer((current) => ({ ...current, open: false }));
       setDetails((current) => ({ ...current, open: false }));
+      setTemplates((current) => ({ ...current, open: false }));
     },
     [],
   );
 
-  function openDrawer(item: ReminderDto | null, opener: HTMLElement) {
-    openerRef.current = opener;
+  function openDrawer(
+    item: ReminderDto | null,
+    opener: HTMLElement | null,
+    prefill: ReminderValues | null = null,
+  ) {
+    if (opener) openerRef.current = opener;
     setHiddenSave(null);
-    setDrawer(({ session }) => ({ open: true, session: session + 1, item }));
+    setBatchResult(null);
+    setDrawer(({ session }) => ({
+      open: true,
+      session: session + 1,
+      item,
+      prefill,
+    }));
+  }
+
+  function openTemplates(entry: TemplatesEntry, opener: HTMLElement) {
+    openerRef.current = opener;
+    afterTemplatesRef.current = "opener";
+    setHiddenSave(null);
+    setBatchResult(null);
+    setTemplates(({ session }) => ({
+      open: true,
+      session: session + 1,
+      entry,
+    }));
+  }
+
+  function closeTemplates() {
+    setTemplates((current) => ({ ...current, open: false }));
+  }
+
+  /** A single template: the new reminder form, prefilled (US-24-AC3). */
+  function pickTemplate(template: Template) {
+    afterTemplatesRef.current = "drawer";
+    closeTemplates();
+    // The opener stays "使用模板", for when the form closes.
+    openDrawer(null, null, templateToReminder(template, todayInTaipei()));
+  }
+
+  function showBatchResult(created: ReminderDto[]) {
+    afterTemplatesRef.current = "result";
+    closeTemplates();
+    setBatchResult({
+      created: created.length,
+      needsSetup: created.filter(
+        ({ status }) => status.status === "needs_setup",
+      ).length,
+    });
+  }
+
+  function returnFocusFromTemplates() {
+    switch (afterTemplatesRef.current) {
+      case "drawer":
+        // The drawer has taken the focus.
+        return;
+      case "result":
+        batchResultRef.current?.focus();
+        return;
+      case "opener": {
+        const opener = openerRef.current;
+        (opener?.isConnected ? opener : newButtonRef.current)?.focus();
+      }
+    }
   }
 
   function closeDrawer() {
@@ -87,6 +171,7 @@ export function RemindersView({
 
   function changeFilters(next: typeof filters) {
     setHiddenSave(null);
+    setBatchResult(null);
     setFilters(next);
   }
 
@@ -114,15 +199,24 @@ export function RemindersView({
 
   return (
     <div ref={containerRef} className="flex flex-col gap-4">
-      <Button
-        ref={newButtonRef}
-        size="lg"
-        className="self-start"
-        onClick={(event) => openDrawer(null, event.currentTarget)}
-      >
-        <PlusIcon aria-hidden />
-        新增提醒
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          ref={newButtonRef}
+          size="lg"
+          onClick={(event) => openDrawer(null, event.currentTarget)}
+        >
+          <PlusIcon aria-hidden />
+          新增提醒
+        </Button>
+        <Button
+          size="lg"
+          variant="outline"
+          onClick={(event) => openTemplates("choose", event.currentTarget)}
+        >
+          <LayoutTemplateIcon aria-hidden />
+          使用模板
+        </Button>
+      </div>
       {/* A failed refresh keeps the list that is already on screen. */}
       {error !== null && (
         <LoadError
@@ -134,6 +228,17 @@ export function RemindersView({
       )}
       {/* Always present, so screen readers announce text added later. */}
       <div role="status" className="empty:hidden">
+        {batchResult !== null && (
+          <p
+            ref={batchResultRef}
+            tabIndex={-1}
+            className="rounded-xl border bg-muted p-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            {batchResult.needsSetup > 0
+              ? `已建立 ${batchResult.created} 項，其中 ${batchResult.needsSetup} 項還需要設定。`
+              : `已建立 ${batchResult.created} 項，都已設定好。`}
+          </p>
+        )}
         {hiddenSave !== null && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-muted p-4">
             <p className="wrap-anywhere">
@@ -237,10 +342,20 @@ export function RemindersView({
           else if (details.item) focus.focusTitle(details.item.id);
         }}
       />
+      <TemplatesDialog
+        open={templates.open}
+        session={templates.session}
+        entry={templates.entry}
+        onClose={closeTemplates}
+        onCreated={showBatchResult}
+        onPickTemplate={pickTemplate}
+        onReturnFocus={returnFocusFromTemplates}
+      />
       <ReminderDrawer
         open={drawer.open}
         session={drawer.session}
         item={drawer.item}
+        prefill={drawer.prefill}
         leadDaysDefault={leadDaysDefault}
         categories={categories}
         onClose={closeDrawer}

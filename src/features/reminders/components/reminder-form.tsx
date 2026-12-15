@@ -92,6 +92,8 @@ function withIncompleteDates(
 export interface ReminderFormProps {
   /** The reminder to edit, or null for a new one. */
   item: ReminderDto | null;
+  /** For a new one: values to start with, such as a template's. */
+  prefill?: ReminderValues | null;
   leadDaysDefault: number;
   /** Categories already in use, offered as suggestions. */
   categories: string[];
@@ -103,6 +105,7 @@ export interface ReminderFormProps {
 /** The one form for creating and editing reminders (UI spec 4.2). */
 export function ReminderForm({
   item,
+  prefill = null,
   leadDaysDefault,
   categories,
   onSave,
@@ -126,9 +129,10 @@ export function ReminderForm({
       options,
     );
 
+  const start = item ?? prefill;
   const { control, formState, handleSubmit, register, setError } = useForm({
     resolver,
-    defaultValues: item === null ? EMPTY_FORM : formValuesOf(item),
+    defaultValues: start === null ? EMPTY_FORM : formValuesOf(start),
     // Handled below: the built-in version goes by registration order, which
     // puts fields that appeared later (the interval) last.
     shouldFocusError: false,
