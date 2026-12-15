@@ -96,7 +96,7 @@ describe("reading a reminder", () => {
 
     expect(inPanel.getByText("尚未設定")).toBeInTheDocument();
     expect(inPanel.getByText("週期未設定")).toBeInTheDocument();
-    expect(inPanel.getByText("沿用全域（目前 1 週）")).toBeInTheDocument();
+    expect(inPanel.getByText("提前提醒").nextSibling).toHaveTextContent("1 週");
     expect(inPanel.queryByText("分類")).not.toBeInTheDocument();
     expect(inPanel.queryByText("備註")).not.toBeInTheDocument();
   });

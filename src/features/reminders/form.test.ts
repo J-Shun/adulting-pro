@@ -48,7 +48,7 @@ describe("reminderFormSchemaFor", () => {
       intervalValue: null,
       intervalUnit: null,
       nextDueDate: null,
-      leadDays: null,
+      leadDays: 7,
       emailEnabled: true,
     });
   });
@@ -84,12 +84,12 @@ describe("reminderFormSchemaFor", () => {
     ).toBe(12);
   });
 
-  it("keeps 當天 (0) apart from the default", () => {
+  it("starts a new reminder at 1 week and keeps 當天 (0)", () => {
     const parse = (leadDays: string) =>
       schema.parse({ ...EMPTY_FORM, title: "報稅", leadDays }).leadDays;
 
+    expect(parse(EMPTY_FORM.leadDays)).toBe(7);
     expect(parse("0")).toBe(0);
-    expect(parse("")).toBeNull();
   });
 
   it.each(["abc", "1.5"])("rejects the interval %s", (intervalValue) => {

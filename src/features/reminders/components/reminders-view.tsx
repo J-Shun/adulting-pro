@@ -454,7 +454,6 @@ export function RemindersView({
         walkthrough={
           walkthrough.step && { ...walkthrough.step, onSkip: walkthrough.next }
         }
-        leadDaysDefault={leadDaysDefault}
         categories={categories}
         onClose={() => {
           stopWalkthrough();

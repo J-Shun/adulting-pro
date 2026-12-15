@@ -19,7 +19,7 @@ export function reminderDto(overrides: Partial<ReminderDto> = {}): ReminderDto {
     intervalUnit: "month",
     nextDueDate: "2026-05-01",
     anchorDay: 1,
-    leadDays: null,
+    leadDays: 7,
     emailEnabled: true,
     lifecycle: "active",
     createdAt: "2026-01-01T00:00:00.000Z",

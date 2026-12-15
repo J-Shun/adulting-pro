@@ -50,9 +50,12 @@ export const INTERVAL_UNIT_LABELS: Record<IntervalUnit, string> = {
 
 /**
  * The lead-day choices (PRD 5.1): same day, 1 week, 2 weeks, 1 month,
- * 2, 3 and 6 months, 1 year. Null on an item means the user's default.
+ * 2, 3 and 6 months, 1 year. Every reminder stores one of them.
  */
 export const LEAD_DAYS_OPTIONS = [0, 7, 14, 30, 60, 90, 180, 365] as const;
+
+/** The lead days of a new reminder made by hand: 1 week (US-04-AC4). */
+export const DEFAULT_LEAD_DAYS = 7;
 
 export const TITLE_MAX = 100;
 export const CATEGORY_MAX = 50;
@@ -95,9 +98,7 @@ const reminderFields = {
   intervalValue: z.int({ error: "週期必須是整數" }).nullable(),
   intervalUnit: z.enum(INTERVAL_UNITS).nullable(),
   nextDueDate: calendarDaySchema.nullable(),
-  leadDays: z
-    .literal(LEAD_DAYS_OPTIONS, { error: "請從選項中選擇提前天數" })
-    .nullable(),
+  leadDays: z.literal(LEAD_DAYS_OPTIONS, { error: "請從選項中選擇提前天數" }),
   emailEnabled: z.boolean(),
 };
 
@@ -207,7 +208,7 @@ export const createReminderSchema = z
       intervalValue: input.intervalValue ?? null,
       intervalUnit: input.intervalUnit ?? null,
       nextDueDate: input.nextDueDate ?? null,
-      leadDays: input.leadDays ?? null,
+      leadDays: input.leadDays ?? DEFAULT_LEAD_DAYS,
       emailEnabled: input.emailEnabled ?? true,
     };
   })

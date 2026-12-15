@@ -24,7 +24,7 @@ import {
   usesLastCompleted,
   type ReminderFormValues,
 } from "../form";
-import { LEAD_DAYS_LABELS, leadDaysLabel } from "../labels";
+import { LEAD_DAYS_LABELS } from "../labels";
 import {
   INTERVAL_MAX,
   INTERVAL_UNIT_LABELS,
@@ -94,7 +94,6 @@ export interface ReminderFormProps {
   item: ReminderDto | null;
   /** For a new one: values to start with, such as a template's. */
   prefill?: ReminderValues | null;
-  leadDaysDefault: number;
   /** Categories already in use, offered as suggestions. */
   categories: string[];
   /** Rejects with an ApiClientError, which the form shows. */
@@ -109,7 +108,6 @@ export interface ReminderFormProps {
 export function ReminderForm({
   item,
   prefill = null,
-  leadDaysDefault,
   categories,
   onSave,
   onCancel,
@@ -330,9 +328,6 @@ export function ReminderForm({
                 {...register("leadDays")}
                 className="w-full"
               >
-                <NativeSelectOption value="">
-                  沿用全域（目前 {leadDaysLabel(leadDaysDefault)}）
-                </NativeSelectOption>
                 {LEAD_DAYS_OPTIONS.map((days) => (
                   <NativeSelectOption key={days} value={days}>
                     {LEAD_DAYS_LABELS[days]}

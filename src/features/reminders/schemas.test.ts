@@ -37,7 +37,7 @@ const recurring: ReminderValues = {
   intervalValue: 1,
   intervalUnit: "month",
   nextDueDate: "2026-03-01",
-  leadDays: null,
+  leadDays: 7,
   emailEnabled: true,
 };
 
@@ -52,7 +52,7 @@ describe("createReminderSchema", () => {
       intervalValue: null,
       intervalUnit: null,
       nextDueDate: null,
-      leadDays: null,
+      leadDays: 7,
       emailEnabled: true,
     });
   });
@@ -186,13 +186,13 @@ describe("reminderValuesSchema rules", () => {
     ]);
   });
 
-  it("accepts only the listed lead days, or null", () => {
-    for (const leadDays of [...LEAD_DAYS_OPTIONS, null]) {
+  it("accepts only the listed lead days", () => {
+    for (const leadDays of LEAD_DAYS_OPTIONS) {
       expect(
         reminderValuesSchema.safeParse({ ...recurring, leadDays }).success,
       ).toBe(true);
     }
-    for (const leadDays of [1, 8, -7, 366]) {
+    for (const leadDays of [1, 8, -7, 366, null]) {
       expect(
         reminderValuesSchema.safeParse({ ...recurring, leadDays }).success,
       ).toBe(false);
@@ -213,6 +213,12 @@ describe("updateReminderSchema", () => {
     expect(
       updateReminderSchema.safeParse({ lifecycle: "active" }).success,
     ).toBe(false);
+  });
+
+  it("refuses null lead days instead of reading them as a default", () => {
+    expect(
+      issuesOf(updateReminderSchema.safeParse({ leadDays: null })),
+    ).toEqual({ leadDays: ["請從選項中選擇提前天數"] });
   });
 });
 

@@ -13,10 +13,17 @@ import type {
   ReminderResponse,
 } from "@/features/reminders/types";
 import { addDays, evaluateNode } from "@/lib/date";
-import { apiRequest, bodyOf, errorOf } from "@/test/api/test-requests";
+import {
+  apiRequest,
+  bodyOf,
+  errorOf,
+  routeContext,
+} from "@/test/api/test-requests";
 import { signInAsNewUser, signOut } from "@/test/api/test-session";
 import { freezeToday, TODAY } from "@/test/api/test-today";
+import { storedItem } from "@/test/db/test-reminders";
 
+import { PATCH } from "./[id]/route";
 import { GET, POST } from "./route";
 
 vi.mock("@/lib/session", () => import("@/test/api/test-session"));
@@ -104,8 +111,8 @@ describe("POST /api/reminders", () => {
     }
   });
 
-  it("US-04-AC4 offers the listed lead days and falls back to the user's default", async () => {
-    await signInAsNewUser({ leadDaysDefault: 14 });
+  it("US-04-AC4 offers the listed lead days, 1 week by default, kept per reminder", async () => {
+    await signInAsNewUser();
 
     for (const leadDays of LEAD_DAYS_OPTIONS) {
       expect((await createItem({ title: "提前", leadDays })).leadDays).toBe(
@@ -115,20 +122,35 @@ describe("POST /api/reminders", () => {
     const invalid = await create({ title: "提前", leadDays: 3 });
     expect(invalid.status).toBe(422);
     expect((await errorOf(invalid)).fieldErrors).toHaveProperty("leadDays");
+    // Null used to mean "the user's default", which no longer exists.
+    const missing = await create({ title: "提前", leadDays: null });
+    expect(missing.status).toBe(422);
+    expect((await errorOf(missing)).fieldErrors).toHaveProperty("leadDays");
 
-    // No lead days of its own: due in 10 days is "due soon" under the
-    // user's 14, and in 15 days is "normal".
-    const inTen = await createItem({
-      title: "沿用",
-      nextDueDate: addDays(TODAY, 10),
+    // Left out: 1 week, so due in 7 days is "due soon" and in 8 "normal".
+    const inSeven = await createItem({
+      title: "預設",
+      nextDueDate: addDays(TODAY, 7),
     });
-    const inFifteen = await createItem({
-      title: "沿用",
-      nextDueDate: addDays(TODAY, 15),
+    const inEight = await createItem({
+      title: "預設",
+      nextDueDate: addDays(TODAY, 8),
     });
-    expect(inTen.leadDays).toBeNull();
-    expect(inTen.status).toEqual({ status: "due_soon", daysLeft: 10 });
-    expect(inFifteen.status).toEqual({ status: "normal", daysLeft: 15 });
+    expect(inSeven.leadDays).toBe(7);
+    expect(inSeven.status).toEqual({ status: "due_soon", daysLeft: 7 });
+    expect(inEight.status).toEqual({ status: "normal", daysLeft: 8 });
+
+    // Changing one reminder leaves the others as they were.
+    const edit = await PATCH(
+      apiRequest(`/api/reminders/${inSeven.id}`, {
+        method: "PATCH",
+        body: { leadDays: 30 },
+      }),
+      routeContext({ id: inSeven.id }),
+    );
+    expect(edit.status).toBe(200);
+    expect((await storedItem(inSeven.id))?.leadDays).toBe(30);
+    expect((await storedItem(inEight.id))?.leadDays).toBe(7);
   });
 
   it("US-14-AC1 sets an insurance premium every N months or every N years", async () => {
