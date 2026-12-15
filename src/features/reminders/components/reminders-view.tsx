@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { LayoutTemplateIcon, PlusIcon } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
+import { useToast } from "@/components/toaster";
 import { Button } from "@/components/ui/button";
 import { markWelcomeSeen } from "@/features/account/api";
 import {
@@ -28,8 +29,6 @@ import type { ReminderDto } from "../types";
 import { useCompleteReminder } from "../use-complete-reminder";
 import { useListFocus } from "../use-list-focus";
 import { useSetupWalkthrough } from "../use-setup-walkthrough";
-import { stillNeedingSetup } from "../walkthrough";
-import { type BatchResult, BatchResultBanner } from "./batch-result-banner";
 import { ReminderDetails } from "./reminder-details";
 import { ReminderDrawer } from "./reminder-drawer";
 import { ReminderFilterBar } from "./reminder-filter-bar";
@@ -59,8 +58,6 @@ export function RemindersView({
     session: number;
     entry: TemplatesEntry;
   }>({ open: false, session: 0, entry: "choose" });
-  // What the last batch from templates created, for the result banner.
-  const [batchResult, setBatchResult] = useState<BatchResult | null>(null);
   const [details, setDetails] = useState<{
     open: boolean;
     item: ReminderDto | null;
@@ -71,14 +68,13 @@ export function RemindersView({
   const containerRef = useRef<HTMLDivElement>(null);
   const openerRef = useRef<HTMLElement>(null);
   const newButtonRef = useRef<HTMLButtonElement>(null);
-  const batchResultRef = useRef<HTMLParagraphElement>(null);
+  // The 待設定 section's "逐項設定", where a batch leaves the focus.
+  const setupButtonRef = useRef<HTMLButtonElement>(null);
   // Where the focus goes once the templates dialog is gone.
-  const afterTemplatesRef = useRef<"opener" | "result" | "drawer">("opener");
-  // How many still need setting up after a full round of 逐項設定.
-  const [roundResult, setRoundResult] = useState<number | null>(null);
-  const roundResultRef = useRef<HTMLParagraphElement>(null);
+  const afterTemplatesRef = useRef<"opener" | "setup" | "drawer">("opener");
   // Where the focus goes once the drawer is gone.
-  const afterDrawerRef = useRef<"opener" | "round">("opener");
+  const afterDrawerRef = useRef<"opener" | "walkthrough">("opener");
+  const toast = useToast();
 
   const { stop: stopWalkthrough, ...walkthrough } = useSetupWalkthrough({
     show: (item) =>
@@ -89,25 +85,30 @@ export function RemindersView({
         prefill: null,
       })),
     finish: (remaining) => {
-      setRoundResult(remaining);
-      afterDrawerRef.current = "round";
-      closeDrawer();
+      toast({
+        type: "success",
+        title:
+          remaining === 0
+            ? "待設定的項目都補完了"
+            : `還有 ${remaining} 項待設定`,
+      });
+      // With the drawer open, onReturnFocus does this once it is gone.
+      if (drawer.open) closeDrawer();
+      else returnFocusFromWalkthrough();
     },
   });
 
-  // The round is over. With the drawer open, onReturnFocus does this once
-  // it is gone; this covers a round with nothing left to open, all set up
-  // elsewhere meanwhile.
-  useEffect(() => {
-    if (roundResult !== null && !drawer.open) roundResultRef.current?.focus();
-  }, [roundResult, drawer.open]);
-
-  function startWalkthrough(opener: HTMLElement) {
+  function startWalkthrough(opener: HTMLElement | null) {
     openerRef.current = opener;
-    afterDrawerRef.current = "opener";
+    afterDrawerRef.current = "walkthrough";
     setHiddenSave(null);
-    setRoundResult(null);
     walkthrough.start();
+  }
+
+  // Back to the "逐項設定" pressed, unless it is gone with the section.
+  function returnFocusFromWalkthrough() {
+    const opener = openerRef.current;
+    (opener?.isConnected ? opener : newButtonRef.current)?.focus();
   }
 
   const focus = useListFocus(containerRef, newButtonRef, items);
@@ -124,9 +125,6 @@ export function RemindersView({
       setDrawer((current) => ({ ...current, open: false }));
       setDetails((current) => ({ ...current, open: false }));
       setTemplates((current) => ({ ...current, open: false }));
-      // The banner is about what just happened, not about coming back.
-      setBatchResult(null);
-      setRoundResult(null);
       stopWalkthrough();
     },
     [stopWalkthrough],
@@ -140,8 +138,6 @@ export function RemindersView({
     if (opener) openerRef.current = opener;
     afterDrawerRef.current = "opener";
     setHiddenSave(null);
-    setBatchResult(null);
-    setRoundResult(null);
     setDrawer(({ session }) => ({
       open: true,
       session: session + 1,
@@ -154,8 +150,6 @@ export function RemindersView({
     openerRef.current = opener;
     afterTemplatesRef.current = "opener";
     setHiddenSave(null);
-    setBatchResult(null);
-    setRoundResult(null);
     setTemplates(({ session }) => ({
       open: true,
       session: session + 1,
@@ -187,15 +181,26 @@ export function RemindersView({
     openDrawer(null, null, templateToReminder(template, todayInTaipei()));
   }
 
+  /** What a batch created, as a toast (UI spec 4.1). */
   function showBatchResult(created: ReminderDto[]) {
-    afterTemplatesRef.current = "result";
+    const needed = created.filter(
+      ({ status }) => status.status === "needs_setup",
+    ).length;
+    // Ready to start setting up from the keyboard; the toast is read out.
+    afterTemplatesRef.current = needed > 0 ? "setup" : "opener";
     closeTemplates();
-    setBatchResult({
-      created: created.length,
-      needingSetupIds: created
-        .filter(({ status }) => status.status === "needs_setup")
-        .map(({ id }) => id),
-    });
+    toast(
+      needed > 0
+        ? {
+            type: "success",
+            title: `已建立 ${created.length} 項，其中 ${needed} 項還需要設定`,
+            action: {
+              label: "逐項設定",
+              onClick: () => startWalkthrough(setupButtonRef.current),
+            },
+          }
+        : { type: "success", title: `已建立 ${created.length} 項，都已設定好` },
+    );
   }
 
   function returnFocusFromTemplates() {
@@ -203,8 +208,8 @@ export function RemindersView({
       case "drawer":
         // The drawer has taken the focus.
         return;
-      case "result":
-        batchResultRef.current?.focus();
+      case "setup":
+        (setupButtonRef.current ?? newButtonRef.current)?.focus();
         return;
       case "opener": {
         const opener = openerRef.current;
@@ -228,8 +233,6 @@ export function RemindersView({
 
   function changeFilters(next: typeof filters) {
     setHiddenSave(null);
-    setBatchResult(null);
-    setRoundResult(null);
     setFilters(next);
   }
 
@@ -286,36 +289,6 @@ export function RemindersView({
       )}
       {/* Always present, so screen readers announce text added later. */}
       <div role="status" className="empty:hidden">
-        {batchResult !== null && (
-          <BatchResultBanner
-            result={batchResult}
-            remaining={stillNeedingSetup(batchResult.needingSetupIds, items)}
-            messageRef={batchResultRef}
-            action={
-              <Button
-                variant="outline"
-                onClick={(event) => startWalkthrough(event.currentTarget)}
-              >
-                逐項設定
-              </Button>
-            }
-            onDismiss={() => {
-              setBatchResult(null);
-              newButtonRef.current?.focus();
-            }}
-          />
-        )}
-        {roundResult !== null && (
-          <p
-            ref={roundResultRef}
-            tabIndex={-1}
-            className="rounded-xl border bg-muted p-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-          >
-            {roundResult === 0
-              ? "待設定的項目都補完了。"
-              : `還有 ${roundResult} 項待設定。`}
-          </p>
-        )}
         {hiddenSave !== null && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-muted p-4">
             <p className="wrap-anywhere">
@@ -398,6 +371,7 @@ export function RemindersView({
                 </h2>
                 {group.status === "needs_setup" && (
                   <Button
+                    ref={setupButtonRef}
                     variant="outline"
                     onClick={(event) => startWalkthrough(event.currentTarget)}
                   >
@@ -472,9 +446,9 @@ export function RemindersView({
           setHiddenSave(matchesFilters(saved, filters) ? null : saved);
         }}
         onReturnFocus={() => {
-          if (afterDrawerRef.current === "round") {
+          if (afterDrawerRef.current === "walkthrough") {
             afterDrawerRef.current = "opener";
-            roundResultRef.current?.focus();
+            returnFocusFromWalkthrough();
             return;
           }
           const opener = openerRef.current;

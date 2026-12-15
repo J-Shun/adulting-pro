@@ -31,15 +31,6 @@ export function nextStop(
   return null;
 }
 
-/** How many of `ids` still need setting up; deleted ones do not count. */
-export function stillNeedingSetup(
-  ids: readonly string[],
-  items: ReminderDto[],
-): number {
-  const wanted = new Set(ids);
-  return items.filter((item) => wanted.has(item.id) && needsSetup(item)).length;
-}
-
 /** How many items need setting up in all. */
 export function needingSetup(items: ReminderDto[]): number {
   return items.filter(needsSetup).length;

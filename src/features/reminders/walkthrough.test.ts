@@ -3,12 +3,7 @@ import { describe, expect, it } from "vitest";
 import { reminderDto } from "@/test/api/test-reminder-dto";
 
 import type { ReminderDto } from "./types";
-import {
-  needingSetup,
-  nextStop,
-  stillNeedingSetup,
-  walkthroughIds,
-} from "./walkthrough";
+import { needingSetup, nextStop, walkthroughIds } from "./walkthrough";
 
 function toSetUp(title: string, nextDueDate: string | null = null) {
   return reminderDto({
@@ -74,12 +69,10 @@ describe("nextStop", () => {
   });
 });
 
-describe("counting what is left", () => {
-  it("counts only the given items still needing setup", () => {
-    const [a, b, c] = [toSetUp("A"), toSetUp("B"), toSetUp("C")];
-    const older = toSetUp("之前的");
+describe("needingSetup", () => {
+  it("counts every item still needing setup", () => {
+    const [a, b, older] = [toSetUp("A"), toSetUp("B"), toSetUp("之前的")];
 
-    expect(stillNeedingSetup([a.id, b.id, c.id], [a, setUp(b), older])).toBe(1);
-    expect(needingSetup([a, setUp(b), older])).toBe(2);
+    expect(needingSetup([a, setUp(b), older, reminderDto()])).toBe(2);
   });
 });
