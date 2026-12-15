@@ -5,13 +5,14 @@ import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
 import { db } from "@/db";
-import { maintenanceItems, user } from "@/db/schema";
+import { maintenanceItems, user, vaultEntries } from "@/db/schema";
 import { addDays, computeStatus } from "@/lib/date";
 import { fakeSender, fakeSleep } from "@/test/digest/fake-sender";
 import { storedDigests } from "@/test/db/test-digests";
 import { itemOf } from "@/test/db/test-reminders";
 import { createTestUser } from "@/test/db/test-users";
 
+import { renderDigestEmail } from "./email";
 import {
   MAX_SEND_ATTEMPTS,
   RETRY_DELAYS_MS,
@@ -538,6 +539,55 @@ describe("runDigest", () => {
       expect(nodesOfLate).toEqual([
         { itemId: late.id, dueDate: DAY2, node: "overdue_1" },
       ]);
+    });
+
+    it("US-15-AC6 the email contains no Life Vault content and no reminder notes", async () => {
+      const { sender, sentTo } = fakeSender();
+      const owner = await createTestUser();
+      await db.insert(vaultEntries).values({
+        userId: owner.id,
+        category: "landlord",
+        title: "房東王先生",
+        contactName: "王大明",
+        phone: "0912-345-678",
+        email: "landlord@example.test",
+        location: "租約放在書桌抽屜",
+        note: "Vault 備註：押金兩個月",
+        isSensitive: true,
+      });
+      await itemOf(owner, {
+        title: "繳房租",
+        nextDueDate: DAY2,
+        note: "提醒備註：轉帳帳號 012-3456",
+      });
+      await itemOf(owner, {
+        title: "換濾網",
+        nextDueDate: addDays(DAY2, 2),
+        note: "提醒備註：型號 F-123",
+      });
+
+      await runDigest({ now: morningOf(DAY2), sender });
+
+      const [sent] = sentTo(owner.email);
+      const { subject, html, text } = await renderDigestEmail(
+        sent!.message,
+        "https://adulting.example.test",
+      );
+      const email = [subject, html, text].join("\n");
+      expect(email).toContain("繳房租");
+      expect(email).toContain("換濾網");
+      for (const secret of [
+        "房東王先生",
+        "王大明",
+        "0912-345-678",
+        "landlord@example.test",
+        "租約放在書桌抽屜",
+        "押金",
+        "轉帳帳號",
+        "型號 F-123",
+      ]) {
+        expect(email).not.toContain(secret);
+      }
     });
   });
 
