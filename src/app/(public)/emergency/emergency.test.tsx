@@ -124,11 +124,16 @@ describe("the emergency handbooks", () => {
       "測試地區",
       "2026/01/15（四）",
       "v2",
-      "example.com",
+      "測試來源甲測試來源乙",
     ]);
-    expect(screen.getByRole("link", { name: "example.com" })).toHaveAttribute(
+    // Every source, each a link named after it.
+    expect(screen.getByRole("link", { name: "測試來源甲" })).toHaveAttribute(
       "href",
       "https://example.com/test-source",
+    );
+    expect(screen.getByRole("link", { name: "測試來源乙" })).toHaveAttribute(
+      "href",
+      "https://example.com/test-source-two",
     );
   });
 

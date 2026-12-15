@@ -24,7 +24,7 @@ export function HandbookArticle({ handbook }: { handbook: Handbook }) {
         <h1 className="text-3xl font-semibold tracking-tight">
           {handbook.title}
         </h1>
-        <HandbookFacts handbook={handbook} withSource />
+        <HandbookFacts handbook={handbook} withSources />
       </div>
 
       {handbook.intro.map((paragraph, index) => (

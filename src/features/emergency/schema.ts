@@ -13,18 +13,35 @@ const positiveInt = z
   .regex(/^[1-9]\d*$/, { error: "Use a whole number from 1 up" })
   .transform(Number);
 
+const SOURCE_PATTERN = /^(\S.*?)\s+(https:\/\/\S+)$/;
+
+/** "名稱 https://…": what the reader sees, then the link. */
+const sourceSchema = z
+  .string()
+  .regex(SOURCE_PATTERN, { error: "Write a source as: 名稱 https://…" })
+  .transform((value) => {
+    const [, name, url] = SOURCE_PATTERN.exec(value) as unknown as string[];
+    return { name, url };
+  })
+  .pipe(z.object({ name: text, url: z.url({ protocol: /^https$/ }) }));
+
 /** The frontmatter of a handbook (PRD 8), keys as written in the file. */
 export const frontmatterSchema = z.strictObject({
   // Goes up by one whenever the steps change.
   version: positiveInt,
   region: text,
-  source_url: z.url({ protocol: /^https$/ }),
+  // Every source the steps rely on, most important first.
+  sources: z
+    .array(sourceSchema, { error: 'Write sources as a "sources:" list' })
+    .min(1, { error: "List at least one source" }),
   verified_at: calendarDaySchema.refine((day) => day <= todayInTaipei(), {
     error: "The verification date is in the future",
   }),
   // Place on the handbook list, from 1.
   order: positiveInt,
 });
+
+export type Source = { name: string; url: string };
 
 /** A run of text, bold when it is a key point. */
 export type TextPart = { text: string; strong: boolean };
@@ -43,7 +60,7 @@ export type Handbook = {
   steps: Step[];
   version: number;
   region: string;
-  sourceUrl: string;
+  sources: Source[];
   verifiedAt: string;
   order: number;
 };

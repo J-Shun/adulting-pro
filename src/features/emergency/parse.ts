@@ -69,34 +69,40 @@ function parseFrontmatter(lines: string[]) {
   const end = lines.indexOf("---", 1);
   if (end === -1) fail(1, 'Close the frontmatter with a "---" line');
 
-  const values: Record<string, string> = {};
+  // "key: value", or "key:" followed by "  - item" lines for a list.
+  const values: Record<string, string | string[]> = {};
+  // Where each key, and each list item ("sources.0"), was written.
   const lineOf: Record<string, number> = {};
+  let list: string[] | undefined;
   for (let i = 1; i < end; i++) {
     const line = lines[i]!;
     if (line.trim() === "") continue;
-    const match = /^([a-z_]+): (.+)$/.exec(line);
+    const item = /^ {2}- (.+)$/.exec(line);
+    if (item) {
+      if (!list) fail(i + 1, 'A "  - " item must follow a "key:" line');
+      lineOf[`${Object.keys(values).at(-1)}.${list.length}`] = i + 1;
+      list.push(item[1]!.trim());
+      continue;
+    }
+    const match = /^([a-z_]+):(?: (.+))?$/.exec(line);
     if (!match) fail(i + 1, 'Write frontmatter as "key: value"');
-    const [, key, value] = match as unknown as [string, string, string];
+    const [, key, value] = match as unknown as [string, string, string?];
     if (key in values) fail(i + 1, `"${key}" is written twice`);
-    values[key] = value.trim();
+    list = value === undefined ? [] : undefined;
+    values[key] = list ?? value!.trim();
     lineOf[key] = i + 1;
   }
 
   const result = frontmatterSchema.safeParse(values);
   if (!result.success) {
-    const key = result.error.issues[0]?.path[0];
-    const line = typeof key === "string" ? (lineOf[key] ?? 1) : 1;
+    const [key, index] = result.error.issues[0]?.path ?? [];
+    const line =
+      lineOf[`${String(key)}.${String(index)}`] ?? lineOf[String(key)] ?? 1;
     fail(line, z.prettifyError(result.error));
   }
-  const { version, region, source_url, verified_at, order } = result.data;
+  const { version, region, sources, verified_at, order } = result.data;
   return {
-    meta: {
-      version,
-      region,
-      sourceUrl: source_url,
-      verifiedAt: verified_at,
-      order,
-    },
+    meta: { version, region, sources, verifiedAt: verified_at, order },
     bodyStart: end + 1,
   };
 }

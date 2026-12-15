@@ -51,7 +51,7 @@ src/
   lib/digest/          節點判定、信件組裝、寄送與重試
   db/                  Drizzle schema、migrations、seed
   content/
-    emergency/*.md     手冊（frontmatter：version、region、source_url、verified_at）
+    emergency/*.md     手冊（frontmatter：version、region、sources、verified_at、order）
     templates/*.json   模板（預填欄位、依據、來源、查證日期）
     packs/*.json       模板包（題目、出現條件、預設勾選；MVP 只有 starter）
 emails/                React Email 模板

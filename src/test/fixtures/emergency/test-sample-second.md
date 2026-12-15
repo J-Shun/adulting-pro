@@ -1,7 +1,8 @@
 ---
 version: 1
 region: 另一個測試地區
-source_url: https://example.com/another-test-source
+sources:
+  - 另一個測試來源 https://example.com/another-test-source
 verified_at: 2025-12-31
 order: 2
 ---
