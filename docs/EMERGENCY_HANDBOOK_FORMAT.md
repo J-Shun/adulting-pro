@@ -1,6 +1,6 @@
 # 緊急手冊撰寫格式
 
-正式手冊放在 `src/content/emergency/*.md`，一篇一個檔案。內容必須由開發者查證後撰寫，不得由 AI 生成或覆寫（PRD 第 8 節）。
+正式手冊放在 `src/content/emergency/*.md`，一篇一個檔案。可由 AI 依官方來源整理草稿，但每個動作都要在 `docs/EMERGENCY_HANDBOOK_SOURCES.md` 對應到官方原文，並由開發者逐句核對後才可合併（PRD 第 8 節）。
 
 格式刻意只用 Markdown 的一小部分。寫錯時 `pnpm test` 與 `pnpm build` 會失敗，並指出檔名與行號（解析規則在 `src/features/emergency/parse.ts`）。
 
