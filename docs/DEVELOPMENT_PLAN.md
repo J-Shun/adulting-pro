@@ -90,7 +90,7 @@ e2e/                   Playwright
 **digests**
 - `id`、`user_id`
 - `digest_date` date
-- `status` enum `pending | accepted | failed`
+- `status` enum `pending | accepted | failed | skipped`（`skipped`：寄送當下今日區塊的節點都已過時，或使用者已暫停全部 Email，不寄信；節點紀錄保留）
 - `attempts` int、`provider_message_id`、`last_error`
 - UNIQUE `(user_id, digest_date)`
 
@@ -126,6 +126,10 @@ e2e/                   Playwright
    - 每次執行先 upsert `digests`（唯一鍵保證冪等），再 insert `digest_nodes`（`ON CONFLICT DO NOTHING`），只有新插入的節點才進信件。
    - 寄送前再次檢查 `user.status`。
    - Resend 呼叫時帶 idempotency key（`digest:{user_id}:{date}`）。
+   - 信件內容在寄送當下組成（`emails/` 的 React Email 模板先 render 成 html＋text，再交給 Resend），不把信件內容存進 DB。寄送前拿掉過時的節點：項目不是 `active`、`next_due_date` ≠ 節點的 `due_date`，或已關閉該項 Email。全部拿掉或使用者已暫停全部 Email 時標記 `skipped`。
+   - 單次執行內每封最多嘗試 3 次（短暫退避）。只重試短暫錯誤：429 `rate_limit_exceeded`、5xx、409 `concurrent_idempotent_requests`、網路錯誤。
+   - Resend 回覆 409 `invalid_idempotent_request`（同一把 key、內容不同）時視為已送出（`provider_message_id` 為 null）：內容每次嘗試都重新組成，此錯誤代表先前某次嘗試已被接受。
+   - 環境變數：`RESEND_API_KEY`、`EMAIL_FROM`、`APP_URL`（信中站內連結的網址）。任一未設定時不寄信，摘要維持 `pending`。
 4. **Service Worker**：`/api/**` 一律 network-only；手冊 cache 名稱帶內容版本（`emergency-v{hash}`），整批下載成功後才刪除舊 cache。
 5. **帳號刪除**：
    - 確認重新驗證時間在 5 分鐘內 → `status = deleting` → 單一交易刪除 `user`（cascade）。

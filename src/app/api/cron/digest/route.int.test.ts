@@ -14,8 +14,7 @@ const fake = vi.hoisted(() => ({
   current: undefined as ReturnType<typeof fakeSender> | undefined,
 }));
 
-vi.mock("@/lib/digest/sender", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/digest/sender")>()),
+vi.mock("@/lib/digest/resend-sender", () => ({
   getDigestSender: () => fake.current!.sender,
 }));
 
@@ -72,6 +71,7 @@ describe("GET /api/cron/digest", () => {
       sent: expect.any(Number),
       failed: expect.any(Number),
       skipped: expect.any(Number),
+      held: expect.any(Number),
     });
     expect(fake.current!.sentTo(owner.email)).toHaveLength(1);
   });

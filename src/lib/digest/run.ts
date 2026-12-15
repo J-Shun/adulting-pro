@@ -4,11 +4,14 @@
 //      digest and its digest_nodes in one transaction. A digest that already
 //      exists is left as it is, so its content never changes after it is
 //      created and a rerun records nothing new.
-//   2. send: every digest of today still pending goes to the sender, after
-//      checking again that the account is not being deleted and email is not
-//      paused. Accepted digests are never sent again; a failed send stays
-//      pending, so a later run (or the retry job) sends the same digest with
-//      the same idempotency key.
+//   2. send: every digest of today still pending is built into an email
+//      right before it is sent, from the items as they are now. Nodes whose
+//      item was dealt with since (completed, rescheduled, disabled, email
+//      turned off, deleted) are left out. When nothing is left, or the user
+//      paused all email, the digest is marked skipped and never sent; an
+//      account being deleted is left alone. Accepted and skipped digests are
+//      never sent again; a failed send stays pending, so a later run (or the
+//      retry job) sends the digest again with the same idempotency key.
 //
 // Safe to run again the same day: the UNIQUE keys on digests
 // (user_id, digest_date) and digest_nodes (item_id, due_date, node) make
@@ -34,9 +37,11 @@ import {
 } from "./plan";
 import {
   digestIdempotencyKey,
+  isRetryable,
   type DigestMessage,
   type DigestMessageItem,
   type DigestSender,
+  type SendOptions,
 } from "./sender";
 
 /** The last day a node can fire after the due date: overdue_8 (d = −8). */
@@ -44,6 +49,22 @@ const LAST_OVERDUE_NODE = 8;
 
 /** How much of a provider error is kept in digests.last_error. */
 const MAX_ERROR_LENGTH = 500;
+
+/** Attempts at one digest within one run (PRD 7). */
+export const MAX_SEND_ATTEMPTS = 3;
+
+/**
+ * The wait before the 2nd and 3rd attempt. Short, so a run with many users
+ * stays well within the function's time limit; the retry job covers longer
+ * outages.
+ */
+export const RETRY_DELAYS_MS = [500, 1500] as const;
+
+/** Waits `ms` milliseconds. Tests pass one that does not wait. */
+export type Sleep = (ms: number) => Promise<void>;
+
+const sleepFor: Sleep = (ms) =>
+  new Promise((resolve) => setTimeout(resolve, ms));
 
 export interface RecordResult {
   digestsCreated: number;
@@ -57,8 +78,10 @@ export interface SendResult {
   sent: number;
   /** Digests whose send failed in this run; they stay pending. */
   failed: number;
-  /** Pending digests not sent: account being deleted or email paused. */
+  /** Digests marked skipped: nothing left to tell, or email paused. */
   skipped: number;
+  /** Pending digests left alone because the account is being deleted. */
+  held: number;
 }
 
 export type DigestRunResult = { date: CalendarDay } & RecordResult & SendResult;
@@ -67,13 +90,15 @@ export type DigestRunResult = { date: CalendarDay } & RecordResult & SendResult;
 export async function runDigest({
   now = new Date(),
   sender,
+  sleep,
 }: {
   now?: Date;
   sender: DigestSender;
+  sleep?: Sleep;
 }): Promise<DigestRunResult> {
   const today = todayInTaipei(now);
   const recorded = await recordDigests(today);
-  const sent = await sendPendingDigests(today, sender);
+  const sent = await sendPendingDigests(today, sender, sleep);
   return { date: today, ...recorded, ...sent };
 }
 
@@ -201,45 +226,67 @@ async function recordUserDigest(
 // 2. Send
 // ---------------------------------------------------------------------------
 
-/** Sends every pending digest of `today` through `sender`. */
+/**
+ * Sends every pending digest of `today` through `sender`, trying each up
+ * to MAX_SEND_ATTEMPTS times while the failure is worth retrying.
+ */
 export async function sendPendingDigests(
   today: CalendarDay,
   sender: DigestSender,
+  sleep: Sleep = sleepFor,
 ): Promise<SendResult> {
   const pending = await db
     .select({ id: digests.id, userId: digests.userId })
     .from(digests)
     .where(and(eq(digests.digestDate, today), eq(digests.status, "pending")));
 
-  const result: SendResult = { sent: 0, failed: 0, skipped: 0 };
+  const result: SendResult = { sent: 0, failed: 0, skipped: 0, held: 0 };
   for (const digest of pending) {
-    // Built right before sending, so an account deleted or email paused
-    // since the digest was recorded is caught here.
-    const message = await buildMessage(digest.id, digest.userId, today);
-    if (!message) {
+    // Built right before sending, so whatever changed since the digest was
+    // recorded (account, email settings, the items) is caught here.
+    const built = await buildMessage(digest.id, digest.userId, today);
+    if (built.kind === "hold") {
+      result.held += 1;
+      continue;
+    }
+    if (built.kind === "skip") {
+      await db
+        .update(digests)
+        .set({ status: "skipped" })
+        .where(eq(digests.id, digest.id));
       result.skipped += 1;
       continue;
     }
+    const { message } = built;
 
-    try {
-      const { providerMessageId } = await sender.send(message, {
-        idempotencyKey: digestIdempotencyKey(digest.userId, today),
-      });
+    const outcome = await sendWithRetries(
+      sender,
+      message,
+      { idempotencyKey: digestIdempotencyKey(digest.userId, today) },
+      sleep,
+    );
+    if (outcome.ok) {
       await db
         .update(digests)
         .set({
           status: "accepted",
-          attempts: sqlIncrement(),
-          providerMessageId,
+          attempts: sqlIncrement(outcome.attempts),
+          providerMessageId: outcome.providerMessageId,
           lastError: null,
         })
         .where(eq(digests.id, digest.id));
       result.sent += 1;
-    } catch (error) {
-      console.error(`digest: sending failed for digest ${digest.id}`, error);
+    } else {
+      console.error(
+        `digest: sending failed for digest ${digest.id}`,
+        outcome.error,
+      );
       await db
         .update(digests)
-        .set({ attempts: sqlIncrement(), lastError: errorText(error) })
+        .set({
+          attempts: sqlIncrement(outcome.attempts),
+          lastError: errorText(outcome.error),
+        })
         .where(eq(digests.id, digest.id));
       result.failed += 1;
     }
@@ -247,16 +294,52 @@ export async function sendPendingDigests(
   return result;
 }
 
+type SendOutcome = { attempts: number } & (
+  { ok: true; providerMessageId: string | null } | { ok: false; error: unknown }
+);
+
 /**
- * The email for one digest, or null when it must not be sent: the account
- * is being deleted, the user paused all email, or every item in it has
- * since been deleted.
+ * Sends one digest, trying again after a short wait while the failure is
+ * worth retrying. Every attempt uses the same idempotency key, so the
+ * provider never delivers two copies.
+ */
+async function sendWithRetries(
+  sender: DigestSender,
+  message: DigestMessage,
+  options: SendOptions,
+  sleep: Sleep,
+): Promise<SendOutcome> {
+  for (let attempts = 1; ; attempts += 1) {
+    try {
+      const { providerMessageId } = await sender.send(message, options);
+      return { ok: true, attempts, providerMessageId };
+    } catch (error) {
+      if (attempts >= MAX_SEND_ATTEMPTS || !isRetryable(error)) {
+        return { ok: false, attempts, error };
+      }
+      await sleep(RETRY_DELAYS_MS[attempts - 1]!);
+    }
+  }
+}
+
+type BuiltMessage =
+  | { kind: "send"; message: DigestMessage }
+  /** Nothing to send, now or later: mark the digest skipped. */
+  | { kind: "skip" }
+  /** The account is being deleted: leave the digest for the deletion. */
+  | { kind: "hold" };
+
+/**
+ * The email for one digest, from the items as they are now. A node is left
+ * out when its item no longer waits on that due date: completed or
+ * rescheduled (an undo restores the date, and the node counts again),
+ * disabled, email turned off, or deleted (its node went with it).
  */
 async function buildMessage(
   digestId: string,
   userId: string,
   today: CalendarDay,
-): Promise<DigestMessage | null> {
+): Promise<BuiltMessage> {
   const [owner] = await db
     .select({
       email: user.email,
@@ -266,7 +349,8 @@ async function buildMessage(
     })
     .from(user)
     .where(eq(user.id, userId));
-  if (!owner || owner.status !== "active" || owner.emailPaused) return null;
+  if (!owner || owner.status !== "active") return { kind: "hold" };
+  if (owner.emailPaused) return { kind: "skip" };
 
   const nodes = await db
     .select({
@@ -278,9 +362,15 @@ async function buildMessage(
     .innerJoin(maintenanceItems, eq(maintenanceItems.id, digestNodes.itemId))
     .where(eq(digestNodes.digestId, digestId))
     .orderBy(asc(digestNodes.dueDate), asc(maintenanceItems.title));
-  if (nodes.length === 0) return null;
+  const current = nodes.filter(
+    ({ dueDate, item }) =>
+      item.lifecycle === "active" &&
+      item.emailEnabled &&
+      item.nextDueDate === dueDate,
+  );
+  if (current.length === 0) return { kind: "skip" };
 
-  const inToday = new Set(nodes.map(({ item }) => item.id));
+  const inToday = new Set(current.map(({ item }) => item.id));
   const upcoming = upcomingPreview(
     await loadEvaluatedItems(today, userId),
     today,
@@ -298,19 +388,20 @@ async function buildMessage(
     status: computeStatus(item, today, owner.leadDaysDefault),
   });
 
-  return {
+  const message: DigestMessage = {
     to: owner.email,
     digestDate: today,
-    today: nodes.map(({ node, dueDate, item }) => ({
+    today: current.map(({ node, dueDate, item }) => ({
       ...toMessageItem(item, dueDate),
       node,
     })),
     upcoming: upcoming.map((item) => toMessageItem(item, item.nextDueDate!)),
   };
+  return { kind: "send", message };
 }
 
-function sqlIncrement() {
-  return sql`${digests.attempts} + 1`;
+function sqlIncrement(by: number) {
+  return sql`${digests.attempts} + ${by}`;
 }
 
 function errorText(error: unknown): string {

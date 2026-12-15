@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import {
   digestIdempotencyKey,
-  getDigestSender,
+  DigestSendError,
+  isRetryable,
+  notConfiguredSender,
   SenderNotConfiguredError,
 } from "./sender";
 
@@ -17,9 +19,9 @@ describe("digestIdempotencyKey", () => {
   });
 });
 
-describe("getDigestSender", () => {
-  it("fails every send until a real provider is configured", async () => {
-    const send = getDigestSender().send(
+describe("notConfiguredSender", () => {
+  it("fails every send, so digests stay pending", async () => {
+    const send = notConfiguredSender.send(
       {
         to: "a@example.test",
         digestDate: "2026-12-11",
@@ -29,5 +31,20 @@ describe("getDigestSender", () => {
       { idempotencyKey: "digest:u:2026-12-11" },
     );
     await expect(send).rejects.toBeInstanceOf(SenderNotConfiguredError);
+  });
+});
+
+describe("isRetryable", () => {
+  it("follows what a DigestSendError says", () => {
+    expect(isRetryable(new DigestSendError("rate limited", true))).toBe(true);
+    expect(isRetryable(new DigestSendError("bad request", false))).toBe(false);
+  });
+
+  it("never retries a missing configuration", () => {
+    expect(isRetryable(new SenderNotConfiguredError())).toBe(false);
+  });
+
+  it("retries any other error, such as the network failing", () => {
+    expect(isRetryable(new TypeError("fetch failed"))).toBe(true);
   });
 });

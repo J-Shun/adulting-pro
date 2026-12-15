@@ -3,7 +3,7 @@
 import { requireCronSecret } from "@/lib/api/cron";
 import { apiHandler } from "@/lib/api/http";
 import { runDigest } from "@/lib/digest/run";
-import { getDigestSender } from "@/lib/digest/sender";
+import { getDigestSender } from "@/lib/digest/resend-sender";
 
 /**
  * GET /api/cron/digest: records and sends today's digests. The body holds
