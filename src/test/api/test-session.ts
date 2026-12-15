@@ -14,8 +14,14 @@ import { createTestUser, type TestUser } from "@/test/db/test-users";
 let current: CurrentUser | null = null;
 
 export function signInAs(user: TestUser): void {
-  const { id, name, email, leadDaysDefault } = user;
-  current = { id, name, email, leadDaysDefault };
+  const { id, name, email, leadDaysDefault, welcomeSeenAt } = user;
+  current = {
+    id,
+    name,
+    email,
+    leadDaysDefault,
+    welcomeSeen: welcomeSeenAt !== null,
+  };
 }
 
 export function signOut(): void {

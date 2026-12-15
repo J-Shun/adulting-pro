@@ -18,6 +18,9 @@ export type CurrentUser = {
   email: string;
   // N for items without their own lead days (computeStatus).
   leadDaysDefault: number;
+  // Whether the welcome dialog has been shown (PRD 6.0). Not the time: the
+  // UI only needs to know whether to show it.
+  welcomeSeen: boolean;
 };
 
 // React's cache() shares one result per request, so several components can
@@ -27,8 +30,14 @@ export const getSessionUser = cache(async (): Promise<CurrentUser | null> => {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return null;
 
-  const { id, name, email, leadDaysDefault } = session.user;
-  return { id, name, email, leadDaysDefault };
+  const { id, name, email, leadDaysDefault, welcomeSeenAt } = session.user;
+  return {
+    id,
+    name,
+    email,
+    leadDaysDefault,
+    welcomeSeen: welcomeSeenAt != null,
+  };
 });
 
 /** For pages: the signed-in user, or a redirect to the sign-in page. */
