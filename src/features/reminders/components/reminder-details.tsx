@@ -26,7 +26,6 @@ import { StatusBadge } from "./status-badge";
 export function ReminderDetails({
   open,
   item,
-  leadDaysDefault,
   onClose,
   onUndo,
   onReturnFocus,
@@ -34,7 +33,6 @@ export function ReminderDetails({
   open: boolean;
   /** Null until the first one is opened. Stays while the panel closes. */
   item: ReminderDto | null;
-  leadDaysDefault: number;
   onClose: () => void;
   /** Closes the panel: it would keep the focus away from the toast. */
   onUndo: (variables: UndoVariables) => void;
@@ -73,7 +71,7 @@ export function ReminderDetails({
             <StatusBadge status={item.status} />
           </SheetHeader>
           <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 pb-6">
-            <Facts item={item} leadDaysDefault={leadDaysDefault} />
+            <Facts item={item} />
             {item.note !== null && (
               <Section title="備註">
                 <Note text={item.note} />
@@ -89,25 +87,14 @@ export function ReminderDetails({
   );
 }
 
-function Facts({
-  item,
-  leadDaysDefault,
-}: {
-  item: ReminderDto;
-  leadDaysDefault: number;
-}) {
+function Facts({ item }: { item: ReminderDto }) {
   const facts = [
     [
       "到期日",
       item.nextDueDate === null ? "尚未設定" : formatFullDate(item.nextDueDate),
     ],
     ["週期", scheduleSummary(item)],
-    [
-      "提前提醒",
-      item.leadDays === null
-        ? `沿用全域（目前 ${leadDaysLabel(leadDaysDefault)}）`
-        : leadDaysLabel(item.leadDays),
-    ],
+    ["提前提醒", leadDaysLabel(item.leadDays)],
     ["分類", item.category],
   ] as const;
 

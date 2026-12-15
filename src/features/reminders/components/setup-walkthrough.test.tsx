@@ -7,11 +7,7 @@ import { describe, expect, it } from "vitest";
 import type { CreateBatchInput } from "@/features/templates/batch";
 import { findTemplate } from "@/features/templates/templates";
 import { templateToReminder } from "@/features/templates/to-reminder";
-import {
-  LEAD_DAYS_DEFAULT,
-  reminderOn,
-  serveReminders,
-} from "@/test/api/test-reminder-server";
+import { reminderOn, serveReminders } from "@/test/api/test-reminder-server";
 import { evaluateNode } from "@/lib/date";
 import { freezeToday, TODAY } from "@/test/api/test-today";
 import { mockApi } from "@/test/msw/server";
@@ -58,7 +54,7 @@ function serve(initial: ReminderDto[] = []) {
   return Object.assign(state, { patches });
 }
 
-const view = <RemindersView leadDaysDefault={LEAD_DAYS_DEFAULT} />;
+const view = <RemindersView />;
 
 const click = (name: string | RegExp) =>
   userEvent.click(screen.getByRole("button", { name }));
@@ -257,10 +253,8 @@ describe("逐項設定", () => {
     expect(within(normal).getByText("護照效期")).toBeInTheDocument();
     // The daily digest picks it up: N days before, on the day, overdue.
     const passport = server.items.find(({ title }) => title === "護照效期")!;
-    expect(evaluateNode(passport, "2026-05-25", LEAD_DAYS_DEFAULT)).toBe(
-      "lead",
-    );
-    expect(evaluateNode(passport, "2026-06-01", LEAD_DAYS_DEFAULT)).toBe("due");
+    expect(evaluateNode(passport, "2026-05-25")).toBe("lead");
+    expect(evaluateNode(passport, "2026-06-01")).toBe("due");
   });
 
   it("passes over items deleted or set up elsewhere meanwhile", async () => {

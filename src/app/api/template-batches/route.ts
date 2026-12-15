@@ -21,9 +21,7 @@ export const POST = apiHandler(async (request: Request) => {
   const { created, items } = await createTemplateBatch(user.id, batch, today);
 
   const body: TemplateBatchResponse = {
-    items: items.map((item) =>
-      toReminderDto(item, today, user.leadDaysDefault),
-    ),
+    items: items.map((item) => toReminderDto(item, today)),
   };
   return Response.json(body, { status: created ? 201 : 200 });
 });

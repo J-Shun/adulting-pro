@@ -70,12 +70,11 @@ function withChange(
   item: ReminderDto,
   change: Partial<CompletionResult>,
   today: CalendarDay,
-  leadDaysDefault: number,
 ): ReminderDto {
   const changed = { ...item, ...change };
   return {
     ...changed,
-    status: computeStatus(changed, today, leadDaysDefault),
+    status: computeStatus(changed, today),
     canComplete: canComplete(changed),
   };
 }
@@ -85,14 +84,8 @@ export function completeItem(
   item: ReminderDto,
   completion: Pick<Completion, "completedOn" | "nextDueDate">,
   today: CalendarDay,
-  leadDaysDefault: number,
 ): ReminderDto {
-  return withChange(
-    item,
-    completionResult(item, completion),
-    today,
-    leadDaysDefault,
-  );
+  return withChange(item, completionResult(item, completion), today);
 }
 
 /**
@@ -103,12 +96,10 @@ export function undoItem(
   item: ReminderDto,
   log: Pick<ReminderLogDto, "dueBefore">,
   today: CalendarDay,
-  leadDaysDefault: number,
 ): ReminderDto {
   return withChange(
     item,
     { lifecycle: "active", nextDueDate: log.dueBefore },
     today,
-    leadDaysDefault,
   );
 }

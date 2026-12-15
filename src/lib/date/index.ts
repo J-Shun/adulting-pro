@@ -18,7 +18,7 @@ export {
   type CompletionResult,
 } from "./completion";
 export { evaluateNode } from "./nodes";
-export { computeStatus, effectiveLeadDays } from "./status";
+export { computeStatus } from "./status";
 export { todayInTaipei } from "./today";
 export { nextYearlyDay } from "./yearly-day";
 export type {

@@ -16,7 +16,6 @@ import type { ReminderDto } from "../types";
 
 interface EnableProps {
   item: ReminderDto;
-  leadDaysDefault: number;
   pending: boolean;
   error: string | undefined;
   onEnable: (nextDueDate: CalendarDay) => void;
@@ -67,7 +66,6 @@ export function EnablePopover({
 
 function EnableForm({
   item,
-  leadDaysDefault,
   pending,
   error,
   onEnable,
@@ -84,7 +82,6 @@ function EnableForm({
     computeStatus(
       { ...item, lifecycle: "active", nextDueDate },
       todayInTaipei(),
-      leadDaysDefault,
     ).status === "overdue";
 
   function submit(event: SubmitEvent<HTMLFormElement>) {

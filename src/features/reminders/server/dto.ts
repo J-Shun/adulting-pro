@@ -16,7 +16,6 @@ type MaintenanceLog = typeof maintenanceLogs.$inferSelect;
 export function toReminderDto(
   row: MaintenanceItem,
   today: CalendarDay,
-  leadDaysDefault: number,
 ): ReminderDto {
   return {
     id: row.id,
@@ -34,7 +33,7 @@ export function toReminderDto(
     lifecycle: row.lifecycle,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
-    status: computeStatus(row, today, leadDaysDefault),
+    status: computeStatus(row, today),
     canComplete: canComplete(row),
   };
 }

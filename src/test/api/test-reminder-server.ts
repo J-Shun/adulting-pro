@@ -18,8 +18,6 @@ import type { ApiErrorBody } from "@/lib/api/http";
 import { reminderDto } from "./test-reminder-dto";
 import { TODAY } from "./test-today";
 
-export const LEAD_DAYS_DEFAULT = 7;
-
 /** Like reminderDto, with the status and canComplete that go with it. */
 export function reminderOn(
   today: string,
@@ -28,7 +26,7 @@ export function reminderOn(
   const item = reminderDto(overrides);
   return {
     ...item,
-    status: computeStatus(item, today, LEAD_DAYS_DEFAULT),
+    status: computeStatus(item, today),
     canComplete: canComplete(item),
   };
 }
@@ -80,12 +78,7 @@ export function serveReminders(
         const { completedOn = TODAY, nextDueDate } =
           body as CompleteReminderInput;
         const done = store(
-          completeItem(
-            item,
-            { completedOn, nextDueDate },
-            TODAY,
-            LEAD_DAYS_DEFAULT,
-          ),
+          completeItem(item, { completedOn, nextDueDate }, TODAY),
         );
         const log: ReminderLogDto = {
           id: crypto.randomUUID(),
@@ -101,7 +94,7 @@ export function serveReminders(
       if (action === "undo") {
         const log = logsOf(id).shift()!;
         return HttpResponse.json({
-          item: store(undoItem(item, log, TODAY, LEAD_DAYS_DEFAULT)),
+          item: store(undoItem(item, log, TODAY)),
         });
       }
 

@@ -34,7 +34,7 @@ export const GET = apiHandler(async (_request: Request, context: Context) => {
   const latestLog = await latestLogOf(row);
 
   const body: ReminderDetailResponse = {
-    item: toReminderDto(row, todayInTaipei(), user.leadDaysDefault),
+    item: toReminderDto(row, todayInTaipei()),
     latestLog: latestLog && toReminderLogDto(latestLog),
     canUndo: canUndo(row, latestLog),
   };
@@ -55,7 +55,7 @@ export const PATCH = apiHandler(async (request: Request, context: Context) => {
   );
 
   const body: ReminderResponse = {
-    item: toReminderDto(row, todayInTaipei(), user.leadDaysDefault),
+    item: toReminderDto(row, todayInTaipei()),
   };
   return Response.json(body);
 });

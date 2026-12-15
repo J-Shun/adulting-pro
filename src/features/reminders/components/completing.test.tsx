@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   apiError,
-  LEAD_DAYS_DEFAULT,
   reminderOn,
   serveReminders,
 } from "@/test/api/test-reminder-server";
@@ -40,7 +39,7 @@ const water = monthly("繳水費", "2026-04-09");
 
 async function renderList(items: ReminderDto[]) {
   const server = serveReminders(api, items);
-  renderWithQuery(<RemindersView leadDaysDefault={LEAD_DAYS_DEFAULT} />);
+  renderWithQuery(<RemindersView />);
   await screen.findByRole("heading", { name: items[0]!.title });
   return server;
 }

@@ -38,10 +38,8 @@ import { ReminderRow } from "./reminder-row";
 
 /** The dashboard below its heading: loading, error, empty and grouped list. */
 export function RemindersView({
-  leadDaysDefault,
   showWelcome = false,
 }: {
-  leadDaysDefault: number;
   /** A first sign-in: open the welcome dialog (US-01-AC2). */
   showWelcome?: boolean;
 }) {
@@ -133,7 +131,6 @@ export function RemindersView({
 
   const focus = useListFocus(containerRef, newButtonRef, items);
   const { complete, undo } = useCompleteReminder({
-    leadDaysDefault,
     onChange: (id, action) =>
       action === "complete" ? focus.keepPlace(id) : focus.goTo(id),
   });
@@ -406,7 +403,6 @@ export function RemindersView({
                     key={item.id}
                     item={item}
                     today={today}
-                    leadDaysDefault={leadDaysDefault}
                     onView={openDetails}
                     onEdit={openDrawer}
                     onComplete={complete}
@@ -424,7 +420,6 @@ export function RemindersView({
         open={details.open}
         // As it is now: the list may have been loaded again meanwhile.
         item={items.find(({ id }) => id === details.item?.id) ?? details.item}
-        leadDaysDefault={leadDaysDefault}
         onClose={closeDetails}
         onUndo={(variables) => {
           closeDetails();

@@ -51,7 +51,7 @@ describe("POST /api/reminders/[id]/disable", () => {
     );
     const digestDays = (item: Parameters<typeof evaluateNode>[0]) =>
       Array.from({ length: 61 }, (_, i) => addDays(TODAY, i - 30)).filter(
-        (day) => evaluateNode(item, day, 7) !== null,
+        (day) => evaluateNode(item, day) !== null,
       );
     expect(digestDays(before)).toHaveLength(4);
 

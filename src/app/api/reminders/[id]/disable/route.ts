@@ -17,7 +17,7 @@ export const POST = apiHandler(async (_request: Request, context: Context) => {
   const row = await disableReminder(user.id, id);
 
   const body: ReminderResponse = {
-    item: toReminderDto(row, todayInTaipei(), user.leadDaysDefault),
+    item: toReminderDto(row, todayInTaipei()),
   };
   return Response.json(body);
 });

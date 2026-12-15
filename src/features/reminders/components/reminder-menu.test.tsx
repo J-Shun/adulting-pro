@@ -11,11 +11,7 @@ import { http, HttpResponse } from "msw";
 import { Activity } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import {
-  LEAD_DAYS_DEFAULT,
-  reminderOn,
-  serveReminders,
-} from "@/test/api/test-reminder-server";
+import { reminderOn, serveReminders } from "@/test/api/test-reminder-server";
 import { NOW, TODAY } from "@/test/api/test-today";
 import { mockApi } from "@/test/msw/server";
 import { renderWithQuery } from "@/test/render-with-query";
@@ -44,7 +40,7 @@ const insurance = reminderOn(TODAY, {
   anchorDay: 8,
 });
 
-const view = <RemindersView leadDaysDefault={LEAD_DAYS_DEFAULT} />;
+const view = <RemindersView />;
 const menuButton = (title: string) =>
   screen.getByRole("button", { name: `更多操作「${title}」` });
 const heading = (name: string) => screen.getByRole("heading", { name });

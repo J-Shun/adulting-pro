@@ -67,7 +67,7 @@ const click = (name: string | RegExp) =>
 describe("使用模板", () => {
   it("US-24-AC1 opens a dialog with packs and single templates; the only pack is the Starter Pack", async () => {
     serveReminders();
-    renderWithQuery(<RemindersView leadDaysDefault={7} />);
+    renderWithQuery(<RemindersView />);
 
     const dialog = await openTemplates();
 
@@ -98,7 +98,7 @@ describe("使用模板", () => {
 
   it("US-24-AC2 starts the Starter Pack's questions from its card", async () => {
     serveReminders();
-    renderWithQuery(<RemindersView leadDaysDefault={7} />);
+    renderWithQuery(<RemindersView />);
     const dialog = await openTemplates();
 
     await userEvent.click(
@@ -113,7 +113,7 @@ describe("使用模板", () => {
 
   it("US-24-AC3 opens the new reminder form prefilled from a template, and creates only on save", async () => {
     const api = serveReminders();
-    renderWithQuery(<RemindersView leadDaysDefault={7} />);
+    renderWithQuery(<RemindersView />);
 
     await openTemplates();
     await click(/護照效期/);
@@ -144,7 +144,7 @@ describe("使用模板", () => {
       reminderDto({ title: "確認當年度綜所稅申報資訊" }),
       reminderDto({ title: "機車保養" }),
     ]);
-    renderWithQuery(<RemindersView leadDaysDefault={7} />);
+    renderWithQuery(<RemindersView />);
 
     await openTemplates();
     await click(/台灣生活 Starter Pack/);
@@ -171,7 +171,7 @@ describe("使用模板", () => {
 
   it("closes after creating, says how many need setting up, and lists them", async () => {
     const api = serveReminders();
-    renderWithQuery(<RemindersView leadDaysDefault={7} />);
+    renderWithQuery(<RemindersView />);
 
     await openTemplates();
     await click(/台灣生活 Starter Pack/);

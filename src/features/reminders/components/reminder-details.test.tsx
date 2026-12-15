@@ -5,11 +5,7 @@ import { http, HttpResponse } from "msw";
 import { Activity } from "react";
 import { describe, expect, it } from "vitest";
 
-import {
-  LEAD_DAYS_DEFAULT,
-  reminderOn,
-  serveReminders,
-} from "@/test/api/test-reminder-server";
+import { reminderOn, serveReminders } from "@/test/api/test-reminder-server";
 import { freezeToday, TODAY } from "@/test/api/test-today";
 import { mockApi } from "@/test/msw/server";
 import { renderWithQuery } from "@/test/render-with-query";
@@ -36,7 +32,7 @@ function history(length: number): ReminderLogDto[] {
   }));
 }
 
-const view = <RemindersView leadDaysDefault={LEAD_DAYS_DEFAULT} />;
+const view = <RemindersView />;
 const titleButton = (title: string) =>
   screen.getByRole("button", { name: title });
 

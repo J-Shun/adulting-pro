@@ -143,7 +143,6 @@ export async function runDigestRetry({
 type EvaluatedItem = DigestItem & {
   userId: string;
   title: string;
-  leadDaysDefault: number;
 };
 
 /**
@@ -170,7 +169,6 @@ function loadEvaluatedItems(
       leadDays: maintenanceItems.leadDays,
       lifecycle: maintenanceItems.lifecycle,
       emailEnabled: maintenanceItems.emailEnabled,
-      leadDaysDefault: user.leadDaysDefault,
     })
     .from(maintenanceItems)
     .innerJoin(user, eq(user.id, maintenanceItems.userId))
@@ -202,8 +200,7 @@ export async function recordDigests(today: CalendarDay): Promise<RecordResult> {
     errors: 0,
   };
   for (const [userId, items] of byUser) {
-    // The default is the same on every row of one user.
-    const nodes = digestNodesFor(items, today, items[0]!.leadDaysDefault);
+    const nodes = digestNodesFor(items, today);
     if (nodes.length === 0) continue;
     try {
       const created = await recordUserDigest(userId, today, nodes);
@@ -378,7 +375,6 @@ async function buildMessage(
       email: user.email,
       status: user.status,
       emailPaused: user.emailPaused,
-      leadDaysDefault: user.leadDaysDefault,
     })
     .from(user)
     .where(eq(user.id, userId));
@@ -407,7 +403,6 @@ async function buildMessage(
   const upcoming = upcomingPreview(
     await loadEvaluatedItems(today, userId),
     today,
-    owner.leadDaysDefault,
     inToday,
   );
 
@@ -418,7 +413,7 @@ async function buildMessage(
     itemId: item.id,
     title: item.title,
     dueDate,
-    status: computeStatus(item, today, owner.leadDaysDefault),
+    status: computeStatus(item, today),
   });
 
   const message: DigestMessage = {

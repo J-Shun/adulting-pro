@@ -14,7 +14,7 @@ function dueOn(
   leadDays: 7 | 365 = 7,
 ) {
   const item = reminderDto({ title, kind: "one_time", nextDueDate, leadDays });
-  return { ...item, status: computeStatus(item, TODAY, 7) };
+  return { ...item, status: computeStatus(item, TODAY) };
 }
 
 function titlesByGroup(items: Parameters<typeof groupByStatus>[0]) {

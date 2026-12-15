@@ -13,7 +13,6 @@ import { oneTimeItem, recurringItem } from "@/lib/date/test-items";
 import { digestNodesFor, upcomingPreview, type DigestItem } from "./plan";
 
 const TODAY = "2026-12-11";
-const DEFAULT_LEAD = 7;
 
 /** A monthly item due `daysFromToday` days after `today`. */
 function dueIn(
@@ -34,12 +33,10 @@ function dueIn(
 }
 
 const nodes = (items: DigestItem[], today = TODAY) =>
-  digestNodesFor(items, today, DEFAULT_LEAD);
+  digestNodesFor(items, today);
 
 const preview = (items: DigestItem[], exclude: string[] = [], today = TODAY) =>
-  upcomingPreview(items, today, DEFAULT_LEAD, new Set(exclude)).map(
-    (item) => item.id,
-  );
+  upcomingPreview(items, today, new Set(exclude)).map((item) => item.id);
 
 describe("US-15 daily digest", () => {
   it("US-15-AC5 the 3-day preview lists items due in 1 to 3 days that are not in today's section, and does not stop their due-day reminder", () => {
@@ -105,10 +102,10 @@ describe("digestNodesFor", () => {
       fc.property(
         anyDay,
         fc.integer({ min: -400, max: 400 }),
-        fc.constantFrom(null, 0, 7, 14, 30),
+        fc.constantFrom(0, 7, 14, 30),
         (today, offset, leadDays) => {
           const item = dueIn("x", offset, { leadDays }, today);
-          const expected = evaluateNode(item, today, DEFAULT_LEAD);
+          const expected = evaluateNode(item, today);
           expect(nodes([item], today)).toEqual(
             expected
               ? [{ itemId: "x", dueDate: item.nextDueDate, node: expected }]
@@ -161,14 +158,9 @@ describe("upcomingPreview", () => {
             dueIn(String(index), offset, {}, today),
           );
           const inToday = new Set(
-            digestNodesFor(items, today, DEFAULT_LEAD).map((n) => n.itemId),
+            digestNodesFor(items, today).map((n) => n.itemId),
           );
-          for (const item of upcomingPreview(
-            items,
-            today,
-            DEFAULT_LEAD,
-            inToday,
-          )) {
+          for (const item of upcomingPreview(items, today, inToday)) {
             const d = diffDays(item.nextDueDate!, today);
             expect(d).toBeGreaterThanOrEqual(1);
             expect(d).toBeLessThanOrEqual(3);

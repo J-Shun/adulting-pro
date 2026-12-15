@@ -111,9 +111,9 @@ describe("POST /api/reminders/[id]/enable", () => {
 
     const active = await enabled(item.id, dueDate);
     expect(active.status).toEqual({ status: "due_soon", daysLeft: 3 });
-    expect(evaluateNode(active, TODAY, 7)).toBeNull();
+    expect(evaluateNode(active, TODAY)).toBeNull();
     // The next reminder is the one still ahead.
-    expect(evaluateNode(active, dueDate, 7)).toBe("due");
+    expect(evaluateNode(active, dueDate)).toBe("due");
   });
 
   it("keeps the anchor day for the same date and resets it for a new one", async () => {

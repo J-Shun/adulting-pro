@@ -41,7 +41,7 @@ function apiError(
 }
 
 async function openNewForm() {
-  renderWithQuery(<RemindersView leadDaysDefault={7} />);
+  renderWithQuery(<RemindersView />);
   await userEvent.click(
     await screen.findByRole("button", { name: "新增提醒" }),
   );
@@ -128,7 +128,7 @@ describe("creating a reminder", () => {
     serveReminders([
       reminderDto({ status: { status: "overdue", daysOverdue: 1 } }),
     ]);
-    renderWithQuery(<RemindersView leadDaysDefault={7} />);
+    renderWithQuery(<RemindersView />);
     await userEvent.selectOptions(await screen.findByLabelText("狀態"), "逾期");
     await userEvent.click(screen.getByRole("button", { name: "新增提醒" }));
     const dialog = screen.getByRole("dialog", { name: "新增提醒" });
@@ -321,7 +321,7 @@ describe("editing a reminder", () => {
   }
 
   async function openEditForm() {
-    renderWithQuery(<RemindersView leadDaysDefault={7} />);
+    renderWithQuery(<RemindersView />);
     await userEvent.click(
       await screen.findByRole("button", { name: "編輯「繳房租」" }),
     );
@@ -374,7 +374,7 @@ describe("editing a reminder", () => {
       ...patch,
       status: { status: "normal", daysLeft: 99 },
     }));
-    renderWithQuery(<RemindersView leadDaysDefault={7} />);
+    renderWithQuery(<RemindersView />);
     await userEvent.selectOptions(await screen.findByLabelText("狀態"), "逾期");
     await userEvent.click(
       screen.getByRole("button", { name: "編輯「繳房租」" }),

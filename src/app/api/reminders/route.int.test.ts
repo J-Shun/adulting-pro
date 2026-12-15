@@ -76,7 +76,7 @@ describe("POST /api/reminders", () => {
     // Every day from well before to well after the due date: no digest node
     // (lead, due, overdue_1, overdue_8) ever fires for it.
     for (let offset = -400; offset <= 400; offset++) {
-      expect(evaluateNode(item, addDays(TODAY, offset), 7)).toBeNull();
+      expect(evaluateNode(item, addDays(TODAY, offset))).toBeNull();
     }
   });
 

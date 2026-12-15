@@ -8,7 +8,6 @@ import { oneTimeItem, recurringItem } from "./test-items";
 import type { DateEngineItem, DigestNode } from "./types";
 
 const TODAY = "2026-12-11";
-const DEFAULT_LEAD = 7;
 
 /**
  * Runs the digest day by day from `from` to `to` (inclusive) and returns
@@ -18,11 +17,10 @@ function simulate(
   item: DateEngineItem,
   from: string,
   to: string,
-  leadDaysDefault = DEFAULT_LEAD,
 ): Record<string, DigestNode> {
   const fired: Record<string, DigestNode> = {};
   for (let day = from; day <= to; day = addDays(day, 1)) {
-    const node = evaluateNode(item, day, leadDaysDefault);
+    const node = evaluateNode(item, day);
     if (node) fired[day] = node;
   }
   return fired;
@@ -49,14 +47,14 @@ describe("US-13 tax reminder", () => {
       anchorDay: 1,
       leadDays: 0,
     });
-    expect(evaluateNode(tax, "2027-05-01", DEFAULT_LEAD)).toBe("due");
-    expect(evaluateNode(tax, "2027-04-24", DEFAULT_LEAD)).toBeNull();
+    expect(evaluateNode(tax, "2027-05-01")).toBe("due");
+    expect(evaluateNode(tax, "2027-04-24")).toBeNull();
   });
 });
 
 describe("evaluateNode", () => {
   const node = (item: DateEngineItem, today = TODAY) =>
-    evaluateNode(item, today, DEFAULT_LEAD);
+    evaluateNode(item, today);
 
   it.each([
     [7, "2026-12-18", "lead"], // d = N
@@ -75,10 +73,11 @@ describe("evaluateNode", () => {
     expect(node(recurringItem({ leadDays, nextDueDate: due }))).toBe(expected);
   });
 
-  it("uses the user's default lead days when the item has none", () => {
-    const item = recurringItem({ leadDays: null, nextDueDate: "2026-12-25" });
-    expect(evaluateNode(item, TODAY, 14)).toBe("lead");
-    expect(evaluateNode(item, TODAY, 7)).toBeNull();
+  it("takes N from the item's own lead days", () => {
+    const item = (leadDays: number) =>
+      recurringItem({ leadDays, nextDueDate: "2026-12-25" }); // d = 14
+    expect(node(item(14))).toBe("lead");
+    expect(node(item(7))).toBeNull();
   });
 
   it("a one-time item gets the same nodes", () => {
@@ -124,8 +123,10 @@ describe("evaluateNode", () => {
 
   it("rejects invalid input even for an item it would skip", () => {
     const disabled = recurringItem({ lifecycle: "disabled" });
-    expect(() => evaluateNode(disabled, "2026-02-30", 7)).toThrow(RangeError);
-    expect(() => evaluateNode(disabled, TODAY, -1)).toThrow(RangeError);
+    expect(() => evaluateNode(disabled, "2026-02-30")).toThrow(RangeError);
+    expect(() => evaluateNode({ ...disabled, leadDays: -1 }, TODAY)).toThrow(
+      RangeError,
+    );
   });
 });
 
@@ -152,9 +153,7 @@ describe("invariants", () => {
             leadDays: lead,
             nextDueDate: addDays(today, d),
           });
-          expect(evaluateNode(item, today, DEFAULT_LEAD)).toBe(
-            expectedNode(d, lead),
-          );
+          expect(evaluateNode(item, today)).toBe(expectedNode(d, lead));
         },
       ),
     );

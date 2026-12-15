@@ -15,7 +15,6 @@ import { StatusBadge } from "./status-badge";
 export function ReminderRow({
   item,
   today,
-  leadDaysDefault,
   onView,
   onEdit,
   onComplete,
@@ -23,7 +22,6 @@ export function ReminderRow({
 }: {
   item: ReminderDto;
   today: CalendarDay;
-  leadDaysDefault: number;
   /** Both get the button too, so the focus can return to it. If the row
    *  moves to another group meanwhile, its data-reminder-id finds the new
    *  edit button. */
@@ -66,11 +64,7 @@ export function ReminderRow({
           </h3>
           <StatusBadge status={item.status} />
         </div>
-        <ReminderMenu
-          item={item}
-          leadDaysDefault={leadDaysDefault}
-          onChange={onLifecycleChange}
-        />
+        <ReminderMenu item={item} onChange={onLifecycleChange} />
       </div>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
@@ -90,11 +84,7 @@ export function ReminderRow({
         </div>
         <div className="ml-auto flex items-center gap-2">
           {item.lifecycle === "active" && (
-            <CompletePopover
-              item={item}
-              leadDaysDefault={leadDaysDefault}
-              onComplete={onComplete}
-            />
+            <CompletePopover item={item} onComplete={onComplete} />
           )}
           <Button
             variant="outline"

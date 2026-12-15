@@ -2,42 +2,41 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
 import { addDays } from "./calendar-day";
-import { computeStatus, effectiveLeadDays } from "./status";
+import { computeStatus } from "./status";
 import { anyDay } from "./test-arbitraries";
 import { oneTimeItem, recurringItem } from "./test-items";
 import { todayInTaipei } from "./today";
 import type { DateEngineItem, ItemStatus } from "./types";
 
 const TODAY = "2026-12-11";
-const DEFAULT_LEAD = 7;
 
 describe("US-05 reading the status", () => {
   const leadSeven = (nextDueDate: string) =>
     recurringItem({ leadDays: 7, nextDueDate });
 
   it("US-05-AC1 lead 7 days, due today + 7 (d = N): due soon", () => {
-    expect(computeStatus(leadSeven("2026-12-18"), TODAY, 30)).toEqual({
+    expect(computeStatus(leadSeven("2026-12-18"), TODAY)).toEqual({
       status: "due_soon",
       daysLeft: 7,
     });
   });
 
   it("US-05-AC2 the same item due today + 8 (d = N + 1): normal", () => {
-    expect(computeStatus(leadSeven("2026-12-19"), TODAY, 30)).toEqual({
+    expect(computeStatus(leadSeven("2026-12-19"), TODAY)).toEqual({
       status: "normal",
       daysLeft: 8,
     });
   });
 
   it("US-05-AC3 due today (d = 0): due soon with 0 days left, shown as 'due today'", () => {
-    expect(computeStatus(leadSeven(TODAY), TODAY, 30)).toEqual({
+    expect(computeStatus(leadSeven(TODAY), TODAY)).toEqual({
       status: "due_soon",
       daysLeft: 0,
     });
   });
 
   it("US-05-AC4 due yesterday (d = −1): overdue by 1 day", () => {
-    expect(computeStatus(leadSeven("2026-12-10"), TODAY, 30)).toEqual({
+    expect(computeStatus(leadSeven("2026-12-10"), TODAY)).toEqual({
       status: "overdue",
       daysOverdue: 1,
     });
@@ -48,7 +47,7 @@ describe("US-05 reading the status", () => {
       lifecycle: "disabled",
       nextDueDate: "2026-01-01",
     });
-    expect(computeStatus(item, TODAY, DEFAULT_LEAD)).toEqual({
+    expect(computeStatus(item, TODAY)).toEqual({
       status: "disabled",
     });
   });
@@ -56,7 +55,7 @@ describe("US-05 reading the status", () => {
 
 describe("computeStatus", () => {
   const status = (item: DateEngineItem, today = TODAY) =>
-    computeStatus(item, today, DEFAULT_LEAD).status;
+    computeStatus(item, today).status;
 
   describe("priority order", () => {
     it("disabled beats needs setup", () => {
@@ -102,15 +101,11 @@ describe("computeStatus", () => {
   });
 
   describe("lead days N", () => {
-    it("uses the user's default when the item has none", () => {
-      const item = recurringItem({ leadDays: null, nextDueDate: "2026-12-25" });
-      expect(computeStatus(item, TODAY, 14).status).toBe("due_soon"); // d = 14
-      expect(computeStatus(item, TODAY, 13).status).toBe("normal");
-    });
-
-    it("prefers the item's own lead days over the default", () => {
-      const item = recurringItem({ leadDays: 0, nextDueDate: "2026-12-12" });
-      expect(computeStatus(item, TODAY, 365).status).toBe("normal"); // d = 1 > 0
+    it("is the item's own lead days", () => {
+      const item = (leadDays: number) =>
+        recurringItem({ leadDays, nextDueDate: "2026-12-25" }); // d = 14
+      expect(status(item(14))).toBe("due_soon");
+      expect(status(item(13))).toBe("normal");
     });
 
     it("with N = 0 only the due day itself is due soon", () => {
@@ -126,7 +121,7 @@ describe("computeStatus", () => {
         leadDays: 365,
         nextDueDate: addDays(TODAY, 300),
       });
-      expect(computeStatus(passport, TODAY, DEFAULT_LEAD)).toEqual({
+      expect(computeStatus(passport, TODAY)).toEqual({
         status: "due_soon",
         daysLeft: 300,
       });
@@ -141,7 +136,7 @@ describe("computeStatus", () => {
       ["2026-12-31", "2027-01-07", "due_soon", 7], // across a year end
     ])("today %s, due %s: %s", (today, due, expected, d) => {
       expect(
-        computeStatus(recurringItem({ nextDueDate: due }), today, 7),
+        computeStatus(recurringItem({ leadDays: 7, nextDueDate: due }), today),
       ).toEqual({ status: expected, daysLeft: d });
     });
 
@@ -150,7 +145,6 @@ describe("computeStatus", () => {
         computeStatus(
           recurringItem({ nextDueDate: "2026-02-28" }),
           "2026-03-08",
-          7,
         ),
       ).toEqual({ status: "overdue", daysOverdue: 8 });
     });
@@ -163,11 +157,11 @@ describe("computeStatus", () => {
 
     it("an item due Dec 10 turns overdue at Taipei midnight", () => {
       const item = recurringItem({ leadDays: 0, nextDueDate: "2026-12-10" });
-      expect(computeStatus(item, beforeMidnight, 7)).toEqual({
+      expect(computeStatus(item, beforeMidnight)).toEqual({
         status: "due_soon",
         daysLeft: 0,
       });
-      expect(computeStatus(item, afterMidnight, 7)).toEqual({
+      expect(computeStatus(item, afterMidnight)).toEqual({
         status: "overdue",
         daysOverdue: 1,
       });
@@ -175,30 +169,28 @@ describe("computeStatus", () => {
 
     it("an item due Dec 11 with N = 0 becomes due soon at Taipei midnight", () => {
       const item = recurringItem({ leadDays: 0, nextDueDate: "2026-12-11" });
-      expect(computeStatus(item, beforeMidnight, 7).status).toBe("normal");
-      expect(computeStatus(item, afterMidnight, 7).status).toBe("due_soon");
+      expect(computeStatus(item, beforeMidnight).status).toBe("normal");
+      expect(computeStatus(item, afterMidnight).status).toBe("due_soon");
     });
   });
 
   describe("rejects invalid input", () => {
-    it.each([-1, 1.5, Number.NaN])("default lead days %d", (value) => {
-      expect(() => computeStatus(recurringItem(), TODAY, value)).toThrow(
+    it.each([-1, 1.5, Number.NaN])("lead days %d", (leadDays) => {
+      expect(() => computeStatus(recurringItem({ leadDays }), TODAY)).toThrow(
         RangeError,
       );
     });
 
+    it("lead days missing, even for a disabled item", () => {
+      const item = recurringItem({ lifecycle: "disabled" });
+      const missing = { ...item, leadDays: null as unknown as number };
+      expect(() => computeStatus(missing, TODAY)).toThrow(RangeError);
+    });
+
     it("an invalid today, even for a disabled item", () => {
       const item = recurringItem({ lifecycle: "disabled" });
-      expect(() => computeStatus(item, "2026-12-32", 7)).toThrow(RangeError);
+      expect(() => computeStatus(item, "2026-12-32")).toThrow(RangeError);
     });
-  });
-});
-
-describe("effectiveLeadDays", () => {
-  it("returns the item's value, or the default when it is null", () => {
-    expect(effectiveLeadDays({ leadDays: 30 }, 7)).toBe(30);
-    expect(effectiveLeadDays({ leadDays: 0 }, 7)).toBe(0);
-    expect(effectiveLeadDays({ leadDays: null }, 7)).toBe(7);
   });
 });
 
@@ -221,7 +213,7 @@ describe("invariants", () => {
     ),
     nextDueDate: fc.option(anyDay, { nil: null }),
     anchorDay: fc.constant(null),
-    leadDays: fc.option(anyLead, { nil: null }),
+    leadDays: anyLead,
     lifecycle: fc.constantFrom(
       "active" as const,
       "completed" as const,
@@ -232,16 +224,16 @@ describe("invariants", () => {
 
   it("a disabled item is disabled whatever its other fields", () => {
     fc.assert(
-      fc.property(anyItem, anyDay, anyLead, (item, today, lead) => {
+      fc.property(anyItem, anyDay, (item, today) => {
         const disabled = { ...item, lifecycle: "disabled" as const };
-        expect(computeStatus(disabled, today, lead)).toEqual({
+        expect(computeStatus(disabled, today)).toEqual({
           status: "disabled",
         });
       }),
     );
   });
 
-  it("an active scheduled item falls in exactly the range its d belongs to", () => {
+  it("an active scheduled item falls in exactly the range its d belongs to, with N its own lead days", () => {
     fc.assert(
       fc.property(
         anyDay,
@@ -258,7 +250,7 @@ describe("invariants", () => {
               : d <= lead
                 ? { status: "due_soon", daysLeft: d }
                 : { status: "normal", daysLeft: d };
-          expect(computeStatus(item, today, DEFAULT_LEAD)).toEqual(expected);
+          expect(computeStatus(item, today)).toEqual(expected);
         },
       ),
     );
@@ -269,12 +261,8 @@ describe("invariants", () => {
     fc.assert(
       fc.property(anyDay, anyDay, anyLead, (due, today, lead) => {
         const item = recurringItem({ leadDays: lead, nextDueDate: due });
-        const now = computeStatus(item, today, DEFAULT_LEAD).status;
-        const next = computeStatus(
-          item,
-          addDays(today, 1),
-          DEFAULT_LEAD,
-        ).status;
+        const now = computeStatus(item, today).status;
+        const next = computeStatus(item, addDays(today, 1)).status;
         expect(rank[next as keyof typeof rank]).toBeGreaterThanOrEqual(
           rank[now as keyof typeof rank],
         );

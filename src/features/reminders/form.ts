@@ -72,7 +72,7 @@ export function formValuesOf(
     dueSource: "next_due_date",
     nextDueDate: item.nextDueDate ?? "",
     lastCompletedOn: "",
-    leadDays: String(item.leadDays ?? DEFAULT_LEAD_DAYS),
+    leadDays: String(item.leadDays),
     emailEnabled: item.emailEnabled,
   };
 }
