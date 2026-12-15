@@ -124,7 +124,6 @@ describe("templateSetup", () => {
     const status = computeStatus(
       { ...templateToReminder(template, TODAY), lifecycle: "active" },
       TODAY,
-      7,
     );
     expect(status.status === "needs_setup").toBe(
       templateSetup(template) !== "ready",

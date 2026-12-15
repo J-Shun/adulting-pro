@@ -160,10 +160,15 @@ describe("recordDigests", () => {
     expect(await storedDigests(owner.id)).toEqual([]);
   });
 
-  it("uses the user's default lead days for items without their own", async () => {
-    const owner = await createTestUser({ leadDaysDefault: 14 });
+  it("uses each item's own lead days", async () => {
+    const owner = await createTestUser();
     const item = await itemOf(owner, {
       title: "換護照",
+      nextDueDate: addDays(DAY, 14),
+      leadDays: 14,
+    });
+    await itemOf(owner, {
+      title: "繳房租",
       nextDueDate: addDays(DAY, 14),
     });
 
@@ -188,7 +193,7 @@ describe("runDigest", () => {
 
   it("sends one digest to the Google account email, with today's items and the 3-day preview", async () => {
     const { sender, sentTo } = fakeSender();
-    const owner = await createTestUser({ leadDaysDefault: 7 });
+    const owner = await createTestUser();
     const rent = await itemOf(owner, { title: "繳房租", nextDueDate: DAY2 });
     const filter = await itemOf(owner, {
       title: "換濾網",
@@ -669,7 +674,7 @@ describe("runDigest", () => {
       const [sent] = sentTo(owner.email);
       expect(sent!.message.today.map((item) => item.title)).toEqual(["繳房租"]);
       expect(sent!.message.upcoming).toEqual([]);
-      expect(computeStatus(quietToday, DAY2, owner.leadDaysDefault)).toEqual({
+      expect(computeStatus(quietToday, DAY2)).toEqual({
         status: "due_soon",
         daysLeft: 0,
       });

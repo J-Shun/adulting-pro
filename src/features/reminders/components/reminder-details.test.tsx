@@ -5,11 +5,7 @@ import { http, HttpResponse } from "msw";
 import { Activity } from "react";
 import { describe, expect, it } from "vitest";
 
-import {
-  LEAD_DAYS_DEFAULT,
-  reminderOn,
-  serveReminders,
-} from "@/test/api/test-reminder-server";
+import { reminderOn, serveReminders } from "@/test/api/test-reminder-server";
 import { freezeToday, TODAY } from "@/test/api/test-today";
 import { mockApi } from "@/test/msw/server";
 import { renderWithQuery } from "@/test/render-with-query";
@@ -36,7 +32,7 @@ function history(length: number): ReminderLogDto[] {
   }));
 }
 
-const view = <RemindersView leadDaysDefault={LEAD_DAYS_DEFAULT} />;
+const view = <RemindersView />;
 const titleButton = (title: string) =>
   screen.getByRole("button", { name: title });
 
@@ -96,7 +92,7 @@ describe("reading a reminder", () => {
 
     expect(inPanel.getByText("尚未設定")).toBeInTheDocument();
     expect(inPanel.getByText("週期未設定")).toBeInTheDocument();
-    expect(inPanel.getByText("沿用全域（目前 1 週）")).toBeInTheDocument();
+    expect(inPanel.getByText("提前提醒").nextSibling).toHaveTextContent("1 週");
     expect(inPanel.queryByText("分類")).not.toBeInTheDocument();
     expect(inPanel.queryByText("備註")).not.toBeInTheDocument();
   });

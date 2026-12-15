@@ -118,7 +118,7 @@ describe("DigestFailureBanner", () => {
     renderWithQuery(
       <>
         <DigestFailureBanner />
-        <RemindersView leadDaysDefault={7} />
+        <RemindersView />
       </>,
     );
     await screen.findByText("洗車");

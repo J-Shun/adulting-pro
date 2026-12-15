@@ -28,7 +28,7 @@ export const GET = apiHandler(async (request: Request) => {
 
   const today = todayInTaipei();
   const body: ListRemindersResponse = {
-    items: rows.map((row) => toReminderDto(row, today, user.leadDaysDefault)),
+    items: rows.map((row) => toReminderDto(row, today)),
   };
   return Response.json(body);
 });
@@ -41,7 +41,7 @@ export const POST = apiHandler(async (request: Request) => {
   const row = await createReminder(user.id, values);
 
   const body: ReminderResponse = {
-    item: toReminderDto(row, todayInTaipei(), user.leadDaysDefault),
+    item: toReminderDto(row, todayInTaipei()),
   };
   return Response.json(body, { status: 201 });
 });

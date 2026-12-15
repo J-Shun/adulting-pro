@@ -32,7 +32,7 @@ const findWelcome = () => screen.findByRole("dialog", { name: WELCOME });
 describe("welcome dialog", () => {
   it("US-01-AC2 welcomes a first sign-in, with the Starter Pack first and 先自己看看 second", async () => {
     const state = serveNewUser();
-    renderWithQuery(<RemindersView leadDaysDefault={7} showWelcome />);
+    renderWithQuery(<RemindersView showWelcome />);
 
     const dialog = await findWelcome();
     expect(dialog).toHaveAccessibleDescription(WELCOME_SUMMARY.join(""));
@@ -67,9 +67,7 @@ describe("welcome dialog", () => {
     ];
     for (const close of closers) {
       const state = serveNewUser();
-      const { unmount } = renderWithQuery(
-        <RemindersView leadDaysDefault={7} showWelcome />,
-      );
+      const { unmount } = renderWithQuery(<RemindersView showWelcome />);
       await findWelcome();
 
       await close();
@@ -82,7 +80,7 @@ describe("welcome dialog", () => {
 
     // The next sign-in: the server says it has been seen.
     serveNewUser();
-    renderWithQuery(<RemindersView leadDaysDefault={7} />);
+    renderWithQuery(<RemindersView />);
     await screen.findByText("還沒有任何提醒");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(
@@ -92,7 +90,7 @@ describe("welcome dialog", () => {
 
   it("US-01-AC4 after skipping, offers the Starter Pack and a first reminder, and 使用模板 has the pack too", async () => {
     serveNewUser();
-    renderWithQuery(<RemindersView leadDaysDefault={7} showWelcome />);
+    renderWithQuery(<RemindersView showWelcome />);
     await findWelcome();
     await userEvent.click(screen.getByRole("button", { name: "先自己看看" }));
 

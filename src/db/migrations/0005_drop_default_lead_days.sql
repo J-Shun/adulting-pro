@@ -1,0 +1,1 @@
+ALTER TABLE "user" DROP COLUMN "lead_days_default";

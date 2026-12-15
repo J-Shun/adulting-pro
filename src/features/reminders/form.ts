@@ -9,6 +9,7 @@ import { nextDueAfterCompletion, type CalendarDay } from "@/lib/date";
 import {
   calendarDaySchema,
   completeReminderSchemaFor,
+  DEFAULT_LEAD_DAYS,
   INTERVAL_MAX,
   INTERVAL_UNITS,
   ITEM_KINDS,
@@ -49,7 +50,7 @@ export const EMPTY_FORM: ReminderFormValues = {
   dueSource: "next_due_date",
   nextDueDate: "",
   lastCompletedOn: "",
-  leadDays: "",
+  leadDays: String(DEFAULT_LEAD_DAYS),
   emailEnabled: true,
 };
 
@@ -71,7 +72,7 @@ export function formValuesOf(
     dueSource: "next_due_date",
     nextDueDate: item.nextDueDate ?? "",
     lastCompletedOn: "",
-    leadDays: item.leadDays?.toString() ?? "",
+    leadDays: String(item.leadDays),
     emailEnabled: item.emailEnabled,
   };
 }
@@ -165,7 +166,7 @@ function toReminderValues(values: ReminderFormValues) {
     // nothing, and the interval counts as "not set yet" (US-04-AC5).
     intervalUnit: intervalValue === null ? null : values.intervalUnit,
     nextDueDate: nextDueDateOf(values),
-    leadDays: values.leadDays === "" ? null : Number(values.leadDays),
+    leadDays: Number(values.leadDays),
     emailEnabled: values.emailEnabled,
   };
 }

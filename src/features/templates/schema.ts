@@ -84,8 +84,8 @@ export const templateSchema = z
     title: text.max(TITLE_MAX),
     category: z.enum(TEMPLATE_CATEGORIES),
     schedule: scheduleSchema,
-    // Never null: a template's lead days do not follow the user's default
-    // (US-24-AC5).
+    // Every template sets its own lead days, which the reminder keeps instead
+    // of the 1-week default of a new one (US-24-AC5).
     leadDays: z.literal(LEAD_DAYS_OPTIONS),
     basis: text,
     taxFiling: taxFilingSchema.optional(),

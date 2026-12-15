@@ -20,12 +20,6 @@ export const authOptions = {
     // input: false means the sign-up request cannot set them; only server
     // code changes them.
     additionalFields: {
-      leadDaysDefault: {
-        type: "number",
-        required: true,
-        defaultValue: 7,
-        input: false,
-      },
       welcomeSeenAt: {
         type: "date",
         required: false,

@@ -128,8 +128,9 @@ export const maintenanceItems = pgTable(
     // the month's last day but never change the anchor itself.
     anchorDay: smallint("anchor_day"),
     anchorMonth: smallint("anchor_month"),
-    // Null means "use the user's lead_days_default".
-    leadDays: integer("lead_days"),
+    // N of the status and digest rules. Every item has its own; 7 matches
+    // DEFAULT_LEAD_DAYS in src/features/reminders/schemas.ts.
+    leadDays: integer("lead_days").default(7).notNull(),
     emailEnabled: boolean("email_enabled").default(true).notNull(),
     lifecycle: itemLifecycle("lifecycle").default("active").notNull(),
     createdAt: createdAt(),

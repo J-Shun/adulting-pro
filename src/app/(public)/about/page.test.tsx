@@ -44,6 +44,9 @@ describe("the about page", () => {
       "登入憑證",
       "IP 位址",
       "瀏覽器資訊",
+      "提前天數",
+      "單項 Email 開關",
+      "暫停全部 Email",
     ]) {
       expect(stored).toHaveTextContent(data);
     }

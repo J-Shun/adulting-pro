@@ -14,12 +14,11 @@ import { createTestUser, type TestUser } from "@/test/db/test-users";
 let current: CurrentUser | null = null;
 
 export function signInAs(user: TestUser): void {
-  const { id, name, email, leadDaysDefault, welcomeSeenAt } = user;
+  const { id, name, email, welcomeSeenAt } = user;
   current = {
     id,
     name,
     email,
-    leadDaysDefault,
     welcomeSeen: welcomeSeenAt !== null,
   };
 }

@@ -4,11 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { Activity } from "react";
 import { describe, expect, it } from "vitest";
 
-import {
-  LEAD_DAYS_DEFAULT,
-  reminderOn,
-  serveReminders,
-} from "@/test/api/test-reminder-server";
+import { reminderOn, serveReminders } from "@/test/api/test-reminder-server";
 import { freezeToday, TODAY } from "@/test/api/test-today";
 import { mockApi } from "@/test/msw/server";
 import { renderWithQuery } from "@/test/render-with-query";
@@ -32,7 +28,7 @@ const rent = reminderOn(TODAY, {
   anchorDay: 1,
 });
 
-const view = <RemindersView leadDaysDefault={LEAD_DAYS_DEFAULT} />;
+const view = <RemindersView />;
 
 async function openPanel(items: ReminderDto[], title = items[0]!.title) {
   const server = serveReminders(api, items);

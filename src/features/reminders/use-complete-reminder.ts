@@ -74,10 +74,8 @@ async function showAtOnce(
  * `onChange` runs just before the list on screen changes.
  */
 export function useCompleteReminder({
-  leadDaysDefault,
   onChange,
 }: {
-  leadDaysDefault: number;
   onChange: (id: string, action: "complete" | "undo") => void;
 }) {
   const queryClient = useQueryClient();
@@ -101,7 +99,7 @@ export function useCompleteReminder({
     onMutate: ({ item, log }) => {
       onChange(item.id, "undo");
       return showAtOnce(queryClient, item.id, (current) =>
-        undoItem(current, log, todayInTaipei(), leadDaysDefault),
+        undoItem(current, log, todayInTaipei()),
       );
     },
     onSuccess: (item) => {
@@ -131,12 +129,7 @@ export function useCompleteReminder({
       return showAtOnce(queryClient, item.id, (current) =>
         // A retry can find the reminder changed; the server will refuse.
         current.canComplete
-          ? completeItem(
-              current,
-              { completedOn, nextDueDate },
-              todayInTaipei(),
-              leadDaysDefault,
-            )
+          ? completeItem(current, { completedOn, nextDueDate }, todayInTaipei())
           : current,
       );
     },

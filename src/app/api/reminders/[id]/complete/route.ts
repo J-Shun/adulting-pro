@@ -33,7 +33,7 @@ export const POST = apiHandler(async (request: Request, context: Context) => {
   const { item, log } = await completeReminder(user.id, id, completion, today);
 
   const body: CompleteReminderResponse = {
-    item: toReminderDto(item, today, user.leadDaysDefault),
+    item: toReminderDto(item, today),
     log: toReminderLogDto(log),
   };
   return Response.json(body);

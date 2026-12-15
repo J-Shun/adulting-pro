@@ -32,10 +32,9 @@ export const PREVIEW_DAYS = 3;
 export function digestNodesFor(
   items: readonly DigestItem[],
   today: CalendarDay,
-  leadDaysDefault: number,
 ): PlannedNode[] {
   return items.flatMap((item) => {
-    const node = evaluateNode(item, today, leadDaysDefault);
+    const node = evaluateNode(item, today);
     // evaluateNode returns null when there is no due date, so it is set.
     return node ? [{ itemId: item.id, dueDate: item.nextDueDate!, node }] : [];
   });
@@ -50,14 +49,13 @@ export function digestNodesFor(
 export function upcomingPreview<Item extends DigestItem>(
   items: readonly Item[],
   today: CalendarDay,
-  leadDaysDefault: number,
   excludeItemIds: ReadonlySet<string>,
 ): Item[] {
   return items
     .filter((item) => {
       if (item.lifecycle !== "active" || !item.emailEnabled) return false;
       if (excludeItemIds.has(item.id)) return false;
-      const status = computeStatus(item, today, leadDaysDefault);
+      const status = computeStatus(item, today);
       return (
         (status.status === "due_soon" || status.status === "normal") &&
         status.daysLeft >= 1 &&

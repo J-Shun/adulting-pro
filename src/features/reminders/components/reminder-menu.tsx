@@ -24,11 +24,9 @@ import { EnablePopover } from "./enable-popover";
  */
 export function ReminderMenu({
   item,
-  leadDaysDefault,
   onChange,
 }: {
   item: ReminderDto;
-  leadDaysDefault: number;
   /** Just before the change, or the undoing of it, shows in the list. */
   onChange: (id: string, action: "change" | "undo") => void;
 }) {
@@ -65,7 +63,6 @@ export function ReminderMenu({
         onOpenChange={setEnableOpen}
         onCloseAutoFocus={returnFocus}
         item={item}
-        leadDaysDefault={leadDaysDefault}
         pending={enable.isPending}
         error={enable.error ? errorMessage(enable.error) : undefined}
         onEnable={(nextDueDate) => enable.mutate({ item, nextDueDate })}

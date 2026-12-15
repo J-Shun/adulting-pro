@@ -35,7 +35,6 @@ import { StatusBadge } from "./status-badge";
 
 interface CompleteProps {
   item: ReminderDto;
-  leadDaysDefault: number;
   onComplete: (variables: CompleteVariables) => void;
 }
 
@@ -116,7 +115,6 @@ export function CompletePopover(props: CompleteProps) {
 
 function CompleteForm({
   item,
-  leadDaysDefault,
   onComplete,
   confirmRef,
 }: CompleteProps & { confirmRef: RefObject<HTMLButtonElement | null> }) {
@@ -129,7 +127,7 @@ function CompleteForm({
     .error?.issues[0]?.message;
   const computed = dateError
     ? null
-    : completeItem(item, { completedOn }, today, leadDaysDefault);
+    : completeItem(item, { completedOn }, today);
   const replaceable =
     computed !== null && canReplaceNextDue(item, computed, today);
 
@@ -147,7 +145,7 @@ function CompleteForm({
       : undefined;
   const valid = computed !== null && nextDueError === undefined;
   const result = valid
-    ? completeItem(item, { completedOn, nextDueDate }, today, leadDaysDefault)
+    ? completeItem(item, { completedOn, nextDueDate }, today)
     : null;
 
   function submit(event: SubmitEvent<HTMLFormElement>) {

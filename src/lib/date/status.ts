@@ -1,8 +1,6 @@
 import { diffDays, parseDay } from "./calendar-day";
 import type { CalendarDay, DateEngineItem, ItemStatus } from "./types";
 
-type LeadDaysInput = Pick<DateEngineItem, "leadDays">;
-
 type StatusInput = Pick<
   DateEngineItem,
   | "kind"
@@ -14,19 +12,16 @@ type StatusInput = Pick<
 >;
 
 /**
- * N: the item's own lead days, or the user's default when it has none.
- * Throws RangeError unless `leadDaysDefault` is a non-negative integer.
+ * N: the item's lead days. Every item stores its own; there is no user-level
+ * default. Throws RangeError unless they are a non-negative integer.
  */
-export function effectiveLeadDays(
-  item: LeadDaysInput,
-  leadDaysDefault: number,
-): number {
-  if (!Number.isInteger(leadDaysDefault) || leadDaysDefault < 0) {
+function leadDaysOf(item: StatusInput): number {
+  if (!Number.isInteger(item.leadDays) || item.leadDays < 0) {
     throw new RangeError(
-      `Default lead days must be a non-negative integer: ${leadDaysDefault}`,
+      `Lead days must be a non-negative integer: ${item.leadDays}`,
     );
   }
-  return item.leadDays ?? leadDaysDefault;
+  return item.leadDays;
 }
 
 function lacksInterval(item: StatusInput): boolean {
@@ -47,17 +42,16 @@ function lacksInterval(item: StatusInput): boolean {
  * 5. due_soon     0 ≤ d ≤ N (the due day itself included)
  * 6. normal       d > N
  *
- * where d = due date − today in calendar days and N = effectiveLeadDays.
+ * where d = due date − today in calendar days and N = the item's lead days.
  */
 export function computeStatus(
   item: StatusInput,
   today: CalendarDay,
-  leadDaysDefault: number,
 ): ItemStatus {
   // Validate inputs up front, so a bad "today" fails even for items whose
   // status would not need it.
   parseDay(today);
-  const leadDays = effectiveLeadDays(item, leadDaysDefault);
+  const leadDays = leadDaysOf(item);
 
   if (item.lifecycle === "disabled") return { status: "disabled" };
   if (item.kind === "one_time" && item.lifecycle === "completed") {

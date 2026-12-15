@@ -23,7 +23,7 @@ export const POST = apiHandler(async (request: Request, context: Context) => {
   const row = await enableReminder(user.id, id, nextDueDate);
 
   const body: ReminderResponse = {
-    item: toReminderDto(row, todayInTaipei(), user.leadDaysDefault),
+    item: toReminderDto(row, todayInTaipei()),
   };
   return Response.json(body);
 });

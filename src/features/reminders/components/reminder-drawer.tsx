@@ -35,7 +35,6 @@ export function ReminderDrawer({
   item,
   prefill = null,
   walkthrough = null,
-  leadDaysDefault,
   categories,
   onClose,
   onSaved,
@@ -50,7 +49,6 @@ export function ReminderDrawer({
   prefill?: ReminderValues | null;
   /** Set while going through the items to set up, one after another. */
   walkthrough?: WalkthroughStep | null;
-  leadDaysDefault: number;
   categories: string[];
   onClose: () => void;
   onSaved: (saved: ReminderDto) => void;
@@ -117,7 +115,6 @@ export function ReminderDrawer({
           key={session}
           item={item}
           prefill={prefill}
-          leadDaysDefault={leadDaysDefault}
           categories={categories}
           onSave={async (values) => {
             onSaved(await save.mutateAsync({ item, values }));

@@ -19,7 +19,6 @@ describe("completeItem", () => {
       reminderDto({ nextDueDate: "2026-04-08", anchorDay: 8 }),
       { completedOn: TODAY },
       TODAY,
-      7,
     );
 
     expect(done).toMatchObject({
@@ -40,7 +39,6 @@ describe("completeItem", () => {
       }),
       { completedOn: TODAY },
       TODAY,
-      7,
     );
 
     expect(done).toMatchObject({
@@ -98,11 +96,9 @@ describe("undoItem", () => {
       anchorDay: 8,
       status: { status: "overdue", daysOverdue: 2 },
     });
-    const done = completeItem(before, { completedOn: TODAY }, TODAY, 7);
+    const done = completeItem(before, { completedOn: TODAY }, TODAY);
 
-    expect(undoItem(done, { dueBefore: "2026-04-08" }, TODAY, 7)).toEqual(
-      before,
-    );
+    expect(undoItem(done, { dueBefore: "2026-04-08" }, TODAY)).toEqual(before);
   });
 
   it("returns an item without a date to needs setup", () => {
@@ -111,7 +107,7 @@ describe("undoItem", () => {
       nextDueDate: "2026-05-10",
     });
 
-    expect(undoItem(filter, { dueBefore: null }, TODAY, 7)).toMatchObject({
+    expect(undoItem(filter, { dueBefore: null }, TODAY)).toMatchObject({
       nextDueDate: null,
       status: { status: "needs_setup" },
       canComplete: true,
