@@ -7,6 +7,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useToast } from "@/components/toaster";
 import { Button } from "@/components/ui/button";
 import { markWelcomeSeen } from "@/features/account/api";
+import { useLeadDaysDefault } from "@/features/account/use-lead-days-default";
 import {
   TemplatesDialog,
   type TemplatesEntry,
@@ -38,13 +39,15 @@ import { ReminderRow } from "./reminder-row";
 
 /** The dashboard below its heading: loading, error, empty and grouped list. */
 export function RemindersView({
-  leadDaysDefault,
+  leadDaysDefault: leadDaysFromServer,
   showWelcome = false,
 }: {
+  /** As the page read it; a newer value from /settings wins. */
   leadDaysDefault: number;
   /** A first sign-in: open the welcome dialog (US-01-AC2). */
   showWelcome?: boolean;
 }) {
+  const leadDaysDefault = useLeadDaysDefault(leadDaysFromServer);
   const { data: items, error, isFetching, refetch } = useQuery(remindersQuery);
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
   const [drawer, setDrawer] = useState<{
