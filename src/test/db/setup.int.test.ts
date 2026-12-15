@@ -20,7 +20,7 @@ describe("integration test database", () => {
   it("has the migrated schema, with the user defaults applied", async () => {
     const created = await createTestUser();
 
-    expect(created.leadDaysDefault).toBe(7);
+    expect(created.emailPaused).toBe(false);
     expect(created.status).toBe("active");
   });
 

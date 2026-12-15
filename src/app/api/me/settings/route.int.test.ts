@@ -29,10 +29,7 @@ async function settingsFrom(response: Response): Promise<SettingsResponse> {
 
 async function storedSettings(id: string) {
   const [row] = await db
-    .select({
-      leadDaysDefault: user.leadDaysDefault,
-      emailPaused: user.emailPaused,
-    })
+    .select({ emailPaused: user.emailPaused })
     .from(user)
     .where(eq(user.id, id));
   return row;
@@ -100,10 +97,7 @@ describe("PATCH /api/me/settings", () => {
     const settings = await settingsFrom(await patch({ emailPaused: true }));
 
     expect(settings.emailPaused).toBe(true);
-    expect(await storedSettings(me.id)).toEqual({
-      leadDaysDefault: 7,
-      emailPaused: true,
-    });
+    expect(await storedSettings(me.id)).toEqual({ emailPaused: true });
     expect((await storedSettings(someoneElse.id))?.emailPaused).toBe(false);
   });
 
@@ -117,10 +111,10 @@ describe("PATCH /api/me/settings", () => {
   });
 
   it.each([
-    // The global default lead days is going away: it cannot be changed.
-    ["the default lead days", { leadDaysDefault: 30 }],
+    // There is no global default lead days: each reminder has its own.
+    ["default lead days", { leadDaysDefault: 30 }],
     [
-      "the default lead days beside the pause",
+      "default lead days beside the pause",
       { leadDaysDefault: 30, emailPaused: true },
     ],
     ["a pause flag that is not a boolean", { emailPaused: "yes" }],
@@ -133,10 +127,7 @@ describe("PATCH /api/me/settings", () => {
 
     expect(response.status).toBe(422);
     expect((await errorOf(response)).code).toBe("validation_failed");
-    expect(await storedSettings(me.id)).toEqual({
-      leadDaysDefault: 7,
-      emailPaused: false,
-    });
+    expect(await storedSettings(me.id)).toEqual({ emailPaused: false });
   });
 
   it("refuses a body that is not JSON", async () => {

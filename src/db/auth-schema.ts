@@ -4,7 +4,6 @@ import {
   text,
   timestamp,
   boolean,
-  integer,
   uuid,
   index,
 } from "drizzle-orm/pg-core";
@@ -22,7 +21,6 @@ export const user = pgTable("user", {
     .defaultNow()
     .$onUpdate(() => /* @__PURE__ */ new Date())
     .notNull(),
-  leadDaysDefault: integer("lead_days_default").default(7).notNull(),
   welcomeSeenAt: timestamp("welcome_seen_at"),
   emailPaused: boolean("email_paused").default(false).notNull(),
   status: text("status", { enum: ["active", "deleting"] })

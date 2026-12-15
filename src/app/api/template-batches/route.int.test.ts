@@ -7,7 +7,7 @@ import {
 } from "@/app/api/reminders/[id]/route";
 import { GET as listItems, POST as postItem } from "@/app/api/reminders/route";
 import { db } from "@/db";
-import { maintenanceItems, user } from "@/db/schema";
+import { maintenanceItems } from "@/db/schema";
 import type {
   ListRemindersResponse,
   ReminderDto,
@@ -16,14 +16,13 @@ import type {
 import type { TemplateBatchResponse } from "@/features/templates/batch";
 import { findTemplate, TEMPLATES } from "@/features/templates/templates";
 import { templateToReminder } from "@/features/templates/to-reminder";
-import { addDays } from "@/lib/date";
 import {
   apiRequest,
   bodyOf,
   errorOf,
   routeContext,
 } from "@/test/api/test-requests";
-import { signInAs, signInAsNewUser, signOut } from "@/test/api/test-session";
+import { signInAsNewUser, signOut } from "@/test/api/test-session";
 import { freezeToday, NOW, TODAY } from "@/test/api/test-today";
 import type { TestUser } from "@/test/db/test-users";
 
@@ -160,29 +159,23 @@ describe("POST /api/template-batches", () => {
     expect(idsOf(await list())).toEqual([byHand.id]);
   });
 
-  it("US-24-AC5 keeps the template's lead days when the user's default changes", async () => {
-    const owner = await signInAsNewUser({ leadDaysDefault: 7 });
-    // 7 days, the same as the default, so falling back to it would show.
-    const [rent] = await createBatch(["rent"]);
-    await db
-      .update(maintenanceItems)
-      .set({
-        intervalValue: 1,
-        intervalUnit: "month",
-        nextDueDate: addDays(TODAY, 10),
-      })
-      .where(eq(maintenanceItems.id, rent!.id));
-    const [changed] = await db
-      .update(user)
-      .set({ leadDaysDefault: 30 })
-      .where(eq(user.id, owner.id))
-      .returning();
-    signInAs(changed!);
+  it("US-24-AC5 keeps the template's lead days, not the 1-week default of a new reminder", async () => {
+    await signInAsNewUser();
 
-    // Due in 10 days: "normal" under 7, "due soon" under 30.
-    expect(await list()).toMatchObject([
-      { leadDays: 7, status: { status: "normal", daysLeft: 10 } },
-    ]);
+    // A whole pack: a year ahead for the passport, on the day for the filter.
+    const [passport, filter] = await createBatch(["passport", "ac-filter"]);
+    expect(passport!.leadDays).toBe(365);
+    expect(filter!.leadDays).toBe(0);
+
+    // A single template: the form sends the template's values.
+    const single = await postItem(
+      apiRequest("/api/reminders", {
+        method: "POST",
+        body: templateToReminder(findTemplate("passport")!, TODAY),
+      }),
+      undefined,
+    );
+    expect((await bodyOf<ReminderResponse>(single)).item.leadDays).toBe(365);
   });
 
   it("answers and lists the reminders in the order they were checked", async () => {

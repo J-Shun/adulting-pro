@@ -16,8 +16,6 @@ export type CurrentUser = {
   id: string;
   name: string;
   email: string;
-  // N for items without their own lead days (computeStatus).
-  leadDaysDefault: number;
   // Whether the welcome dialog has been shown (PRD 6.0). Not the time: the
   // UI only needs to know whether to show it.
   welcomeSeen: boolean;
@@ -30,12 +28,11 @@ export const getSessionUser = cache(async (): Promise<CurrentUser | null> => {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return null;
 
-  const { id, name, email, leadDaysDefault, welcomeSeenAt } = session.user;
+  const { id, name, email, welcomeSeenAt } = session.user;
   return {
     id,
     name,
     email,
-    leadDaysDefault,
     welcomeSeen: welcomeSeenAt != null,
   };
 });
