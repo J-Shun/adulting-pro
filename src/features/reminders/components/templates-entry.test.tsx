@@ -178,11 +178,12 @@ describe("使用模板", () => {
     for (let question = 0; question < 4; question++) await click("否");
     await click("確認建立");
 
-    const result = await screen.findByText(
-      "已建立 6 項，其中 5 項還需要設定。",
+    expect(
+      await screen.findByText("已建立 6 項，其中 5 項還需要設定"),
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
     );
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(result).toHaveFocus();
     expect(api.batches).toHaveLength(1);
     expect(
       await screen.findByRole("region", { name: "待設定 5 項" }),
