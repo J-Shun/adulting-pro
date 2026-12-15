@@ -1,11 +1,15 @@
 "use client";
 
-import { BellIcon } from "lucide-react";
+import { BellIcon, SettingsIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-// Pages are added here as they are built (handbook, vault, settings).
-const LINKS = [{ href: "/dashboard", label: "提醒", icon: BellIcon }] as const;
+// Pages are added here as they are built (handbook, vault), in the order
+// of UI spec 3.1: 提醒, 手冊, Vault, 設定.
+const LINKS = [
+  { href: "/dashboard", label: "提醒", icon: BellIcon },
+  { href: "/settings", label: "設定", icon: SettingsIcon },
+] as const;
 
 /**
  * Main navigation: tabs fixed to the bottom on phones, a sidebar from `md`
