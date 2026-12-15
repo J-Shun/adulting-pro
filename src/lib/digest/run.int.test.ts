@@ -87,6 +87,27 @@ describe("recordDigests", () => {
     expect(digest!.nodes).toHaveLength(1);
   });
 
+  it("keeps no digest when every node today was already sent for the same due date", async () => {
+    const owner = await createTestUser();
+    const passport = await itemOf(owner, {
+      title: "換護照",
+      nextDueDate: addDays(DAY, 14),
+      leadDays: 14,
+    });
+    await recordDigests(DAY);
+
+    // d = N again a week later, for the same due date.
+    await db
+      .update(maintenanceItems)
+      .set({ leadDays: 7 })
+      .where(eq(maintenanceItems.id, passport.id));
+    await recordDigests(addDays(DAY, 7));
+
+    expect(
+      (await storedDigests(owner.id)).map((digest) => digest.digestDate),
+    ).toEqual([DAY]);
+  });
+
   it("skips users who paused all email or whose account is being deleted", async () => {
     const paused = await createTestUser({ emailPaused: true });
     const deleting = await createTestUser({ status: "deleting" });
