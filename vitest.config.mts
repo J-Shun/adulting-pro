@@ -55,7 +55,7 @@ export default defineConfig({
     ],
     coverage: {
       provider: "v8",
-      include: ["src/**/*.{ts,tsx}"],
+      include: ["src/**/*.{ts,tsx}", "emails/**/*.tsx"],
       // test-*.ts are test-only helpers (fast-check generators, item
       // builders); src/test holds the test harness itself.
       exclude: ["src/**/*.test.{ts,tsx}", "src/**/test-*.ts", "src/test/**"],
