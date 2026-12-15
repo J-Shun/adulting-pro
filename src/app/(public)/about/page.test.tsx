@@ -90,6 +90,17 @@ describe("the about page", () => {
     expect(email).toHaveTextContent("登入後於網站上方顯示提示");
   });
 
+  it("describes the handbooks as working", () => {
+    render(<AboutPage />);
+
+    const what = screen.getByRole("region", { name: "這是什麼" });
+    expect(
+      within(what)
+        .getByText(/^緊急手冊：/)
+        .closest("li"),
+    ).not.toHaveTextContent("開發中");
+  });
+
   it("describes the digest and pausing all email as working", () => {
     render(<AboutPage />);
 

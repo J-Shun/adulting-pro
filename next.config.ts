@@ -10,6 +10,12 @@ const nextConfig: NextConfig = {
         loaders: ["@tailwindcss/turbopack"],
         as: "*.css",
       },
+      // Handbooks: import.meta.glob("…/*.md", { query: "?raw" }) gives the
+      // text of each file. Vite (the tests) handles "?raw" by itself.
+      "*.md": {
+        condition: { query: "?raw" },
+        type: "raw",
+      },
     },
   },
 };

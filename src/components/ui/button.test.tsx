@@ -15,12 +15,12 @@ describe("Button", () => {
   it("renders its child element instead when asChild is set", () => {
     render(
       <Button asChild className="w-full">
-        <a href="/emergency">緊急手冊</a>
+        <a href="https://example.com">外部連結</a>
       </Button>,
     );
 
-    const link = screen.getByRole("link", { name: "緊急手冊" });
-    expect(link).toHaveAttribute("href", "/emergency");
+    const link = screen.getByRole("link", { name: "外部連結" });
+    expect(link).toHaveAttribute("href", "https://example.com");
     expect(link).toHaveAttribute("data-slot", "button");
     expect(link).toHaveClass("w-full");
   });

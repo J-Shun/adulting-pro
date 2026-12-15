@@ -31,7 +31,6 @@ export default function AboutPage() {
             <li>每日摘要信：把當天該處理的事寄到你的信箱。</li>
             <li>
               緊急手冊：交通事故、證件遺失、漏水停電時的處理順序，不用登入也能看。
-              <InProgress />
             </li>
             <li>
               Life Vault：整理房東、保險客服、診所等聯絡資料。
