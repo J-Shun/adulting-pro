@@ -101,8 +101,8 @@ export default function AboutPage() {
             Email 通知。
           </p>
           <p>
-            在設定頁暫停全部信件。
-            <InProgress />
+            你也可以在設定頁「暫停全部
+            Email」，暫停期間不會寄任何摘要信；站內的提醒狀態照常顯示。
           </p>
           <p>
             信件透過寄信服務 Resend 寄出，所以它會處理你的 Email

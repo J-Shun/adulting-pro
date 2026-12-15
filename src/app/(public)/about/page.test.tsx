@@ -87,7 +87,7 @@ describe("the about page", () => {
     expect(email).toHaveTextContent("登入後於網站上方顯示提示");
   });
 
-  it("describes the digest as working, except pausing all email", () => {
+  it("describes the digest and pausing all email as working", () => {
     render(<AboutPage />);
 
     const what = screen.getByRole("region", { name: "這是什麼" });
@@ -99,10 +99,8 @@ describe("the about page", () => {
 
     const email = screen.getByRole("region", { name: "怎麼寄信給你" });
     expect(email).toHaveTextContent("不含備註和 Life Vault 的內容");
-    expect(within(email).getAllByText("開發中")).toHaveLength(1);
-    expect(within(email).getByText("開發中").closest("p")).toHaveTextContent(
-      "暫停全部信件",
-    );
+    expect(within(email).queryByText("開發中")).not.toBeInTheDocument();
+    expect(email).toHaveTextContent("在設定頁「暫停全部 Email」");
     expect(email).toHaveTextContent("不含內容的帳號識別碼");
   });
 });
