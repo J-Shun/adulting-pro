@@ -137,7 +137,7 @@ e2e/                   Playwright
 | :-: | :--- | :--- |
 | 1 | 專案骨架、CI、Docker Postgres、Drizzle schema＋migration、Better Auth Google 登入、**日期引擎＋完整測試** | 重新熟悉 TS／Vitest；第一次寫 schema 與 migration |
 | 2 | 提醒 API（CRUD、完成、復原、停用、重新啟用、刪除）＋儀表板清單（依狀態分組、搜尋與篩選）與抽屜表單 | REST 設計、交易、ownership 驗證、TanStack Query 樂觀更新 |
-| 3 | 歡迎視窗、使用模板（模板包＋單一模板）、Starter Pack（modal 內 4 題引導、勾選確認、批次建立防連點）、建立結果橫幅與逐項設定 | idempotency、內容驅動 UI |
+| 3 | 歡迎視窗、使用模板（模板包＋單一模板）、Starter Pack（modal 內 4 題引導、勾選確認、批次建立防連點）、建立結果提示與逐項設定 | idempotency、內容驅動 UI |
 | 4 | 每日摘要排程、React Email 模板、寄送紀錄、通知設定頁、站內失敗提示 | 冪等排程、外部服務整合、cron 安全 |
 | 5 | 緊急手冊（Markdown 內容、步驟卡片）＋PWA 離線、Life Vault 最小版 | Service Worker 生命週期、cache 策略 |
 | 6 | 帳號刪除、a11y 檢查（axe＋鍵盤巡覽）、Playwright E2E、部署、README 展示（截圖、架構圖、排程時序圖） | 收尾與文件 |
