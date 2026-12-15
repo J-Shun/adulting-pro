@@ -13,6 +13,13 @@ export const PACKS: readonly Pack[] = loadContent(
   }),
 );
 
+/** The Starter Pack: the one pack the welcome dialog and empty list offer. */
+export const STARTER_PACK_ID = "starter";
+
+export function findPack(id: string): Pack | undefined {
+  return PACKS.find((pack) => pack.id === id);
+}
+
 /**
  * Answers by question id. A skipped question is null or missing. They stay
  * in the browser and are never sent to the server (US-10-AC4).
