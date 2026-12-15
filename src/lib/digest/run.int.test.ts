@@ -5,15 +5,22 @@ import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
 import { db } from "@/db";
-import { maintenanceItems } from "@/db/schema";
-import { addDays } from "@/lib/date";
+import { maintenanceItems, user } from "@/db/schema";
+import { addDays, computeStatus } from "@/lib/date";
+import { fakeSender } from "@/test/digest/fake-sender";
 import { storedDigests } from "@/test/db/test-digests";
 import { itemOf } from "@/test/db/test-reminders";
 import { createTestUser } from "@/test/db/test-users";
 
-import { recordDigests } from "./run";
+import { recordDigests, runDigest } from "./run";
 
 const DAY = "2027-03-01";
+
+/** 08:05 in Taipei on `day`: when the 00:00 UTC cron has just started. */
+const morningOf = (day: string) => new Date(`${day}T00:05:00Z`);
+
+/** 10:00 in Taipei on `day`. */
+const tenOClockOf = (day: string) => new Date(`${day}T02:00:00Z`);
 
 describe("recordDigests", () => {
   it("writes one pending digest with the nodes each item hits today", async () => {
@@ -133,5 +140,240 @@ describe("recordDigests", () => {
     expect(digest!.nodes).toEqual([
       { itemId: item.id, dueDate: addDays(DAY, 14), node: "lead" },
     ]);
+  });
+});
+
+describe("runDigest", () => {
+  const DAY2 = "2027-06-01";
+
+  async function setStoredLeadDays(itemId: string, leadDays: number) {
+    await db
+      .update(maintenanceItems)
+      .set({ leadDays })
+      .where(eq(maintenanceItems.id, itemId));
+  }
+
+  it("sends one digest to the Google account email, with today's items and the 3-day preview", async () => {
+    const { sender, sentTo } = fakeSender();
+    const owner = await createTestUser({ leadDaysDefault: 7 });
+    const rent = await itemOf(owner, { title: "繳房租", nextDueDate: DAY2 });
+    const filter = await itemOf(owner, {
+      title: "換濾網",
+      nextDueDate: addDays(DAY2, 2),
+    });
+
+    const result = await runDigest({ now: morningOf(DAY2), sender });
+
+    expect(result.date).toBe(DAY2);
+    const [sent, ...more] = sentTo(owner.email);
+    expect(more).toEqual([]);
+    expect(sent).toEqual({
+      idempotencyKey: `digest:${owner.id}:${DAY2}`,
+      message: {
+        to: owner.email,
+        digestDate: DAY2,
+        today: [
+          {
+            itemId: rent.id,
+            title: "繳房租",
+            dueDate: DAY2,
+            status: { status: "due_soon", daysLeft: 0 },
+            node: "due",
+          },
+        ],
+        upcoming: [
+          {
+            itemId: filter.id,
+            title: "換濾網",
+            dueDate: addDays(DAY2, 2),
+            status: { status: "due_soon", daysLeft: 2 },
+          },
+        ],
+      },
+    });
+    const [digest] = await storedDigests(owner.id);
+    expect(digest).toMatchObject({
+      status: "accepted",
+      attempts: 1,
+      providerMessageId: expect.stringMatching(/^fake-/),
+      lastError: null,
+    });
+  });
+
+  it("keeps a digest pending when sending fails, and the next run sends the same digest with the same key", async () => {
+    const { sender, sentTo, failFor, recover } = fakeSender();
+    const owner = await createTestUser();
+    await itemOf(owner, { title: "繳房租", nextDueDate: DAY2 });
+
+    failFor(owner.email);
+    const first = await runDigest({ now: morningOf(DAY2), sender });
+    expect(first.failed).toBeGreaterThanOrEqual(1);
+    const [failed] = await storedDigests(owner.id);
+    expect(failed).toMatchObject({
+      status: "pending",
+      attempts: 1,
+      lastError: "fake provider rejected the email",
+    });
+
+    recover(owner.email);
+    await runDigest({ now: tenOClockOf(DAY2), sender });
+
+    const [sent, ...more] = sentTo(owner.email);
+    expect(more).toEqual([]);
+    expect(sent!.idempotencyKey).toBe(`digest:${owner.id}:${DAY2}`);
+    expect(sent!.message.today).toHaveLength(1);
+    const [digest] = await storedDigests(owner.id);
+    expect(digest).toMatchObject({
+      status: "accepted",
+      attempts: 2,
+      lastError: null,
+    });
+  });
+
+  it("does not send a recorded digest once the account is being deleted", async () => {
+    const { sender, sentTo, failFor, recover } = fakeSender();
+    const owner = await createTestUser();
+    await itemOf(owner, { title: "繳房租", nextDueDate: DAY2 });
+    failFor(owner.email);
+    await runDigest({ now: morningOf(DAY2), sender });
+    recover(owner.email);
+
+    await db
+      .update(user)
+      .set({ status: "deleting" })
+      .where(eq(user.id, owner.id));
+    await runDigest({ now: tenOClockOf(DAY2), sender });
+
+    expect(sentTo(owner.email)).toEqual([]);
+    const [digest] = await storedDigests(owner.id);
+    expect(digest!.status).toBe("pending");
+  });
+
+  describe("US-15 daily digest", () => {
+    it("US-15-AC2 sends nothing on a day when no item hits a node", async () => {
+      const { sender, sentTo } = fakeSender();
+      const owner = await createTestUser();
+      await itemOf(owner, { title: "後天到期", nextDueDate: addDays(DAY2, 2) });
+      await itemOf(owner, { title: "下個月", nextDueDate: addDays(DAY2, 30) });
+
+      await runDigest({ now: morningOf(DAY2), sender });
+
+      expect(sentTo(owner.email)).toEqual([]);
+      expect(await storedDigests(owner.id)).toEqual([]);
+    });
+
+    it("US-15-AC4 an item due today but created after the morning run is not sent today, and is listed as overdue day 1 tomorrow", async () => {
+      const { sender, sentTo } = fakeSender();
+      const owner = await createTestUser();
+      await itemOf(owner, { title: "繳房租", nextDueDate: DAY2 });
+      await runDigest({ now: morningOf(DAY2), sender });
+
+      const late = await itemOf(owner, {
+        title: "10 點才建立",
+        nextDueDate: DAY2,
+      });
+      // Even a rerun the same day leaves today's digest as it was.
+      await runDigest({ now: tenOClockOf(DAY2), sender });
+      await runDigest({ now: morningOf(addDays(DAY2, 1)), sender });
+
+      const sent = sentTo(owner.email).map(({ message }) => ({
+        day: message.digestDate,
+        items: message.today.map(({ title, node }) => ({ title, node })),
+      }));
+      expect(sent).toEqual([
+        { day: DAY2, items: [{ title: "繳房租", node: "due" }] },
+        {
+          day: addDays(DAY2, 1),
+          items: [
+            { title: "10 點才建立", node: "overdue_1" },
+            { title: "繳房租", node: "overdue_1" },
+          ],
+        },
+      ]);
+      const nodesOfLate = (await storedDigests(owner.id)).flatMap((digest) =>
+        digest.nodes.filter((node) => node.itemId === late.id),
+      );
+      expect(nodesOfLate).toEqual([
+        { itemId: late.id, dueDate: DAY2, node: "overdue_1" },
+      ]);
+    });
+  });
+
+  describe("US-16 no duplicates", () => {
+    it("US-16-AC1 running twice the same day sends one email", async () => {
+      const { sender, sentTo } = fakeSender();
+      const owner = await createTestUser();
+      await itemOf(owner, { title: "繳房租", nextDueDate: DAY2 });
+
+      await runDigest({ now: morningOf(DAY2), sender });
+      await runDigest({ now: morningOf(DAY2), sender });
+
+      expect(sentTo(owner.email)).toHaveLength(1);
+      expect(await storedDigests(owner.id)).toHaveLength(1);
+    });
+
+    it("US-16-AC2 the same node of the same item is never in two emails", async () => {
+      const { sender, sentTo } = fakeSender();
+      const owner = await createTestUser();
+      const passport = await itemOf(owner, {
+        title: "換護照",
+        nextDueDate: addDays(DAY2, 14),
+        leadDays: 14,
+      });
+      await itemOf(owner, { title: "繳房租", nextDueDate: addDays(DAY2, 7) });
+
+      await runDigest({ now: morningOf(DAY2), sender });
+      // A week later the user shortens the notice to 1 week: d = N again,
+      // so the lead node is hit a second time for the same due date.
+      await setStoredLeadDays(passport.id, 7);
+      await runDigest({ now: morningOf(addDays(DAY2, 7)), sender });
+
+      const leads = sentTo(owner.email).flatMap(({ message }) =>
+        message.today.filter(
+          (item) => item.itemId === passport.id && item.node === "lead",
+        ),
+      );
+      expect(leads).toHaveLength(1);
+      // The rent's due node still went out on the second day.
+      expect(sentTo(owner.email)).toHaveLength(2);
+    });
+  });
+
+  describe("US-17 control email", () => {
+    it("US-17-AC1 sends nothing to a user who paused all email", async () => {
+      const { sender, sentTo } = fakeSender();
+      const owner = await createTestUser({ emailPaused: true });
+      await itemOf(owner, { title: "繳房租", nextDueDate: DAY2 });
+
+      await runDigest({ now: morningOf(DAY2), sender });
+
+      expect(sentTo(owner.email)).toEqual([]);
+    });
+
+    it("US-17-AC2 an email-off item is in neither today's section nor the preview, and its status still shows", async () => {
+      const { sender, sentTo } = fakeSender();
+      const owner = await createTestUser();
+      await itemOf(owner, { title: "繳房租", nextDueDate: DAY2 });
+      const quietToday = await itemOf(owner, {
+        title: "不寄信：今天",
+        nextDueDate: DAY2,
+        emailEnabled: false,
+      });
+      await itemOf(owner, {
+        title: "不寄信：後天",
+        nextDueDate: addDays(DAY2, 2),
+        emailEnabled: false,
+      });
+
+      await runDigest({ now: morningOf(DAY2), sender });
+
+      const [sent] = sentTo(owner.email);
+      expect(sent!.message.today.map((item) => item.title)).toEqual(["繳房租"]);
+      expect(sent!.message.upcoming).toEqual([]);
+      expect(computeStatus(quietToday, DAY2, owner.leadDaysDefault)).toEqual({
+        status: "due_soon",
+        daysLeft: 0,
+      });
+    });
   });
 });
