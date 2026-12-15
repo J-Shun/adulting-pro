@@ -12,7 +12,7 @@ import { storedDigests } from "@/test/db/test-digests";
 import { itemOf } from "@/test/db/test-reminders";
 import { createTestUser } from "@/test/db/test-users";
 
-import { recordDigests, runDigest } from "./run";
+import { recordDigests, runDigest, sendPendingDigests } from "./run";
 
 const DAY = "2027-03-01";
 
@@ -268,6 +268,132 @@ describe("runDigest", () => {
     expect(sentTo(owner.email)).toEqual([]);
     const [digest] = await storedDigests(owner.id);
     expect(digest!.status).toBe("pending");
+  });
+
+  describe("items dealt with between recording and sending", () => {
+    const DAY3 = "2027-09-01";
+
+    async function updateItem(
+      itemId: string,
+      values: Partial<typeof maintenanceItems.$inferInsert>,
+    ) {
+      await db
+        .update(maintenanceItems)
+        .set(values)
+        .where(eq(maintenanceItems.id, itemId));
+    }
+
+    it("leaves out items completed, rescheduled, disabled or with email turned off since recording", async () => {
+      const { sender, sentTo } = fakeSender();
+      const owner = await createTestUser();
+      await itemOf(owner, { title: "還沒處理", nextDueDate: DAY3 });
+      const completed = await itemOf(owner, {
+        title: "完成了（單次）",
+        nextDueDate: DAY3,
+      });
+      const renewed = await itemOf(owner, {
+        title: "完成了（週期）",
+        kind: "recurring",
+        intervalValue: 1,
+        intervalUnit: "month",
+        nextDueDate: DAY3,
+      });
+      const moved = await itemOf(owner, {
+        title: "改了日期",
+        nextDueDate: DAY3,
+      });
+      const disabled = await itemOf(owner, {
+        title: "停用",
+        nextDueDate: DAY3,
+      });
+      const quiet = await itemOf(owner, {
+        title: "關閉通知",
+        nextDueDate: DAY3,
+      });
+      const removed = await itemOf(owner, { title: "刪除", nextDueDate: DAY3 });
+      await recordDigests(DAY3);
+
+      await updateItem(completed.id, { lifecycle: "completed" });
+      await updateItem(renewed.id, { nextDueDate: addDays(DAY3, 30) });
+      await updateItem(moved.id, { nextDueDate: addDays(DAY3, 10) });
+      await updateItem(disabled.id, { lifecycle: "disabled" });
+      await updateItem(quiet.id, { emailEnabled: false });
+      await db
+        .delete(maintenanceItems)
+        .where(eq(maintenanceItems.id, removed.id));
+      await sendPendingDigests(DAY3, sender);
+
+      const [sent] = sentTo(owner.email);
+      expect(sent!.message.today.map((item) => item.title)).toEqual([
+        "還沒處理",
+      ]);
+      // The left-out nodes stay recorded, so they are never sent later.
+      const [digest] = await storedDigests(owner.id);
+      expect(digest).toMatchObject({ status: "accepted" });
+      expect(digest!.nodes).toHaveLength(6);
+    });
+
+    it("lists an item again when its completion was undone before sending", async () => {
+      const { sender, sentTo } = fakeSender();
+      const owner = await createTestUser();
+      const rent = await itemOf(owner, {
+        title: "繳房租",
+        kind: "recurring",
+        intervalValue: 1,
+        intervalUnit: "month",
+        nextDueDate: DAY3,
+      });
+      await recordDigests(DAY3);
+
+      await updateItem(rent.id, { nextDueDate: addDays(DAY3, 30) });
+      await updateItem(rent.id, { nextDueDate: DAY3 });
+      await sendPendingDigests(DAY3, sender);
+
+      expect(
+        sentTo(owner.email)[0]!.message.today.map((item) => item.title),
+      ).toEqual(["繳房租"]);
+    });
+
+    it("sends nothing and marks the digest skipped when every item was dealt with, keeping its nodes", async () => {
+      const { sender, sentTo } = fakeSender();
+      const owner = await createTestUser();
+      const rent = await itemOf(owner, { title: "繳房租", nextDueDate: DAY3 });
+      await itemOf(owner, { title: "後天到期", nextDueDate: addDays(DAY3, 2) });
+      await recordDigests(DAY3);
+
+      await updateItem(rent.id, { lifecycle: "completed" });
+      const result = await sendPendingDigests(DAY3, sender);
+
+      expect(result.skipped).toBeGreaterThanOrEqual(1);
+      expect(sentTo(owner.email)).toEqual([]);
+      const [digest] = await storedDigests(owner.id);
+      expect(digest).toMatchObject({ status: "skipped", attempts: 0 });
+      expect(digest!.nodes).toEqual([
+        { itemId: rent.id, dueDate: DAY3, node: "due" },
+      ]);
+
+      // A skipped digest is final: not sent even if the item is reopened.
+      await updateItem(rent.id, { lifecycle: "active" });
+      await runDigest({ now: tenOClockOf(DAY3), sender });
+      expect(sentTo(owner.email)).toEqual([]);
+    });
+
+    it("marks the digest skipped when the user paused all email after it was recorded", async () => {
+      const { sender, sentTo } = fakeSender();
+      const owner = await createTestUser();
+      await itemOf(owner, { title: "繳房租", nextDueDate: DAY3 });
+      await recordDigests(DAY3);
+
+      await db
+        .update(user)
+        .set({ emailPaused: true })
+        .where(eq(user.id, owner.id));
+      await sendPendingDigests(DAY3, sender);
+
+      expect(sentTo(owner.email)).toEqual([]);
+      const [digest] = await storedDigests(owner.id);
+      expect(digest!.status).toBe("skipped");
+    });
   });
 
   describe("US-15 daily digest", () => {

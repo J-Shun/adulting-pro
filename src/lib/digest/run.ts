@@ -4,11 +4,14 @@
 //      digest and its digest_nodes in one transaction. A digest that already
 //      exists is left as it is, so its content never changes after it is
 //      created and a rerun records nothing new.
-//   2. send: every digest of today still pending goes to the sender, after
-//      checking again that the account is not being deleted and email is not
-//      paused. Accepted digests are never sent again; a failed send stays
-//      pending, so a later run (or the retry job) sends the same digest with
-//      the same idempotency key.
+//   2. send: every digest of today still pending is built into an email
+//      right before it is sent, from the items as they are now. Nodes whose
+//      item was dealt with since (completed, rescheduled, disabled, email
+//      turned off, deleted) are left out. When nothing is left, or the user
+//      paused all email, the digest is marked skipped and never sent; an
+//      account being deleted is left alone. Accepted and skipped digests are
+//      never sent again; a failed send stays pending, so a later run (or the
+//      retry job) sends the digest again with the same idempotency key.
 //
 // Safe to run again the same day: the UNIQUE keys on digests
 // (user_id, digest_date) and digest_nodes (item_id, due_date, node) make
@@ -57,8 +60,10 @@ export interface SendResult {
   sent: number;
   /** Digests whose send failed in this run; they stay pending. */
   failed: number;
-  /** Pending digests not sent: account being deleted or email paused. */
+  /** Digests marked skipped: nothing left to tell, or email paused. */
   skipped: number;
+  /** Pending digests left alone because the account is being deleted. */
+  held: number;
 }
 
 export type DigestRunResult = { date: CalendarDay } & RecordResult & SendResult;
@@ -211,15 +216,24 @@ export async function sendPendingDigests(
     .from(digests)
     .where(and(eq(digests.digestDate, today), eq(digests.status, "pending")));
 
-  const result: SendResult = { sent: 0, failed: 0, skipped: 0 };
+  const result: SendResult = { sent: 0, failed: 0, skipped: 0, held: 0 };
   for (const digest of pending) {
-    // Built right before sending, so an account deleted or email paused
-    // since the digest was recorded is caught here.
-    const message = await buildMessage(digest.id, digest.userId, today);
-    if (!message) {
+    // Built right before sending, so whatever changed since the digest was
+    // recorded (account, email settings, the items) is caught here.
+    const built = await buildMessage(digest.id, digest.userId, today);
+    if (built.kind === "hold") {
+      result.held += 1;
+      continue;
+    }
+    if (built.kind === "skip") {
+      await db
+        .update(digests)
+        .set({ status: "skipped" })
+        .where(eq(digests.id, digest.id));
       result.skipped += 1;
       continue;
     }
+    const { message } = built;
 
     try {
       const { providerMessageId } = await sender.send(message, {
@@ -247,16 +261,24 @@ export async function sendPendingDigests(
   return result;
 }
 
+type BuiltMessage =
+  | { kind: "send"; message: DigestMessage }
+  /** Nothing to send, now or later: mark the digest skipped. */
+  | { kind: "skip" }
+  /** The account is being deleted: leave the digest for the deletion. */
+  | { kind: "hold" };
+
 /**
- * The email for one digest, or null when it must not be sent: the account
- * is being deleted, the user paused all email, or every item in it has
- * since been deleted.
+ * The email for one digest, from the items as they are now. A node is left
+ * out when its item no longer waits on that due date: completed or
+ * rescheduled (an undo restores the date, and the node counts again),
+ * disabled, email turned off, or deleted (its node went with it).
  */
 async function buildMessage(
   digestId: string,
   userId: string,
   today: CalendarDay,
-): Promise<DigestMessage | null> {
+): Promise<BuiltMessage> {
   const [owner] = await db
     .select({
       email: user.email,
@@ -266,7 +288,8 @@ async function buildMessage(
     })
     .from(user)
     .where(eq(user.id, userId));
-  if (!owner || owner.status !== "active" || owner.emailPaused) return null;
+  if (!owner || owner.status !== "active") return { kind: "hold" };
+  if (owner.emailPaused) return { kind: "skip" };
 
   const nodes = await db
     .select({
@@ -278,9 +301,15 @@ async function buildMessage(
     .innerJoin(maintenanceItems, eq(maintenanceItems.id, digestNodes.itemId))
     .where(eq(digestNodes.digestId, digestId))
     .orderBy(asc(digestNodes.dueDate), asc(maintenanceItems.title));
-  if (nodes.length === 0) return null;
+  const current = nodes.filter(
+    ({ dueDate, item }) =>
+      item.lifecycle === "active" &&
+      item.emailEnabled &&
+      item.nextDueDate === dueDate,
+  );
+  if (current.length === 0) return { kind: "skip" };
 
-  const inToday = new Set(nodes.map(({ item }) => item.id));
+  const inToday = new Set(current.map(({ item }) => item.id));
   const upcoming = upcomingPreview(
     await loadEvaluatedItems(today, userId),
     today,
@@ -298,15 +327,16 @@ async function buildMessage(
     status: computeStatus(item, today, owner.leadDaysDefault),
   });
 
-  return {
+  const message: DigestMessage = {
     to: owner.email,
     digestDate: today,
-    today: nodes.map(({ node, dueDate, item }) => ({
+    today: current.map(({ node, dueDate, item }) => ({
       ...toMessageItem(item, dueDate),
       node,
     })),
     upcoming: upcoming.map((item) => toMessageItem(item, item.nextDueDate!)),
   };
+  return { kind: "send", message };
 }
 
 function sqlIncrement() {
