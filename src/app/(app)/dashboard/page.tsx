@@ -32,7 +32,12 @@ export default function DashboardPage() {
 
 async function Reminders() {
   // Redirects to /auth when there is no valid session.
-  const { leadDaysDefault } = await getCurrentUser();
+  const { leadDaysDefault, welcomeSeen } = await getCurrentUser();
 
-  return <RemindersView leadDaysDefault={leadDaysDefault} />;
+  return (
+    <RemindersView
+      leadDaysDefault={leadDaysDefault}
+      showWelcome={!welcomeSeen}
+    />
+  );
 }

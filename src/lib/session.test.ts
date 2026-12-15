@@ -16,6 +16,7 @@ const session = {
     email: "ming@example.test",
     leadDaysDefault: 14,
     emailPaused: false,
+    welcomeSeenAt: null,
     image: null,
   },
   session: { token: "secret-token", ipAddress: "127.0.0.1" },
@@ -26,6 +27,7 @@ const expectedUser = {
   name: "小明",
   email: "ming@example.test",
   leadDaysDefault: 14,
+  welcomeSeen: false,
 };
 
 beforeEach(() => {
@@ -37,6 +39,15 @@ describe("getSessionUser", () => {
     getSession.mockResolvedValue(session);
 
     expect(await getSessionUser()).toEqual(expectedUser);
+  });
+
+  it("says whether the welcome dialog has been shown", async () => {
+    getSession.mockResolvedValue({
+      ...session,
+      user: { ...session.user, welcomeSeenAt: new Date("2026-12-01") },
+    });
+
+    expect(await getSessionUser()).toMatchObject({ welcomeSeen: true });
   });
 
   it("returns null without a session", async () => {

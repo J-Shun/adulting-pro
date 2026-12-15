@@ -53,8 +53,13 @@ export const EMPTY_FORM: ReminderFormValues = {
   emailEnabled: true,
 };
 
-/** The form filled in with a stored reminder. */
-export function formValuesOf(item: ReminderDto): ReminderFormValues {
+/**
+ * The form filled in with a stored reminder, or with the values of a new one
+ * (a template's, from templateToReminder).
+ */
+export function formValuesOf(
+  item: Pick<ReminderDto, keyof ReminderValues>,
+): ReminderFormValues {
   return {
     title: item.title,
     category: item.category ?? "",

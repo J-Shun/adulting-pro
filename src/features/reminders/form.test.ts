@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { TEMPLATES } from "@/features/templates/templates";
+import { templateToReminder } from "@/features/templates/to-reminder";
 import { reminderDto } from "@/test/api/test-reminder-dto";
 
 import {
@@ -175,6 +177,14 @@ describe("formValuesOf", () => {
     const values = schema.parse(formValuesOf(item));
 
     expect(changedFields(item, values)).toEqual({});
+  });
+
+  // The form prefilled from a template must save the same reminder as the
+  // Starter Pack makes from it.
+  it.each(TEMPLATES)("saves the template $id unchanged", (template) => {
+    const prefill = templateToReminder(template, TODAY);
+
+    expect(schema.parse(formValuesOf(prefill))).toEqual(prefill);
   });
 });
 

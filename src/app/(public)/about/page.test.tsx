@@ -3,6 +3,7 @@ import { render, screen, within } from "@testing-library/react";
 import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
 import { describe, expect, it, vi } from "vitest";
 
+import { WELCOME_SUMMARY } from "@/features/account/welcome";
 import { config } from "@/proxy";
 
 import AboutPage from "./page";
@@ -47,5 +48,21 @@ describe("the about page", () => {
       expect(stored).toHaveTextContent(data);
     }
     expect(within(stored).queryByText("開發中")).not.toBeInTheDocument();
+  });
+
+  it("US-21-AC4 says everything the welcome dialog says", () => {
+    const { container } = render(<AboutPage />);
+
+    for (const sentence of WELCOME_SUMMARY) {
+      expect(container.textContent).toContain(sentence);
+    }
+  });
+
+  it("says what the Starter Pack keeps, and when the welcome was seen", () => {
+    render(<AboutPage />);
+
+    const stored = screen.getByRole("region", { name: "我們保存哪些資料" });
+    expect(stored).toHaveTextContent("Starter Pack 的回答不會保存");
+    expect(stored).toHaveTextContent("歡迎視窗出現的時間");
   });
 });
