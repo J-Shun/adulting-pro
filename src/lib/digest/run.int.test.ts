@@ -7,12 +7,18 @@ import { describe, expect, it } from "vitest";
 import { db } from "@/db";
 import { maintenanceItems, user } from "@/db/schema";
 import { addDays, computeStatus } from "@/lib/date";
-import { fakeSender } from "@/test/digest/fake-sender";
+import { fakeSender, fakeSleep } from "@/test/digest/fake-sender";
 import { storedDigests } from "@/test/db/test-digests";
 import { itemOf } from "@/test/db/test-reminders";
 import { createTestUser } from "@/test/db/test-users";
 
-import { recordDigests, runDigest, sendPendingDigests } from "./run";
+import {
+  MAX_SEND_ATTEMPTS,
+  RETRY_DELAYS_MS,
+  recordDigests,
+  runDigest,
+  sendPendingDigests,
+} from "./run";
 
 const DAY = "2027-03-01";
 
@@ -223,21 +229,22 @@ describe("runDigest", () => {
 
   it("keeps a digest pending when sending fails, and the next run sends the same digest with the same key", async () => {
     const { sender, sentTo, failFor, recover } = fakeSender();
+    const { sleep } = fakeSleep();
     const owner = await createTestUser();
     await itemOf(owner, { title: "繳房租", nextDueDate: DAY2 });
 
     failFor(owner.email);
-    const first = await runDigest({ now: morningOf(DAY2), sender });
+    const first = await runDigest({ now: morningOf(DAY2), sender, sleep });
     expect(first.failed).toBeGreaterThanOrEqual(1);
     const [failed] = await storedDigests(owner.id);
     expect(failed).toMatchObject({
       status: "pending",
-      attempts: 1,
+      attempts: MAX_SEND_ATTEMPTS,
       lastError: "fake provider rejected the email",
     });
 
     recover(owner.email);
-    await runDigest({ now: tenOClockOf(DAY2), sender });
+    await runDigest({ now: tenOClockOf(DAY2), sender, sleep });
 
     const [sent, ...more] = sentTo(owner.email);
     expect(more).toEqual([]);
@@ -246,8 +253,96 @@ describe("runDigest", () => {
     const [digest] = await storedDigests(owner.id);
     expect(digest).toMatchObject({
       status: "accepted",
-      attempts: 2,
+      attempts: MAX_SEND_ATTEMPTS + 1,
       lastError: null,
+    });
+  });
+
+  describe("retries within one run", () => {
+    const DAY4 = "2027-10-01";
+
+    it("tries again after a short wait, with the same key, until the provider accepts", async () => {
+      const { sender, sentTo, attemptsTo, failFor } = fakeSender();
+      const { sleep, waits } = fakeSleep();
+      const owner = await createTestUser();
+      await itemOf(owner, { title: "繳房租", nextDueDate: DAY4 });
+      await recordDigests(DAY4);
+
+      failFor(owner.email, { times: 2 });
+      await sendPendingDigests(DAY4, sender, sleep);
+
+      expect(sentTo(owner.email)).toHaveLength(1);
+      expect(
+        new Set(attemptsTo(owner.email).map((a) => a.idempotencyKey)),
+      ).toEqual(new Set([`digest:${owner.id}:${DAY4}`]));
+      expect(waits).toEqual(expect.arrayContaining([...RETRY_DELAYS_MS]));
+      const [digest] = await storedDigests(owner.id);
+      expect(digest).toMatchObject({
+        status: "accepted",
+        attempts: 3,
+        lastError: null,
+      });
+    });
+
+    it("stops after 3 attempts and leaves the digest pending", async () => {
+      const { sender, attemptsTo, failFor } = fakeSender();
+      const { sleep } = fakeSleep();
+      const owner = await createTestUser();
+      await itemOf(owner, { title: "繳房租", nextDueDate: DAY4 });
+      await recordDigests(DAY4);
+
+      failFor(owner.email);
+      await sendPendingDigests(DAY4, sender, sleep);
+
+      expect(attemptsTo(owner.email)).toHaveLength(MAX_SEND_ATTEMPTS);
+      const [digest] = await storedDigests(owner.id);
+      expect(digest).toMatchObject({
+        status: "pending",
+        attempts: MAX_SEND_ATTEMPTS,
+      });
+    });
+
+    it("does not retry a failure that retrying cannot fix", async () => {
+      const { sender, attemptsTo, failFor } = fakeSender();
+      const { sleep } = fakeSleep();
+      const owner = await createTestUser();
+      await itemOf(owner, { title: "繳房租", nextDueDate: DAY4 });
+      await recordDigests(DAY4);
+
+      failFor(owner.email, { retryable: false });
+      await sendPendingDigests(DAY4, sender, sleep);
+
+      expect(attemptsTo(owner.email)).toHaveLength(1);
+      const [digest] = await storedDigests(owner.id);
+      expect(digest).toMatchObject({ status: "pending", attempts: 1 });
+    });
+
+    it("treats an error that is not a provider answer, such as a network failure, as worth retrying", async () => {
+      const { sleep } = fakeSleep();
+      const owner = await createTestUser();
+      await itemOf(owner, { title: "繳房租", nextDueDate: DAY4 });
+      await recordDigests(DAY4);
+      let calls = 0;
+
+      await sendPendingDigests(
+        DAY4,
+        {
+          async send(message) {
+            if (message.to !== owner.email) return { providerMessageId: null };
+            calls += 1;
+            if (calls === 1) throw new TypeError("fetch failed");
+            return { providerMessageId: "after-network-error" };
+          },
+        },
+        sleep,
+      );
+
+      const [digest] = await storedDigests(owner.id);
+      expect(digest).toMatchObject({
+        status: "accepted",
+        attempts: 2,
+        providerMessageId: "after-network-error",
+      });
     });
   });
 
@@ -255,7 +350,7 @@ describe("runDigest", () => {
     const { sender, sentTo, failFor, recover } = fakeSender();
     const owner = await createTestUser();
     await itemOf(owner, { title: "繳房租", nextDueDate: DAY2 });
-    failFor(owner.email);
+    failFor(owner.email, { retryable: false });
     await runDigest({ now: morningOf(DAY2), sender });
     recover(owner.email);
 

@@ -37,9 +37,11 @@ import {
 } from "./plan";
 import {
   digestIdempotencyKey,
+  isRetryable,
   type DigestMessage,
   type DigestMessageItem,
   type DigestSender,
+  type SendOptions,
 } from "./sender";
 
 /** The last day a node can fire after the due date: overdue_8 (d = −8). */
@@ -47,6 +49,22 @@ const LAST_OVERDUE_NODE = 8;
 
 /** How much of a provider error is kept in digests.last_error. */
 const MAX_ERROR_LENGTH = 500;
+
+/** Attempts at one digest within one run (PRD 7). */
+export const MAX_SEND_ATTEMPTS = 3;
+
+/**
+ * The wait before the 2nd and 3rd attempt. Short, so a run with many users
+ * stays well within the function's time limit; the retry job covers longer
+ * outages.
+ */
+export const RETRY_DELAYS_MS = [500, 1500] as const;
+
+/** Waits `ms` milliseconds. Tests pass one that does not wait. */
+export type Sleep = (ms: number) => Promise<void>;
+
+const sleepFor: Sleep = (ms) =>
+  new Promise((resolve) => setTimeout(resolve, ms));
 
 export interface RecordResult {
   digestsCreated: number;
@@ -72,13 +90,15 @@ export type DigestRunResult = { date: CalendarDay } & RecordResult & SendResult;
 export async function runDigest({
   now = new Date(),
   sender,
+  sleep,
 }: {
   now?: Date;
   sender: DigestSender;
+  sleep?: Sleep;
 }): Promise<DigestRunResult> {
   const today = todayInTaipei(now);
   const recorded = await recordDigests(today);
-  const sent = await sendPendingDigests(today, sender);
+  const sent = await sendPendingDigests(today, sender, sleep);
   return { date: today, ...recorded, ...sent };
 }
 
@@ -206,10 +226,14 @@ async function recordUserDigest(
 // 2. Send
 // ---------------------------------------------------------------------------
 
-/** Sends every pending digest of `today` through `sender`. */
+/**
+ * Sends every pending digest of `today` through `sender`, trying each up
+ * to MAX_SEND_ATTEMPTS times while the failure is worth retrying.
+ */
 export async function sendPendingDigests(
   today: CalendarDay,
   sender: DigestSender,
+  sleep: Sleep = sleepFor,
 ): Promise<SendResult> {
   const pending = await db
     .select({ id: digests.id, userId: digests.userId })
@@ -235,30 +259,67 @@ export async function sendPendingDigests(
     }
     const { message } = built;
 
-    try {
-      const { providerMessageId } = await sender.send(message, {
-        idempotencyKey: digestIdempotencyKey(digest.userId, today),
-      });
+    const outcome = await sendWithRetries(
+      sender,
+      message,
+      { idempotencyKey: digestIdempotencyKey(digest.userId, today) },
+      sleep,
+    );
+    if (outcome.ok) {
       await db
         .update(digests)
         .set({
           status: "accepted",
-          attempts: sqlIncrement(),
-          providerMessageId,
+          attempts: sqlIncrement(outcome.attempts),
+          providerMessageId: outcome.providerMessageId,
           lastError: null,
         })
         .where(eq(digests.id, digest.id));
       result.sent += 1;
-    } catch (error) {
-      console.error(`digest: sending failed for digest ${digest.id}`, error);
+    } else {
+      console.error(
+        `digest: sending failed for digest ${digest.id}`,
+        outcome.error,
+      );
       await db
         .update(digests)
-        .set({ attempts: sqlIncrement(), lastError: errorText(error) })
+        .set({
+          attempts: sqlIncrement(outcome.attempts),
+          lastError: errorText(outcome.error),
+        })
         .where(eq(digests.id, digest.id));
       result.failed += 1;
     }
   }
   return result;
+}
+
+type SendOutcome = { attempts: number } & (
+  { ok: true; providerMessageId: string | null } | { ok: false; error: unknown }
+);
+
+/**
+ * Sends one digest, trying again after a short wait while the failure is
+ * worth retrying. Every attempt uses the same idempotency key, so the
+ * provider never delivers two copies.
+ */
+async function sendWithRetries(
+  sender: DigestSender,
+  message: DigestMessage,
+  options: SendOptions,
+  sleep: Sleep,
+): Promise<SendOutcome> {
+  for (let attempts = 1; ; attempts += 1) {
+    try {
+      const { providerMessageId } = await sender.send(message, options);
+      return { ok: true, attempts, providerMessageId };
+    } catch (error) {
+      if (attempts >= MAX_SEND_ATTEMPTS || !isRetryable(error)) {
+        return { ok: false, attempts, error };
+      }
+      await sleep(RETRY_DELAYS_MS[attempts - 1]!);
+    }
+  }
 }
 
 type BuiltMessage =
@@ -339,8 +400,8 @@ async function buildMessage(
   return { kind: "send", message };
 }
 
-function sqlIncrement() {
-  return sql`${digests.attempts} + 1`;
+function sqlIncrement(by: number) {
+  return sql`${digests.attempts} + ${by}`;
 }
 
 function errorText(error: unknown): string {

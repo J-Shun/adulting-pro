@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import {
   digestIdempotencyKey,
+  DigestSendError,
   getDigestSender,
+  isRetryable,
   SenderNotConfiguredError,
 } from "./sender";
 
@@ -29,5 +31,20 @@ describe("getDigestSender", () => {
       { idempotencyKey: "digest:u:2026-12-11" },
     );
     await expect(send).rejects.toBeInstanceOf(SenderNotConfiguredError);
+  });
+});
+
+describe("isRetryable", () => {
+  it("follows what a DigestSendError says", () => {
+    expect(isRetryable(new DigestSendError("rate limited", true))).toBe(true);
+    expect(isRetryable(new DigestSendError("bad request", false))).toBe(false);
+  });
+
+  it("never retries a missing configuration", () => {
+    expect(isRetryable(new SenderNotConfiguredError())).toBe(false);
+  });
+
+  it("retries any other error, such as the network failing", () => {
+    expect(isRetryable(new TypeError("fetch failed"))).toBe(true);
   });
 });

@@ -31,10 +31,18 @@ export interface SendOptions {
 }
 
 export interface SendResult {
-  providerMessageId: string;
+  /**
+   * The provider's id for the email, or null when the provider accepted it
+   * without saying which one (an earlier attempt it had already accepted).
+   */
+  providerMessageId: string | null;
 }
 
-/** Sends one digest. Throws when the email was not accepted. */
+/**
+ * Sends one digest. Throws when the email was not accepted: a
+ * DigestSendError says whether trying again soon can help; any other error
+ * (such as the network failing) counts as worth another try.
+ */
 export interface DigestSender {
   send(message: DigestMessage, options: SendOptions): Promise<SendResult>;
 }
@@ -47,11 +55,29 @@ export function digestIdempotencyKey(
   return `digest:${userId}:${digestDate}`;
 }
 
-export class SenderNotConfiguredError extends Error {
+/** The provider did not accept a digest. */
+export class DigestSendError extends Error {
+  override name = "DigestSendError";
+
+  constructor(
+    message: string,
+    /** Whether the same request may succeed in a few seconds. */
+    readonly retryable: boolean,
+  ) {
+    super(message);
+  }
+}
+
+/** Whether sending again soon can help after `error`. */
+export function isRetryable(error: unknown): boolean {
+  return error instanceof DigestSendError ? error.retryable : true;
+}
+
+export class SenderNotConfiguredError extends DigestSendError {
   override name = "SenderNotConfiguredError";
 
   constructor() {
-    super("No email sender is configured yet");
+    super("No email sender is configured yet", false);
   }
 }
 
