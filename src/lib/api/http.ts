@@ -9,6 +9,7 @@ import { z } from "zod";
 export type ApiErrorCode =
   | "invalid_json"
   | "unauthorized"
+  | "forbidden"
   | "not_found"
   | "conflict"
   | "validation_failed"
@@ -29,6 +30,7 @@ export interface ApiErrorBody {
 const STATUS: Record<ApiErrorCode, number> = {
   invalid_json: 400,
   unauthorized: 401,
+  forbidden: 403,
   not_found: 404,
   conflict: 409,
   validation_failed: 422,

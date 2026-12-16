@@ -42,3 +42,16 @@ export function updateSettings(
 export function markWelcomeSeen(): Promise<void> {
   return apiFetch<void>("/api/me/welcome-seen", { method: "POST" });
 }
+
+/**
+ * Starts the 5 minutes in which signing in with Google again lets
+ * deleteAccount() go through (PRD 11).
+ */
+export function startAccountDeletion(): Promise<void> {
+  return apiFetch<void>("/api/me/deletion-intent", { method: "POST" });
+}
+
+/** Deletes the account and all its data. 403 without a fresh sign-in. */
+export function deleteAccount(): Promise<void> {
+  return apiFetch<void>("/api/me", { method: "DELETE" });
+}

@@ -8,21 +8,16 @@ export const metadata: Metadata = {
 };
 
 // What this page says has to be true today (PRD 11.1). Change it together
-// with what is stored, and remove an <InProgress /> in the PR that finishes
-// the feature.
+// with what is stored. A feature described before it works needs a
+// "開發中" mark next to its heading, removed in the PR that finishes it.
 export default function AboutPage() {
   return (
     <>
       <SiteHeader />
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-10 px-4 py-8 leading-relaxed md:px-6 md:py-12">
-        <div className="flex flex-col gap-3">
-          <h1 className="text-3xl font-semibold tracking-tight">
-            產品用途與資料使用原則
-          </h1>
-          <p className="text-muted-foreground">
-            標示「開發中」的功能目前還不能使用。
-          </p>
-        </div>
+        <h1 className="text-3xl font-semibold tracking-tight">
+          產品用途與資料使用原則
+        </h1>
 
         <Section title="這是什麼">
           <p>超越初級大人幫住在台灣的成年人，記住重要但容易忘記的生活責任。</p>
@@ -105,10 +100,11 @@ export default function AboutPage() {
           </p>
         </Section>
 
-        <Section title="如何刪除帳號" inProgress>
+        <Section title="如何刪除帳號">
           <p>
-            在設定頁按「刪除帳號」，重新以 Google
-            驗證後，就會刪除你的帳號、提醒、完成紀錄和寄信紀錄，無法復原。
+            在設定頁按「刪除帳號」並確認後，在 5 分鐘內重新以 Google
+            登入同一個帳號，就會刪除你的帳號、所有提醒、完成紀錄、每日摘要與寄送紀錄，以及登入資料，無法復原。超過
+            5 分鐘或沒有完成登入，帳號就不會刪除。
           </p>
           <p>寄信服務商的寄送紀錄會依它的保留期限另外過期。</p>
         </Section>
@@ -117,21 +113,12 @@ export default function AboutPage() {
   );
 }
 
-function Section({
-  title,
-  inProgress = false,
-  children,
-}: {
-  title: string;
-  inProgress?: boolean;
-  children: ReactNode;
-}) {
+function Section({ title, children }: { title: string; children: ReactNode }) {
   const id = useId();
   return (
     <section aria-labelledby={id} className="flex flex-col gap-3">
       <h2 id={id} className="text-xl font-semibold">
         {title}
-        {inProgress && <InProgress />}
       </h2>
       {children}
     </section>
@@ -144,14 +131,5 @@ function Fact({ name, children }: { name: string; children: ReactNode }) {
       <dt className="font-medium">{name}</dt>
       <dd className="text-muted-foreground">{children}</dd>
     </div>
-  );
-}
-
-/** Marks a feature that cannot be used yet. */
-function InProgress() {
-  return (
-    <span className="ml-2 inline-block rounded-full border border-dashed px-2 align-middle text-xs font-normal whitespace-nowrap text-muted-foreground">
-      開發中
-    </span>
   );
 }

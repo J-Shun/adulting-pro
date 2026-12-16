@@ -12,8 +12,19 @@ import type { CurrentUser } from "@/lib/session";
 import { createTestUser, type TestUser } from "@/test/db/test-users";
 
 let current: CurrentUser | null = null;
+let signedInAt = new Date();
+let cookieCleared = false;
 
-export function signInAs(user: TestUser): void {
+/**
+ * Signs in as `user`. `signedInAt` is when the session was created (by
+ * default now), for the routes that need a fresh sign-in.
+ */
+export function signInAs(
+  user: TestUser,
+  options: { signedInAt?: Date } = {},
+): void {
+  signedInAt = options.signedInAt ?? new Date();
+  cookieCleared = false;
   const { id, name, email, welcomeSeenAt } = user;
   current = {
     id,
@@ -25,6 +36,12 @@ export function signInAs(user: TestUser): void {
 
 export function signOut(): void {
   current = null;
+  cookieCleared = false;
+}
+
+/** Whether the code under test expired the session cookie. */
+export function sessionCookieCleared(): boolean {
+  return cookieCleared;
 }
 
 /** Creates a user in the test database and signs in as them. */
@@ -36,7 +53,7 @@ export async function signInAsNewUser(
   return user;
 }
 
-// The same three functions, with the same results, as src/lib/session.ts.
+// The same functions, with the same results, as src/lib/session.ts.
 
 export async function getSessionUser(): Promise<CurrentUser | null> {
   return current;
@@ -50,4 +67,15 @@ export async function getCurrentUser(): Promise<CurrentUser> {
 export async function requireApiUser(): Promise<CurrentUser> {
   if (!current) throw new ApiError("unauthorized", "請先登入");
   return current;
+}
+
+export async function requireApiSignIn(): Promise<{
+  user: CurrentUser;
+  signedInAt: Date;
+}> {
+  return { user: await requireApiUser(), signedInAt };
+}
+
+export async function clearSessionCookie(): Promise<void> {
+  cookieCleared = true;
 }

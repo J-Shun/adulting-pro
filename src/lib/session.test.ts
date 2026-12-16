@@ -3,11 +3,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // Better Auth needs Google credentials and a database; these tests only
 // care about what session.ts does with the session it gets back.
 const getSession = vi.hoisted(() => vi.fn());
-vi.mock("./auth", () => ({ auth: { api: { getSession } } }));
+const signOut = vi.hoisted(() => vi.fn());
+vi.mock("./auth", () => ({ auth: { api: { getSession, signOut } } }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 
-const { getCurrentUser, getSessionUser, requireApiUser } =
-  await import("./session");
+const {
+  clearSessionCookie,
+  getCurrentUser,
+  getSessionUser,
+  requireApiSignIn,
+  requireApiUser,
+} = await import("./session");
 
 const session = {
   user: {
@@ -18,7 +24,11 @@ const session = {
     welcomeSeenAt: null,
     image: null,
   },
-  session: { token: "secret-token", ipAddress: "127.0.0.1" },
+  session: {
+    token: "secret-token",
+    ipAddress: "127.0.0.1",
+    createdAt: new Date("2026-12-16T02:00:00Z"),
+  },
 };
 
 const expectedUser = {
@@ -30,6 +40,7 @@ const expectedUser = {
 
 beforeEach(() => {
   getSession.mockReset();
+  signOut.mockReset();
 });
 
 describe("getSessionUser", () => {
@@ -85,5 +96,30 @@ describe("requireApiUser", () => {
       status: 401,
       code: "unauthorized",
     });
+  });
+});
+
+describe("requireApiSignIn", () => {
+  it("returns the user and when the session was created", async () => {
+    getSession.mockResolvedValue(session);
+
+    expect(await requireApiSignIn()).toEqual({
+      user: expectedUser,
+      signedInAt: new Date("2026-12-16T02:00:00Z"),
+    });
+  });
+
+  it("throws a 401 without a session", async () => {
+    getSession.mockResolvedValue(null);
+
+    await expect(requireApiSignIn()).rejects.toMatchObject({ status: 401 });
+  });
+});
+
+describe("clearSessionCookie", () => {
+  it("signs out through Better Auth, which expires the cookie", async () => {
+    await clearSessionCookie();
+
+    expect(signOut).toHaveBeenCalledOnce();
   });
 });

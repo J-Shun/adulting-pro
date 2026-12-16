@@ -24,8 +24,12 @@ export type CurrentUser = {
 // React's cache() shares one result per request, so several components can
 // call this without querying the database again. Nothing is kept across
 // requests, so a sign-out takes effect on the next request.
+const readSession = cache(async () =>
+  auth.api.getSession({ headers: await headers() }),
+);
+
 export const getSessionUser = cache(async (): Promise<CurrentUser | null> => {
-  const session = await auth.api.getSession({ headers: await headers() });
+  const session = await readSession();
   if (!session) return null;
 
   const { id, name, email, welcomeSeenAt } = session.user;
@@ -53,4 +57,28 @@ export async function requireApiUser(): Promise<CurrentUser> {
   const user = await getSessionUser();
   if (!user) throw new ApiError("unauthorized", "請先登入");
   return user;
+}
+
+/**
+ * requireApiUser plus when the current session was created, that is, when
+ * the user last signed in with Google. Account deletion uses it to check
+ * the sign-in happened after the confirmation (PRD 11).
+ */
+export async function requireApiSignIn(): Promise<{
+  user: CurrentUser;
+  signedInAt: Date;
+}> {
+  const user = await requireApiUser();
+  const session = await readSession();
+  // requireApiUser found a session, so this one is the same.
+  return { user, signedInAt: new Date(session!.session.createdAt) };
+}
+
+/**
+ * Expires the session cookie on this response. Better Auth's sign-out also
+ * deletes the session row, and does nothing worse when the row is already
+ * gone, as it is after account deletion.
+ */
+export async function clearSessionCookie(): Promise<void> {
+  await auth.api.signOut({ headers: await headers() });
 }

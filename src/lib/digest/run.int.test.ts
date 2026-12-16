@@ -357,8 +357,11 @@ describe("runDigest", () => {
     });
   });
 
-  it("does not send a recorded digest once the account is being deleted", async () => {
+  it("US-03-AC3 emails no account that is being deleted, not even a digest recorded before", async () => {
     const { sender, sentTo, failFor, recover } = fakeSender();
+    const alreadyDeleting = await createTestUser({ status: "deleting" });
+    await itemOf(alreadyDeleting, { title: "繳房租", nextDueDate: DAY2 });
+    // Recorded, not sent yet, when the deletion starts.
     const owner = await createTestUser();
     await itemOf(owner, { title: "繳房租", nextDueDate: DAY2 });
     failFor(owner.email, { retryable: false });
@@ -371,6 +374,7 @@ describe("runDigest", () => {
       .where(eq(user.id, owner.id));
     await runDigest({ now: tenOClockOf(DAY2), sender });
 
+    expect(sentTo(alreadyDeleting.email)).toEqual([]);
     expect(sentTo(owner.email)).toEqual([]);
     const [digest] = await storedDigests(owner.id);
     expect(digest!.status).toBe("pending");
