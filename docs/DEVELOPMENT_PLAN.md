@@ -59,6 +59,8 @@ e2e/                   Playwright
 ## 3. 資料模型
 
 > Better Auth 會自動產生 `user`、`session`、`account`、`verification` 四張表；以下為在 `user` 上擴充的欄位與業務表。所有業務表皆以 `user_id` FK `ON DELETE CASCADE`。
+>
+> `account` 表不保存 Google 的 token：`src/lib/auth-tokens.ts` 提供給 account create／update hook 使用，在寫入前把 `access_token`、`refresh_token`、`id_token` 和兩個到期時間設為 null（app 不呼叫 Google API；`encryptOAuthTokens` 不會加密 `id_token`）。既有資料列由 migration `0007_clear_oauth_tokens` 清除。
 
 **user（擴充欄位）**
 - `welcome_seen_at` timestamp，可空（空值代表尚未看過歡迎視窗；視窗一出現就寫入）
