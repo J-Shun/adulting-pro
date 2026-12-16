@@ -151,10 +151,15 @@ e2e/                   Playwright
 - **元件**：抽屜表單（焦點進出、`Esc` 關閉）、狀態徽章（文字＋圖示）、完成預覽。
 - **無障礙**：
   - 元件測試：每個頁面、抽屜、面板、選單與對話框在開啟狀態下跑 `expectNoSeriousA11yIssues`（axe，無 critical／serious）；焦點移入、`Esc` 關閉與焦點返回各有測試。
-  - 色彩對比：jsdom 沒有版面配置，axe 量不到。`src/app/theme-contrast.test.ts` 讀取 `globals.css` 的色票，檢查 UI 用到的組合（文字 4.5:1、Focus Ring 3:1）。實際畫面（hover、停用、疊色）在 E2E 以 `@axe-core/playwright` 開啟 `color-contrast` 與 `target-size` 檢查。
+  - 色彩對比：jsdom 沒有版面配置，axe 量不到。`src/app/theme-contrast.test.ts` 讀取 `globals.css` 的色票，檢查 UI 用到的組合（文字 4.5:1、Focus Ring 3:1）。實際畫面在 E2E 以 `@axe-core/playwright` 檢查：`e2e/a11y.spec.ts` 在桌面與手機尺寸，對每個頁面、抽屜、面板、選單與對話框（含 hover 狀態）跑 axe，開啟 `color-contrast` 與 `target-size`（axe 4.14 預設關閉），無 critical／serious。停用的元件依 WCAG 不檢查對比。
   - 只能手動確認：螢幕閱讀器朗讀（Toast、狀態徽章、開關、抽屜標題）、手機的 Bottom Sheet 與點擊範圍、Focus Ring 在各底色上是否清楚、Tab 順序是否與畫面順序一致。
 - **API 整合**：以測試用 Postgres 驗證 ownership、交易、唯一鍵與冪等。
 - **E2E（Playwright）**：登入（測試帳號 mock）→ Starter Pack 建立 → 標記完成並復原 → 未登入閱讀手冊 → 刪除帳號。
+  - 對 production build（`next build`＋`next start`，port 3100）執行，Chromium 桌面與手機（Pixel 7）兩種尺寸；CI 只在 PR 時執行。
+  - **登入**：App 沒有任何測試用登入方式。Playwright 攔下前往 `accounts.google.com` 的請求，在測試程序內以 Better Auth 的 `testUtils` 外掛建立使用者與 session、寫入 cookie，再導回 App 要求的 `callbackURL`；刪除帳號的重新驗證也走同一路徑。Google callback 本身由整合測試涵蓋。
+  - **資料庫**：使用獨立的 `adulting_pro_e2e`（與整合測試的 `adulting_pro_test` 分開），每次執行前重建並 migrate；每個測試是不同的使用者，彼此不共用資料。
+  - **每日摘要信不在 E2E 測試**：測試伺服器的 Resend 與 `CRON_SECRET` 為空，不會寄信；冪等與重試由整合測試涵蓋。
+  - 驗收條件已各自對應一個單元、元件或整合測試，E2E 測試名稱不標 `US-xx-ACn`，只在註解列出涵蓋的條件。
 
 ## 7. 作品集展示重點（README 要寫出來）
 

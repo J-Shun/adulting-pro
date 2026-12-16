@@ -8,6 +8,12 @@ const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
   ...pluginQuery.configs["flat/recommended"],
+  {
+    // Playwright fixtures hand their value to the test through a callback
+    // conventionally named `use`, which is not React's use().
+    files: ["e2e/**/*.ts"],
+    rules: { "react-hooks/rules-of-hooks": "off" },
+  },
   // Must come last: turns off formatting rules that Prettier owns.
   prettier,
   // Override default ignores of eslint-config-next.

@@ -32,7 +32,8 @@ Scripts live in `package.json`; `pnpm lint && pnpm typecheck && pnpm format:chec
 - One test by acceptance criterion: `pnpm test path/to/file.test.ts -t "US-05-AC2"`.
 - Integration tests (`*.int.test.ts`, the `integration` Vitest project) need `docker compose up -d`: their global setup drops, recreates and migrates `adulting_pro_test` on every run. `pnpm test:unit` runs only the unit project, with no database.
 - Component tests mock the API with `mockApi()` (`src/test/msw/server.ts`) and render with `renderWithQuery()`. This is MSW 3: the option is `onUnhandledFrame`, not `onUnhandledRequest`.
-- CI does not run `pnpm build`. Run it after changing a page or layout: some Cache Components errors only show up there.
+- E2E: `pnpm test:e2e` (Playwright, `e2e/*.spec.ts`) builds and starts the app on port 3100 with the env in `e2e/support/env.ts` (never `.env.local`), after resetting `adulting_pro_e2e`; needs `docker compose up -d` and once `pnpm exec playwright install chromium`. A server already on 3100 is reused locally, so restart it after changing code. Sign-in is a fake Google in the test process (`e2e/support/fake-google.ts`); the app has no test-only sign-in, and must not get one. Import `test` from `e2e/support/test.ts`; `expectNoA11yIssues` runs axe with color-contrast and target-size.
+- The `check` job does not run `pnpm build` (the PR-only `e2e` job does). Run it after changing a page or layout: some Cache Components errors only show up there.
 - Vitest runs in Node by default; a component test starts with `// @vitest-environment jsdom`. Vitest globals are off, so import `describe`/`it`/`expect` from `vitest`.
 - After `pnpm dlx shadcn@latest add <component>`, run `pnpm format` (shadcn emits code without semicolons).
 - Local Postgres: `docker compose up -d` (data persists in a volume; `docker compose down -v` wipes it). Copy `.env.example` to `.env.local`.
