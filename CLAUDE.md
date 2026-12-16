@@ -14,12 +14,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project state
 
-Adulting Pro (超越初級大人) is a Taiwan-focused personal life-maintenance app: recurring/one-time reminders, a Starter Pack of 16 Taiwan templates, a daily email digest, an offline-readable emergency handbook, and a minimal Life Vault. The base scaffold exists (Next.js, Vitest, shadcn/ui, CI). Database, auth and features follow `docs/DEVELOPMENT_PLAN.md` (stack, directory layout, data model, 6-week order).
+Adulting Pro (超越初級大人) is a Taiwan-focused personal life-maintenance app: recurring/one-time reminders, a Starter Pack of 16 Taiwan templates, a daily email digest, and a public emergency handbook. Offline reading (PWA) and the Life Vault were dropped from MVP on 2026-12-15 (PRD §9, §10). The base scaffold exists (Next.js, Vitest, shadcn/ui, CI). Database, auth and features follow `docs/DEVELOPMENT_PLAN.md` (stack, directory layout, data model, 6-week order).
 
 Next.js 16 differs from older App Router knowledge (Cache Components is on: pages are dynamic unless marked `"use cache"`). Before writing Next.js code, read the version-matched docs that `AGENTS.md` points to.
 
 Spec docs (Traditional Chinese; the product UI is zh-TW first):
-- `docs/PRODUCT_REQUIREMENTS.md`: business rules (fields, the 6 statuses, recurrence, digest nodes, offline boundary)
+- `docs/PRODUCT_REQUIREMENTS.md`: business rules (fields, the 6 statuses, recurrence, digest nodes, data storage boundary)
 - `docs/USER_STORIES.md`: acceptance criteria numbered `US-xx-ACn`
 - `docs/USER_FLOWS.md`, `docs/UI_SPECIFICATION.md`: flows, routes and access, a11y rules
 - `docs/DEVELOPMENT_PLAN.md`: stack, architecture, schema, test strategy
@@ -41,7 +41,7 @@ Scripts live in `package.json`; `pnpm lint && pnpm typecheck && pnpm format:chec
 
 ## Planned stack
 
-Next.js App Router + TypeScript, PostgreSQL + Drizzle ORM (drizzle-kit migrations), Better Auth (Google only), Zod (shared client/server schemas), TanStack Query, React Hook Form, Tailwind + shadcn/ui, Serwist (PWA), Resend + React Email, Vercel Cron, Vitest + Testing Library + MSW + fast-check, Playwright. Postgres runs locally via Docker Compose; deploy target is Vercel.
+Next.js App Router + TypeScript, PostgreSQL + Drizzle ORM (drizzle-kit migrations), Better Auth (Google only), Zod (shared client/server schemas), TanStack Query, React Hook Form, Tailwind + shadcn/ui, Resend + React Email, Vercel Cron, Vitest + Testing Library + MSW + fast-check, Playwright. Postgres runs locally via Docker Compose; deploy target is Vercel.
 
 ## Architecture rules that span the specs
 
@@ -52,7 +52,7 @@ Next.js App Router + TypeScript, PostgreSQL + Drizzle ORM (drizzle-kit migration
 - **Client data:** components reach the API through query options and functions in `features/*/api.ts` (built on `apiFetch`, which throws `ApiClientError`), never `fetch`. Signed-in pages live in `src/app/(app)/`, whose layout provides the query client. Leaving the signed-in area goes through `endSession` (clears the cache, then a full page load): Next.js keeps visited pages mounted but hidden, so `router.push` would leave personal data in memory. For the same reason, close drawers and dialogs in a `useLayoutEffect` cleanup.
 - **Complete/undo** run in one transaction: write a `maintenance_logs` row with `due_before`/`due_after` and update the item. Only the latest completion can be undone. The client applies optimistic updates with rollback.
 - **Digest cron** (`/api/cron/digest` at 00:00 UTC, `/api/cron/digest-retry` at 03:00 UTC, protected by `CRON_SECRET`) must be idempotent. Upsert `digests` (UNIQUE `user_id, digest_date`), insert `digest_nodes` with `ON CONFLICT DO NOTHING` (UNIQUE `item_id, due_date, node`), email only newly inserted nodes, re-check `user.status` before sending, and pass the Resend idempotency key `digest:{user_id}:{date}`. Nodes are `lead | due | overdue_1 | overdue_8`. Needs-setup items never trigger.
-- **Privacy/offline boundary:** personal data lives only in Postgres and in browser memory (TanStack Query). Never persist it to localStorage, IndexedDB or SW caches. The Service Worker is network-only for `/api/**` and caches only static assets and `/emergency/**`. Handbook caches are versioned (`emergency-v{hash}`) and the old cache is deleted only after the new one fully downloads. Logout and account deletion keep the handbook cache.
+- **Privacy boundary:** personal data lives only in Postgres and in browser memory (TanStack Query). Never persist it to localStorage, IndexedDB or the Cache API. The app has no Service Worker. Handbook pages are fully static (`ensureStatic`): the same HTML for everyone, never reading the session.
 - **Account deletion:** requires re-auth within 5 minutes, then `status = deleting`, then one transaction deleting `user`. Every business table FKs `user_id ON DELETE CASCADE`. The client then calls `queryClient.clear()`.
 - **Starter Pack** creates only the items the user checked, in one batch with a client-generated idempotency key (`starter_pack_batches`, unique per user): `POST /api/template-batches` takes template ids only. `templateToReminder` (`src/features/templates`) turns a template into reminder values for both the batch and the prefilled form; a reminder never records its template. Templates live in `content/templates/*.json`. Template packs live in `content/packs/*.json`; the Starter Pack is the only pack in MVP, opened from the dashboard's "使用模板". Handbooks live in `src/content/emergency/*.md` with frontmatter `version, region, sources (one or more), verified_at, order`, in the strict format of `docs/EMERGENCY_HANDBOOK_FORMAT.md`; tests use only the samples in `src/test/fixtures/emergency`.
 - **Status badges** always show color + icon + text, never color alone.
@@ -64,4 +64,4 @@ Each acceptance criterion in `docs/USER_STORIES.md` maps to exactly one test who
 
 ## Scope guards (MVP)
 
-Personal use only (no family sharing). Google login only. Digest goes only to the Google account email. Life Vault is not a password manager: no file upload, no export. AI assistant is post-MVP and must never write data on its own.
+Personal use only (no family sharing). Google login only. Digest goes only to the Google account email. No offline mode, no Life Vault, no file upload, no export. AI assistant is post-MVP and must never write data on its own.
