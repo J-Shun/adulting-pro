@@ -124,8 +124,10 @@ e2e/                   Playwright
    - 站內寄送失敗提示：`GET /api/me/digest-alert` 只看**今天**的摘要是否為 `failed`，只回傳日期（不含 `last_error`）。提示放在 `(app)` layout，可關閉（只存在記憶體，重新整理後再出現）；「查看需處理項目」透過記憶體中的篩選請求把儀表板切到「需處理」，不寫進網址。
 4. **緊急手冊**：`src/content/emergency/*.md` 在 build 時解析成完全靜態的頁面（`ensureStatic`），每個人拿到同一份 HTML。不使用 Service Worker，也不提供離線瀏覽（2026-12-15 移出 MVP，見 PRD §10）。
 5. **帳號刪除**：
-   - 確認重新驗證時間在 5 分鐘內 → `status = deleting` → 單一交易刪除 `user`（cascade）。
-   - 前端 `queryClient.clear()` 後導回首頁。
+   - 按「確認刪除」時 `POST /api/me/deletion-intent` 在 `verification` 表寫一筆刪除意圖（`account-deletion:{user_id}`，5 分鐘後過期），存在伺服器而不是瀏覽器。接著以 Google 重新登入（`loginHint` 預選原帳號），回到 `/settings/delete-account`。
+   - `DELETE /api/me`：意圖未過期，且目前 session 在意圖之後建立（真的重新登入過）才繼續；換成另一個 Google 帳號時，該帳號沒有意圖，回 403。
+   - `status = deleting`（單獨 commit，讓進行中的排程在寄送前看到）→ 單一交易刪除意圖與 `user`（cascade）。交易失敗時改回 `active`；萬一停在 `deleting`，再刪一次即可完成。
+   - 以 Better Auth sign-out 讓 session cookie 過期；前端 `endSession`（`queryClient.clear()` 後整頁載入）導回首頁。
 
 ## 5. 六週計畫
 
