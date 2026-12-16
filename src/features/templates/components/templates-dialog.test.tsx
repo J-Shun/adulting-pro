@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { ApiErrorBody } from "@/lib/api/http";
 import { reminderDto } from "@/test/api/test-reminder-dto";
+import { expectNoSeriousA11yIssues } from "@/test/axe";
 import { mockApi } from "@/test/msw/server";
 import { renderWithQuery } from "@/test/render-with-query";
 
@@ -344,5 +345,18 @@ describe("TemplatesDialog packs", () => {
     expect(props.onPickTemplate).toHaveBeenCalledWith(
       expect.objectContaining({ id: "passport" }),
     );
+  });
+
+  it("passes axe at each step", async () => {
+    serveBatches();
+    renderDialog("choose");
+    await expectNoSeriousA11yIssues();
+
+    await click(/Starter Pack/);
+    await expectNoSeriousA11yIssues();
+
+    await answer("是", "是", "是", "是");
+    await screen.findByRole("button", { name: "確認建立" });
+    await expectNoSeriousA11yIssues();
   });
 });

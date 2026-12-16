@@ -10,6 +10,7 @@ import { templateToReminder } from "@/features/templates/to-reminder";
 import { reminderOn, serveReminders } from "@/test/api/test-reminder-server";
 import { evaluateNode } from "@/lib/date";
 import { freezeToday, TODAY } from "@/test/api/test-today";
+import { expectNoSeriousA11yIssues } from "@/test/axe";
 import { mockApi } from "@/test/msw/server";
 import { renderWithQuery } from "@/test/render-with-query";
 
@@ -312,5 +313,13 @@ describe("逐項設定", () => {
     expect(
       screen.queryByRole("region", { name: /^待設定/ }),
     ).not.toBeInTheDocument();
+  });
+
+  it("passes axe", async () => {
+    serve(itemsToSetUp());
+    renderWithQuery(view);
+    await startFromSection();
+    await expectStep("1/3", "護照效期");
+    await expectNoSeriousA11yIssues();
   });
 });

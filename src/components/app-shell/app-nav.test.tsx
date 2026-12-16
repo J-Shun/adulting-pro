@@ -2,6 +2,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+import { expectNoSeriousA11yIssues } from "@/test/axe";
 import { AppNav } from "./app-nav";
 
 const { usePathname } = vi.hoisted(() => ({ usePathname: vi.fn() }));
@@ -54,5 +55,11 @@ describe("AppNav", () => {
     expect(
       screen.queryByRole("link", { current: "page" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("passes axe", async () => {
+    usePathname.mockReturnValue("/dashboard");
+    render(<AppNav />);
+    await expectNoSeriousA11yIssues();
   });
 });

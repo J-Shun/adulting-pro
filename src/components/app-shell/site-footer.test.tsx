@@ -2,6 +2,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+import { expectNoSeriousA11yIssues } from "@/test/axe";
 import AppLayout from "@/app/(app)/layout";
 import PublicLayout from "@/app/(public)/layout";
 
@@ -32,4 +33,18 @@ describe("the footer", () => {
       );
     },
   );
+
+  it.each([
+    ["public", PublicLayout],
+    ["signed-in", AppLayout],
+  ])("passes axe around a %s page", async (_name, Layout) => {
+    render(
+      <Layout params={Promise.resolve({})}>
+        <main>
+          <h1>內容</h1>
+        </main>
+      </Layout>,
+    );
+    await expectNoSeriousA11yIssues();
+  });
 });

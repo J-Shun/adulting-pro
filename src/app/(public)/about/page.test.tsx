@@ -4,6 +4,7 @@ import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
 import { describe, expect, it, vi } from "vitest";
 
 import { WELCOME_SUMMARY } from "@/features/account/welcome";
+import { expectNoSeriousA11yIssues } from "@/test/axe";
 import { config } from "@/proxy";
 
 import AboutPage from "./page";
@@ -139,5 +140,10 @@ describe("the about page", () => {
     expect(within(email).queryByText("開發中")).not.toBeInTheDocument();
     expect(email).toHaveTextContent("在設定頁「暫停全部 Email」");
     expect(email).toHaveTextContent("不含內容的帳號識別碼");
+  });
+
+  it("passes axe", async () => {
+    render(<AboutPage />);
+    await expectNoSeriousA11yIssues();
   });
 });

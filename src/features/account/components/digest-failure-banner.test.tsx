@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { RemindersView } from "@/features/reminders/components/reminders-view";
 import { reminderDto } from "@/test/api/test-reminder-dto";
+import { expectNoSeriousA11yIssues } from "@/test/axe";
 import { mockApi } from "@/test/msw/server";
 import { renderWithQuery } from "@/test/render-with-query";
 
@@ -130,5 +131,12 @@ describe("DigestFailureBanner", () => {
     expect(screen.getByLabelText("狀態")).toHaveDisplayValue("需處理");
     expect(screen.queryByText("洗車")).not.toBeInTheDocument();
     expect(screen.getByText("繳房租")).toBeInTheDocument();
+  });
+
+  it("passes axe", async () => {
+    alertReturns({ failedDigestDate: "2026-12-15" });
+    renderWithQuery(page());
+    await screen.findByText(MESSAGE);
+    await expectNoSeriousA11yIssues();
   });
 });
