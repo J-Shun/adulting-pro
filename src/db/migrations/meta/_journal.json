@@ -43,6 +43,13 @@
       "when": 1797321671430,
       "tag": "0005_drop_default_lead_days",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797394485332,
+      "tag": "0006_drop_vault",
+      "breakpoints": true
     }
   ]
 }

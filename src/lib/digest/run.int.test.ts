@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
 import { db } from "@/db";
-import { digests, maintenanceItems, user, vaultEntries } from "@/db/schema";
+import { digests, maintenanceItems, user } from "@/db/schema";
 import { addDays, computeStatus } from "@/lib/date";
 import { fakeSender, fakeSleep } from "@/test/digest/fake-sender";
 import { storedDigests } from "@/test/db/test-digests";
@@ -551,20 +551,9 @@ describe("runDigest", () => {
       ]);
     });
 
-    it("US-15-AC6 the email contains no Life Vault content and no reminder notes", async () => {
+    it("US-15-AC6 the email contains no reminder notes", async () => {
       const { sender, sentTo } = fakeSender();
       const owner = await createTestUser();
-      await db.insert(vaultEntries).values({
-        userId: owner.id,
-        category: "landlord",
-        title: "房東王先生",
-        contactName: "王大明",
-        phone: "0912-345-678",
-        email: "landlord@example.test",
-        location: "租約放在書桌抽屜",
-        note: "Vault 備註：押金兩個月",
-        isSensitive: true,
-      });
       await itemOf(owner, {
         title: "繳房租",
         nextDueDate: DAY2,
@@ -586,16 +575,7 @@ describe("runDigest", () => {
       const email = [subject, html, text].join("\n");
       expect(email).toContain("繳房租");
       expect(email).toContain("換濾網");
-      for (const secret of [
-        "房東王先生",
-        "王大明",
-        "0912-345-678",
-        "landlord@example.test",
-        "租約放在書桌抽屜",
-        "押金",
-        "轉帳帳號",
-        "型號 F-123",
-      ]) {
+      for (const secret of ["轉帳帳號", "型號 F-123"]) {
         expect(email).not.toContain(secret);
       }
     });
