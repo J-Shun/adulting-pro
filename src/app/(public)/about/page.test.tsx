@@ -41,7 +41,6 @@ describe("the about page", () => {
       "Email",
       "帳號識別碼",
       "大頭照",
-      "登入憑證",
       "IP 位址",
       "瀏覽器資訊",
       "提前天數",
@@ -59,6 +58,16 @@ describe("the about page", () => {
     for (const sentence of WELCOME_SUMMARY) {
       expect(container.textContent).toContain(sentence);
     }
+  });
+
+  it("says the Google sign-in tokens are discarded, not stored", () => {
+    render(<AboutPage />);
+
+    // src/lib/auth-tokens.ts: the account table never keeps them.
+    const stored = screen.getByRole("region", { name: "我們保存哪些資料" });
+    const tokens = within(stored).getByText("Google 登入憑證").closest("div");
+    expect(tokens).toHaveTextContent("登入完成後就丟棄，不保存");
+    expect(stored).not.toHaveTextContent("目前沒有再用到");
   });
 
   it("says what the Starter Pack keeps, and when the welcome was seen", () => {
