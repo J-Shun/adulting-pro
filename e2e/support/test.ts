@@ -19,14 +19,26 @@ type Fixtures = {
 };
 
 export const test = base.extend<Fixtures>({
+  // Better Auth allows 3 sign-in requests per 10 seconds from one IP. Every
+  // test runs on this machine, so each one gets its own client address, as
+  // real users have; the rate limit itself stays on.
+  extraHTTPHeaders: async ({}, use) => {
+    const byte = () => Math.floor(Math.random() * 254) + 1;
+    await use({ "x-forwarded-for": `10.${byte()}.${byte()}.${byte()}` });
+  },
+
   account: async ({}, use, testInfo) => {
     const id = `${testInfo.project.name}-${testInfo.testId}-${Date.now()}`;
     await use({ email: `e2e-${id}@example.com`, name: "測試使用者" });
   },
 
-  google: async ({ page, account }, use) => {
-    await use(await fakeGoogle(page, account));
-  },
+  // Automatic: every page answers Google sign-ins as this test's account.
+  google: [
+    async ({ page, account }, use) => {
+      await use(await fakeGoogle(page, account));
+    },
+    { auto: true },
+  ],
 
   expectNoA11yIssues: async ({ page }, use, testInfo) => {
     await use(async (label) => {

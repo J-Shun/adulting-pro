@@ -19,8 +19,11 @@ export default defineConfig({
   // One server and one database: keep CI predictable.
   workers: isCI ? 1 : undefined,
   reporter: isCI ? [["github"], ["html", { open: "never" }]] : "list",
-  // Above the job timeout, as Playwright's CI guide recommends.
+  // Below the CI job's timeout-minutes, as Playwright's CI guide recommends.
   globalTimeout: 20 * 60 * 1000,
+  // Many browsers share one production server when tests run in parallel;
+  // a list can take longer than the default 5 seconds to arrive.
+  expect: { timeout: 10_000 },
 
   use: {
     baseURL: E2E_BASE_URL,
