@@ -9,7 +9,7 @@
 | 層級 | 選擇 | 選它的理由 |
 | :--- | :--- | :--- |
 | 全端框架 | **Next.js（App Router）＋TypeScript** | 台灣前端職缺最常見；前後端同一個 repo，部署與驗證的複雜度比另架 Express／NestJS 低一半 |
-| API | **Route Handlers（`/api/**`）寫 REST API** | 刻意不全用 Server Actions，練習明確的 API 設計（路由、狀態碼、錯誤格式、ownership 驗證），也讓 Service Worker 的 `/api/**` 規則清楚 |
+| API | **Route Handlers（`/api/**`）寫 REST API** | 刻意不全用 Server Actions，練習明確的 API 設計（路由、狀態碼、錯誤格式、ownership 驗證） |
 | 資料庫 | **PostgreSQL（Neon 或 Supabase 免費方案）** | 交易、唯一鍵、FK cascade 都是本專案的核心規則 |
 | ORM | **Drizzle ORM＋drizzle-kit migration** | 寫法接近 SQL，能真正學到 schema 與 migration；型別推導完整 |
 | 登入 | **Better Auth（Google provider）** | Auth.js 已併入 Better Auth，新專案直接採用；session 存 DB，方便刪帳號時一併清除 |
@@ -18,7 +18,6 @@
 | 表單 | **React Hook Form＋Zod resolver** | 共用抽屜表單、逐項設定時的連續編輯 |
 | UI | **Tailwind CSS＋shadcn/ui（Radix）** | Drawer／Dialog 的焦點管理與鍵盤操作有可靠基礎 |
 | 日期 | **自寫日曆日模組（`YYYY-MM-DD` 字串）＋`date-fns`／`@date-fns/tz` 輔助** | 日期引擎是作品集亮點，核心邏輯自己寫、自己測 |
-| PWA | **Serwist** | Next.js 生態的 Service Worker 方案；版本化 cache 整批替換 |
 | 寄信 | **Resend＋React Email** | 用 React 寫信件模板，前端技能直接延伸 |
 | 排程 | **Vercel Cron（Hobby）** | 每日 1 次、誤差最多 59 分鐘，符合「下午前收到」的要求 |
 | 測試 | **Vitest＋Testing Library＋MSW**、**fast-check**（property-based）、**Playwright** | 單元／元件／E2E 三層 |
@@ -30,10 +29,9 @@
 
 ```
 Browser（React + TanStack Query；個人資料只暫存在瀏覽器記憶體，不落地）
-  │        └─ Service Worker（Serwist）：只快取靜態資源與 /emergency/**；/api/** network-only
   ▼
 Next.js on Vercel
-  ├─ App Router 頁面（/、/auth、/about、/emergency、/dashboard、/vault、/settings；歡迎視窗、使用模板與 Starter Pack 為儀表板上的 modal）
+  ├─ App Router 頁面（/、/auth、/about、/emergency、/dashboard、/settings；歡迎視窗、使用模板與 Starter Pack 為儀表板上的 modal）
   ├─ Route Handlers /api/**（Zod 驗證 → ownership 檢查 → Drizzle）
   ├─ /api/cron/digest（00:00 UTC）、/api/cron/digest-retry（03:00 UTC），以 CRON_SECRET 保護
   └─ lib/date（純函式：computeStatus、nextDueAfterCompletion、evaluateNode）← 前後端共用
@@ -46,7 +44,7 @@ PostgreSQL（Neon / Supabase）        Resend（寄信）
 ```
 src/
   app/                 頁面與 Route Handlers
-  features/            reminders、templates、vault、emergency、settings（各自的元件、hooks、API client）
+  features/            reminders、templates、emergency、settings（各自的元件、hooks、API client）
   lib/date/            日期引擎（純函式＋測試）
   lib/digest/          節點判定、信件組裝、寄送與重試
   db/                  Drizzle schema、migrations、seed
@@ -99,13 +97,6 @@ e2e/                   Playwright
 - `node` enum `lead | due | overdue_1 | overdue_8`
 - UNIQUE `(item_id, due_date, node)`
 
-**vault_entries**
-- `id`、`user_id`
-- `category` enum
-- `title`、`contact_name`、`phone`、`email`、`location`、`note`
-- `is_sensitive` bool
-- `created_at`、`updated_at`
-
 **starter_pack_batches**
 - `user_id`、`id`（client 產生的 idempotency key）；PRIMARY KEY `(user_id, id)`
 - `request_hash`（勾選內容的雜湊，用來辨認重送時內容是否相同；不記錄模板 id）
@@ -131,10 +122,10 @@ e2e/                   Playwright
    - 環境變數：`RESEND_API_KEY`、`EMAIL_FROM`、`APP_URL`（信中站內連結的網址）。任一未設定時不寄信，摘要維持 `pending`（補寄排程也一樣，不標記 `failed`）。
    - 補寄排程 `/api/cron/digest-retry`（`03:00 UTC`）只寄當日仍為 `pending` 的摘要，不寫入新節點（錯過的節點不補寄），規則與主排程相同；仍失敗即標記 `failed`。狀態只在仍為 `pending` 時更新，兩個排程重疊時不會互相覆蓋。
    - 站內寄送失敗提示：`GET /api/me/digest-alert` 只看**今天**的摘要是否為 `failed`，只回傳日期（不含 `last_error`）。提示放在 `(app)` layout，可關閉（只存在記憶體，重新整理後再出現）；「查看需處理項目」透過記憶體中的篩選請求把儀表板切到「需處理」，不寫進網址。
-4. **Service Worker**：`/api/**` 一律 network-only；手冊 cache 名稱帶內容版本（`emergency-v{hash}`），整批下載成功後才刪除舊 cache。
+4. **緊急手冊**：`src/content/emergency/*.md` 在 build 時解析成完全靜態的頁面（`ensureStatic`），每個人拿到同一份 HTML。不使用 Service Worker，也不提供離線瀏覽（2026-12-15 移出 MVP，見 PRD §10）。
 5. **帳號刪除**：
    - 確認重新驗證時間在 5 分鐘內 → `status = deleting` → 單一交易刪除 `user`（cascade）。
-   - 前端 `queryClient.clear()` 後導回首頁，不清除手冊 cache。
+   - 前端 `queryClient.clear()` 後導回首頁。
 
 ## 5. 六週計畫
 
@@ -144,10 +135,10 @@ e2e/                   Playwright
 | 2 | 提醒 API（CRUD、完成、復原、停用、重新啟用、刪除）＋儀表板清單（依狀態分組、搜尋與篩選）與抽屜表單 | REST 設計、交易、ownership 驗證、TanStack Query 樂觀更新 |
 | 3 | 歡迎視窗、使用模板（模板包＋單一模板）、Starter Pack（modal 內 4 題引導、勾選確認、批次建立防連點）、建立結果提示與逐項設定 | idempotency、內容驅動 UI |
 | 4 | 每日摘要排程、React Email 模板、寄送紀錄、通知設定頁、站內失敗提示 | 冪等排程、外部服務整合、cron 安全 |
-| 5 | 緊急手冊（Markdown 內容、步驟卡片）＋PWA 離線、Life Vault 最小版 | Service Worker 生命週期、cache 策略 |
+| 5 | 緊急手冊（Markdown 內容、步驟卡片、官方來源對照）。原訂的 PWA 離線與 Life Vault 已於 2026-12-15 移出 MVP（見 PRD §9、§10） | 內容驅動的靜態頁面、Cache Components |
 | 6 | 帳號刪除、a11y 檢查（axe＋鍵盤巡覽）、Playwright E2E、部署、README 展示（截圖、架構圖、排程時序圖） | 收尾與文件 |
 
-**緩衝原則**：時程落後時，依序縮減 Life Vault（最先砍）→ Starter Pack 保養類模板 → 手冊篇數維持 3 篇。日期引擎、摘要排程、離線手冊不砍。
+**緩衝原則**：時程落後時，先縮減 Starter Pack 保養類模板，手冊維持現有篇數。日期引擎、摘要排程、帳號刪除不砍。
 
 ## 6. 測試策略
 
@@ -155,12 +146,12 @@ e2e/                   Playwright
 - **單元**：日期引擎、節點判定、信件內容組裝。涵蓋月底、閏年、基準日、狀態邊界（`d = 0`、`d = N`）、跨時區的「今天」。
 - **元件**：抽屜表單（焦點進出、`Esc` 關閉）、狀態徽章（文字＋圖示）、完成預覽。
 - **API 整合**：以測試用 Postgres 驗證 ownership、交易、唯一鍵與冪等。
-- **E2E（Playwright）**：登入（測試帳號 mock）→ Starter Pack 建立 → 標記完成並復原 → 離線讀取手冊 → 刪除帳號。
+- **E2E（Playwright）**：登入（測試帳號 mock）→ Starter Pack 建立 → 標記完成並復原 → 未登入閱讀手冊 → 刪除帳號。
 
 ## 7. 作品集展示重點（README 要寫出來）
 
 1. 日期引擎的設計與測試（含 property-based test）。
 2. 冪等每日排程：唯一鍵設計、重試與補寄、時序圖。
-3. PWA 離線邊界：為什麼個人資料不離線、手冊如何原子更新。
+3. 資料儲存邊界：為什麼個人資料只放在資料庫與瀏覽器記憶體；以及範圍取捨的紀錄（為什麼離線手冊與 Life Vault 移出 MVP）。
 4. 無障礙：狀態不只靠顏色、抽屜焦點管理、axe 報告。
 5. 隱私設計：資料最小化、帳號刪除流程。

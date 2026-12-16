@@ -108,7 +108,7 @@
 
 - [ ] 在 Cron Jobs 頁面手動執行 `/api/cron/digest`，回應只有計數，`sent` ≥ 1
 - [ ] 收到信：寄件者是自己的網域、主旨格式為「今天有 N 件提醒・M/D（週）｜超越初級大人」
-- [ ] 信件內容：今日區塊與 3 天內預告正確；沒有備註或 Vault 內容；「打開提醒」與各項目連結都連到正式網址的 `/dashboard`
+- [ ] 信件內容：今日區塊與 3 天內預告正確；沒有備註；「打開提醒」與各項目連結都連到正式網址的 `/dashboard`
 - [ ] 收件匣檢查：沒有被歸到垃圾信（若有，檢查 SPF／DKIM／DMARC）
 - [ ] 再手動執行一次 `/api/cron/digest`：沒有收到第二封（US-16-AC1）
 - [ ] 手動執行 `/api/cron/digest-retry`：沒有收到第二封
@@ -125,7 +125,7 @@
 ### 4.6 回應標頭與隱私
 
 - [ ] 瀏覽器開發者工具確認 `/api/me/digest-alert` 與 `/api/cron/*` 回應帶 `Cache-Control: no-store`
-- [ ] `localStorage`、IndexedDB 中沒有個人資料（Service Worker 完成後一併確認 cache 內容）
+- [ ] `localStorage`、IndexedDB、Cache Storage 中沒有個人資料，也沒有註冊任何 Service Worker
 
 ## 5. 出問題時先看哪裡
 
