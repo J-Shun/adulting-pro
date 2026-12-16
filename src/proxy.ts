@@ -17,5 +17,5 @@ export function proxy(request: NextRequest) {
 // so "/dashboard" and "/dashboard/anything" both match.
 // Public pages (/, /auth, /about, /emergency) and /api are left out.
 export const config = {
-  matcher: ["/dashboard/:path*", "/vault/:path*", "/settings/:path*"],
+  matcher: ["/dashboard/:path*", "/settings/:path*"],
 };

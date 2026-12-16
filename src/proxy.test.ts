@@ -41,7 +41,6 @@ describe("proxy", () => {
   it.each([
     "/dashboard",
     "/dashboard/anything",
-    "/vault",
     "/settings",
     "/settings/account",
   ])("runs on the signed-in-only path %s", (path) => {
