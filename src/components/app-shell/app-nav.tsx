@@ -35,7 +35,7 @@ export function AppNav() {
                 href={href}
                 aria-current={current ? "page" : undefined}
                 aria-label={tab === label ? undefined : label}
-                className="flex flex-col items-center gap-1 px-3 py-2 text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset aria-[current=page]:font-medium aria-[current=page]:text-foreground md:flex-row md:gap-2 md:rounded-lg md:text-sm md:aria-[current=page]:bg-muted"
+                className="flex flex-col items-center gap-1 px-3 py-2 text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-inset aria-[current=page]:font-medium aria-[current=page]:text-foreground md:flex-row md:gap-2 md:rounded-lg md:text-sm md:aria-[current=page]:bg-muted"
               >
                 <Icon aria-hidden className="size-5 md:size-4" />
                 {tab === label ? (

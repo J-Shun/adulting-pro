@@ -10,6 +10,7 @@ import { findTemplate } from "@/features/templates/templates";
 import { templateToReminder } from "@/features/templates/to-reminder";
 import { todayInTaipei } from "@/lib/date";
 import { reminderDto } from "@/test/api/test-reminder-dto";
+import { expectNoSeriousA11yIssues } from "@/test/axe";
 import { mockApi } from "@/test/msw/server";
 import { renderWithQuery } from "@/test/render-with-query";
 
@@ -189,5 +190,25 @@ describe("使用模板", () => {
       await screen.findByRole("region", { name: "待設定 5 項" }),
     ).toBeInTheDocument();
     expect(screen.getByText("確認當年度綜所稅申報資訊")).toBeInTheDocument();
+  });
+
+  it("passes axe", async () => {
+    serveReminders();
+    renderWithQuery(<RemindersView />);
+    await openTemplates();
+    await expectNoSeriousA11yIssues();
+  });
+
+  it("closes on Esc and returns the focus to 使用模板", async () => {
+    serveReminders();
+    renderWithQuery(<RemindersView />);
+    await openTemplates();
+
+    await userEvent.keyboard("{Escape}");
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "使用模板" })).toHaveFocus(),
+    );
   });
 });

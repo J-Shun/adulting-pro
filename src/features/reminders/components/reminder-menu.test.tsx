@@ -11,6 +11,7 @@ import { http, HttpResponse } from "msw";
 import { Activity } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { expectNoSeriousA11yIssues } from "@/test/axe";
 import { reminderOn, serveReminders } from "@/test/api/test-reminder-server";
 import { NOW, TODAY } from "@/test/api/test-today";
 import { mockApi } from "@/test/msw/server";
@@ -308,4 +309,44 @@ describe("leaving the page", () => {
 
     expect(screen.queryByRole(role)).not.toBeInTheDocument();
   });
+
+  it("passes axe: the menu and the delete question", async () => {
+    await renderList([rent]);
+    await userEvent.click(menuButton("繳房租"));
+    await expectNoSeriousA11yIssues();
+
+    await userEvent.click(screen.getByRole("menuitem", { name: "刪除" }));
+    await screen.findByRole("alertdialog");
+    await expectNoSeriousA11yIssues();
+  });
+
+  it.each([
+    ["重新啟用", "已停用", { lifecycle: "disabled" } as const],
+    [
+      "重新開啟",
+      "已完成",
+      {
+        kind: "one_time",
+        recurrenceMode: null,
+        intervalValue: null,
+        intervalUnit: null,
+        lifecycle: "completed",
+      } as const,
+    ],
+  ])(
+    "passes axe in the %s dialog, and Esc returns to the menu button",
+    async (entry, filter, changes) => {
+      await openHidden(
+        reminderOn(TODAY, { ...rent, ...changes }),
+        filter,
+        entry,
+      );
+      await expectNoSeriousA11yIssues();
+
+      await userEvent.keyboard("{Escape}");
+
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      await waitFor(() => expect(menuButton("繳房租")).toHaveFocus());
+    },
+  );
 });

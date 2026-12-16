@@ -5,6 +5,7 @@ import { http, HttpResponse } from "msw";
 import type { ComponentProps } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { expectNoSeriousA11yIssues } from "@/test/axe";
 import { mockApi } from "@/test/msw/server";
 import { renderWithQuery } from "@/test/render-with-query";
 
@@ -100,5 +101,13 @@ describe("DeleteAccountProgress", () => {
     );
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(deletes).toBe(0);
+  });
+
+  it("passes axe, deleting and failed", async () => {
+    answerDelete(() => apiError(500, "internal_error", "伺服器發生錯誤"));
+    renderWithPersonalData();
+    await expectNoSeriousA11yIssues();
+    await screen.findByRole("alert");
+    await expectNoSeriousA11yIssues();
   });
 });

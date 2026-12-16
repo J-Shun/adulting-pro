@@ -35,7 +35,7 @@ function Toast({
     <ToastPrimitive.Root
       data-slot="toast"
       className={cn(
-        "flex items-center gap-3 rounded-xl border bg-popover p-4 text-sm text-popover-foreground shadow-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50 data-[swipe=move]:translate-x-(--radix-toast-swipe-move-x) data-open:animate-in data-open:fade-in-0 data-open:slide-in-from-top-4",
+        "flex items-center gap-3 rounded-xl border bg-popover p-4 text-sm text-popover-foreground shadow-lg outline-none focus-visible:ring-3 focus-visible:ring-ring data-[swipe=move]:translate-x-(--radix-toast-swipe-move-x) data-open:animate-in data-open:fade-in-0 data-open:slide-in-from-top-4",
         className,
       )}
       // An open drawer turns off pointer events on the rest of the page.

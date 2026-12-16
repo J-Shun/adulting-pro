@@ -24,7 +24,7 @@ export function HandbookArticle({ handbook }: { handbook: Handbook }) {
       <div className="flex flex-col gap-3">
         <Link
           href="/emergency"
-          className="self-start rounded-sm text-sm text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="self-start rounded-sm text-sm text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring"
         >
           所有緊急手冊
         </Link>

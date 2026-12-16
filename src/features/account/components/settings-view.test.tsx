@@ -13,6 +13,7 @@ import {
   vi,
 } from "vitest";
 
+import { expectNoSeriousA11yIssues } from "@/test/axe";
 import { mockApi } from "@/test/msw/server";
 import { renderWithQuery } from "@/test/render-with-query";
 
@@ -224,5 +225,12 @@ describe("SettingsView last digest", () => {
     await loaded();
 
     expect(screen.getByText("2025/12/31（三）已送出")).toBeInTheDocument();
+  });
+
+  it("passes axe, loading and loaded", async () => {
+    renderWithQuery(<SettingsView />);
+    await expectNoSeriousA11yIssues();
+    await screen.findByRole("switch", { name: "暫停全部 Email" });
+    await expectNoSeriousA11yIssues();
   });
 });

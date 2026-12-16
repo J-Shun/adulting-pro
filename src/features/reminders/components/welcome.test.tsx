@@ -5,6 +5,7 @@ import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 
 import { WELCOME_SUMMARY } from "@/features/account/welcome";
+import { expectNoSeriousA11yIssues } from "@/test/axe";
 import { mockApi } from "@/test/msw/server";
 import { renderWithQuery } from "@/test/render-with-query";
 
@@ -120,5 +121,12 @@ describe("welcome dialog", () => {
       }),
     ).toBeInTheDocument();
     // The settings page, which must not offer the pack, comes in week 4.
+  });
+
+  it("passes axe", async () => {
+    serveNewUser();
+    renderWithQuery(<RemindersView showWelcome />);
+    await findWelcome();
+    await expectNoSeriousA11yIssues();
   });
 });

@@ -47,12 +47,12 @@ export function ReminderRow({
               too often would open the panel. */}
           <h3
             tabIndex={-1}
-            className="min-w-0 rounded-sm font-medium wrap-anywhere outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="min-w-0 rounded-sm font-medium wrap-anywhere outline-none focus-visible:ring-3 focus-visible:ring-ring"
           >
             <button
               type="button"
               aria-haspopup="dialog"
-              className="cursor-pointer rounded-sm text-left underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+              className="cursor-pointer rounded-sm text-left underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring"
               onClick={(event) => onView(item, event.currentTarget)}
             >
               {item.title}

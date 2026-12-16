@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { expectNoSeriousA11yIssues } from "@/test/axe";
 import { mockApi } from "@/test/msw/server";
 import { renderWithQuery } from "@/test/render-with-query";
 
@@ -111,5 +112,20 @@ describe("DeleteAccountDialog", () => {
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(
       "無法連線到 Google 登入",
     );
+  });
+
+  it("passes axe", async () => {
+    await openDialog();
+    await expectNoSeriousA11yIssues();
+  });
+
+  it("closes on Esc and returns the focus to its button", async () => {
+    await openDialog();
+
+    await userEvent.keyboard("{Escape}");
+
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "刪除帳號" })).toHaveFocus();
+    expect(intents).toBe(0);
   });
 });

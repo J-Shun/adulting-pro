@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { Activity } from "react";
 import { describe, expect, it } from "vitest";
 
+import { expectNoSeriousA11yIssues } from "@/test/axe";
 import { reminderOn, serveReminders } from "@/test/api/test-reminder-server";
 import { freezeToday, TODAY } from "@/test/api/test-today";
 import { mockApi } from "@/test/msw/server";
@@ -181,5 +182,10 @@ describe("the panel and the page", () => {
     rerender(page("visible"));
 
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("passes axe", async () => {
+    await openPanel([rent]);
+    await expectNoSeriousA11yIssues();
   });
 });

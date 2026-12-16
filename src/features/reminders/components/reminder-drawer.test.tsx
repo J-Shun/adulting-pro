@@ -5,6 +5,7 @@ import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 
 import type { ApiErrorBody } from "@/lib/api/http";
+import { expectNoSeriousA11yIssues } from "@/test/axe";
 import { reminderDto } from "@/test/api/test-reminder-dto";
 import { mockApi } from "@/test/msw/server";
 import { renderWithQuery } from "@/test/render-with-query";
@@ -484,5 +485,17 @@ describe("last completed on", () => {
     expect(screen.getByLabelText("上次完成日")).toHaveAccessibleDescription(
       "日期有誤",
     );
+  });
+
+  it("passes axe, empty and with errors", async () => {
+    serveReminders();
+    await openNewForm();
+    await expectNoSeriousA11yIssues();
+
+    await save();
+    await waitFor(() =>
+      expect(screen.getByLabelText("名稱（必填）")).toHaveFocus(),
+    );
+    await expectNoSeriousA11yIssues();
   });
 });

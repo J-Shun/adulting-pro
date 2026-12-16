@@ -5,6 +5,7 @@ import { http, HttpResponse } from "msw";
 import { useState } from "react";
 import { describe, expect, it } from "vitest";
 
+import { expectNoSeriousA11yIssues } from "@/test/axe";
 import { reminderDto } from "@/test/api/test-reminder-dto";
 import { mockApi } from "@/test/msw/server";
 import { renderWithQuery } from "@/test/render-with-query";
@@ -252,5 +253,18 @@ describe("RemindersView filters", () => {
     await userEvent.click(screen.getByRole("button", { name: "查看全部" }));
 
     expect(screen.getByRole("listitem")).toHaveTextContent("退租");
+  });
+
+  it("passes axe: loading, the list, and no results", async () => {
+    listReturns([overdue("繳房租")]);
+    renderWithQuery(<RemindersView />);
+    await expectNoSeriousA11yIssues();
+
+    await screen.findByRole("listitem");
+    await expectNoSeriousA11yIssues();
+
+    await userEvent.type(screen.getByLabelText("搜尋"), "找不到");
+    await screen.findByText("沒有符合的項目");
+    await expectNoSeriousA11yIssues();
   });
 });
