@@ -277,7 +277,7 @@ function ChooseStep({
                 <button
                   type="button"
                   onClick={() => onStartPack(pack)}
-                  className="flex w-full flex-col gap-1 rounded-xl border p-4 text-left transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+                  className="flex w-full flex-col gap-1 rounded-xl border p-4 text-left transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring"
                 >
                   <span className="font-medium">{pack.name}</span>
                   <span className="text-muted-foreground">{pack.summary}</span>
@@ -315,7 +315,7 @@ function ChooseStep({
                       <button
                         type="button"
                         onClick={() => onPickTemplate(template)}
-                        className="flex w-full flex-wrap items-center justify-between gap-2 rounded-lg px-2 py-2 text-left outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+                        className="flex w-full flex-wrap items-center justify-between gap-2 rounded-lg px-2 py-2 text-left outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring"
                       >
                         <span>{template.title}</span>
                         <SetupTag setup={templateSetup(template)} />

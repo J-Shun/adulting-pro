@@ -30,7 +30,7 @@ export function HandbookFacts({
                 <li key={url}>
                   <a
                     href={url}
-                    className="rounded-sm underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                    className="rounded-sm underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring"
                   >
                     {name}
                   </a>
