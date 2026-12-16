@@ -9,3 +9,6 @@ src/db/migrations/
 docs/
 CLAUDE.md
 AGENTS.md
+test-results/
+playwright-report/
+blob-report/
