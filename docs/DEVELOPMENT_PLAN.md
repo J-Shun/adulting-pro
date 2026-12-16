@@ -149,6 +149,10 @@ e2e/                   Playwright
 - **對應原則**：USER_STORIES.md 的每條驗收條件（`US-xx-ACn`）對應一個測試，測試名稱標上編號；新增驗收條件就新增測試。
 - **單元**：日期引擎、節點判定、信件內容組裝。涵蓋月底、閏年、基準日、狀態邊界（`d = 0`、`d = N`）、跨時區的「今天」。
 - **元件**：抽屜表單（焦點進出、`Esc` 關閉）、狀態徽章（文字＋圖示）、完成預覽。
+- **無障礙**：
+  - 元件測試：每個頁面、抽屜、面板、選單與對話框在開啟狀態下跑 `expectNoSeriousA11yIssues`（axe，無 critical／serious）；焦點移入、`Esc` 關閉與焦點返回各有測試。
+  - 色彩對比：jsdom 沒有版面配置，axe 量不到。`src/app/theme-contrast.test.ts` 讀取 `globals.css` 的色票，檢查 UI 用到的組合（文字 4.5:1、Focus Ring 3:1）。實際畫面（hover、停用、疊色）在 E2E 以 `@axe-core/playwright` 開啟 `color-contrast` 與 `target-size` 檢查。
+  - 只能手動確認：螢幕閱讀器朗讀（Toast、狀態徽章、開關、抽屜標題）、手機的 Bottom Sheet 與點擊範圍、Focus Ring 在各底色上是否清楚、Tab 順序是否與畫面順序一致。
 - **API 整合**：以測試用 Postgres 驗證 ownership、交易、唯一鍵與冪等。
 - **E2E（Playwright）**：登入（測試帳號 mock）→ Starter Pack 建立 → 標記完成並復原 → 未登入閱讀手冊 → 刪除帳號。
 
