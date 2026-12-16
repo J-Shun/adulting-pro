@@ -3,9 +3,9 @@ import type { Metadata } from "next";
 import { StaticSiteHeader } from "@/components/app-shell/site-header";
 import { SafetyNotice } from "@/features/emergency/components/safety-notice";
 
-// The handbooks are fully static: the same HTML for everyone, built once,
-// and later saved to the device for offline reading. The build fails if
-// anything below starts to depend on the request (a cookie, the time).
+// The handbooks are fully static: the same HTML for everyone, built once.
+// The build fails if anything below starts to depend on the request (a
+// cookie, the time).
 export const ensureStatic = "navigation";
 
 export const metadata: Metadata = {

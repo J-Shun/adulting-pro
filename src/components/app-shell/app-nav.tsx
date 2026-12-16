@@ -4,8 +4,8 @@ import { BellIcon, LifeBuoyIcon, SettingsIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-// Pages are added here as they are built (vault), in the order of UI spec
-// 3.1: 提醒, 手冊, Vault, 設定. `tab` is the shorter label of a phone tab;
+// The signed-in pages, in the order of UI spec 3.1: 提醒, 手冊, 設定.
+// `tab` is the shorter label of a phone tab;
 // the link's accessible name stays `label`, which contains it.
 const LINKS = [
   { href: "/dashboard", label: "提醒", tab: "提醒", icon: BellIcon },

@@ -96,15 +96,6 @@ export const digestNodeKind = pgEnum("digest_node", [
   "overdue_8",
 ]);
 
-export const vaultCategory = pgEnum("vault_category", [
-  "emergency_contact",
-  "landlord",
-  "insurance",
-  "clinic",
-  "document_location",
-  "other",
-]);
-
 // ---------------------------------------------------------------------------
 // Reminders
 // ---------------------------------------------------------------------------
@@ -245,31 +236,6 @@ export const digestNodes = pgTable(
     ),
     index("digest_nodes_digest_id_idx").on(table.digestId),
   ],
-);
-
-// ---------------------------------------------------------------------------
-// Life Vault
-// ---------------------------------------------------------------------------
-
-// Not a password manager: contact details and where documents are kept.
-// is_sensitive only masks the value on screen; it is not encryption.
-export const vaultEntries = pgTable(
-  "vault_entries",
-  {
-    id: id(),
-    userId: userId(),
-    category: vaultCategory("category").notNull(),
-    title: text("title").notNull(),
-    contactName: text("contact_name"),
-    phone: text("phone"),
-    email: text("email"),
-    location: text("location"),
-    note: text("note"),
-    isSensitive: boolean("is_sensitive").default(false).notNull(),
-    createdAt: createdAt(),
-    updatedAt: updatedAt(),
-  },
-  (table) => [index("vault_entries_user_id_idx").on(table.userId)],
 );
 
 // ---------------------------------------------------------------------------

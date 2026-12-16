@@ -101,6 +101,16 @@ describe("the about page", () => {
     ).not.toHaveTextContent("開發中");
   });
 
+  it("mentions no feature dropped from the MVP", () => {
+    const { container } = render(<AboutPage />);
+
+    // Life Vault, offline handbooks and the rental leak/outage handbook were
+    // dropped or held back; the page only describes what exists (PRD 11.1).
+    expect(container).not.toHaveTextContent("Life Vault");
+    expect(container).not.toHaveTextContent("離線");
+    expect(container).not.toHaveTextContent("漏水");
+  });
+
   it("describes the digest and pausing all email as working", () => {
     render(<AboutPage />);
 
@@ -112,7 +122,7 @@ describe("the about page", () => {
     ).not.toHaveTextContent("開發中");
 
     const email = screen.getByRole("region", { name: "怎麼寄信給你" });
-    expect(email).toHaveTextContent("不含備註和 Life Vault 的內容");
+    expect(email).toHaveTextContent("不含備註");
     expect(within(email).queryByText("開發中")).not.toBeInTheDocument();
     expect(email).toHaveTextContent("在設定頁「暫停全部 Email」");
     expect(email).toHaveTextContent("不含內容的帳號識別碼");

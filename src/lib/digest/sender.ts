@@ -3,7 +3,7 @@
 // (resend-sender.ts) in production, a fake in tests.
 import type { CalendarDay, DigestNode, ItemStatus } from "@/lib/date";
 
-/** A reminder as the email shows it: no note, no Vault data, nothing else. */
+/** A reminder as the email shows it: no note, nothing else. */
 export interface DigestMessageItem {
   itemId: string;
   title: string;

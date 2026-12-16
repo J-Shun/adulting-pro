@@ -19,8 +19,8 @@ export function SiteHeader() {
 
 /**
  * The header of pages that must be the same for everyone, signed in or not:
- * the handbooks, which are saved to the device for offline reading. It reads
- * no cookie, so one link serves both; a visitor following it lands on /auth.
+ * the handbooks, built once as static HTML. It reads no cookie, so one link
+ * serves both; a visitor following it lands on /auth.
  */
 export function StaticSiteHeader() {
   return (

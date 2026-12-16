@@ -66,7 +66,7 @@ export function SettingsView() {
           </dd>
         </dl>
         <p className="text-sm text-muted-foreground">
-          登出後會清除這台裝置上的個人資料；已儲存的緊急手冊會保留。
+          登出後會清除這台裝置上的個人資料。
         </p>
         <div>
           <SignOutButton />

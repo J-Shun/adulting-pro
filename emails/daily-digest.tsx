@@ -1,5 +1,5 @@
 // The daily digest email (PRD 7). It shows only what DigestMessage carries:
-// names, due dates and statuses, never notes or Life Vault data. Preview it
+// names, due dates and statuses, never notes. Preview it
 // with `pnpm email:dev`; src/lib/digest/email.tsx renders it for sending.
 import {
   Body,
