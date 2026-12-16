@@ -13,6 +13,7 @@ import { db } from "@/db";
 import * as schema from "@/db/schema";
 
 import { authOptions } from "./auth-options";
+import { withoutOAuthTokens } from "./auth-tokens";
 
 function requireEnv(name: string): string {
   const value = process.env[name];
@@ -37,6 +38,19 @@ export const auth = betterAuth({
       // Always show the account picker, so a shared computer does not sign
       // in silently with whichever Google account is active.
       prompt: "select_account",
+    },
+  },
+
+  // Google's tokens are never stored: see ./auth-tokens.ts. Every write to
+  // the account table, on sign-up and on each sign-in, passes through here.
+  databaseHooks: {
+    account: {
+      create: {
+        before: async (account) => ({ data: withoutOAuthTokens(account) }),
+      },
+      update: {
+        before: async (account) => ({ data: withoutOAuthTokens(account) }),
+      },
     },
   },
 
