@@ -29,7 +29,7 @@ describe("the about page", () => {
       "我們保存哪些資料",
       "資料放在哪裡",
       "怎麼寄信給你",
-      "如何刪除帳號開發中",
+      "如何刪除帳號",
     ]);
   });
 
@@ -90,15 +90,19 @@ describe("the about page", () => {
     expect(email).toHaveTextContent("登入後於網站上方顯示提示");
   });
 
-  it("describes the handbooks as working", () => {
+  it("marks nothing as in progress: every feature it describes works", () => {
+    const { container } = render(<AboutPage />);
+
+    expect(container).not.toHaveTextContent("開發中");
+  });
+
+  it("describes account deletion as it works", () => {
     render(<AboutPage />);
 
-    const what = screen.getByRole("region", { name: "這是什麼" });
-    expect(
-      within(what)
-        .getByText(/^緊急手冊：/)
-        .closest("li"),
-    ).not.toHaveTextContent("開發中");
+    const deletion = screen.getByRole("region", { name: "如何刪除帳號" });
+    expect(deletion).toHaveTextContent("5 分鐘內重新以 Google 登入同一個帳號");
+    expect(deletion).toHaveTextContent("無法復原");
+    expect(deletion).toHaveTextContent("寄信服務商的寄送紀錄");
   });
 
   it("mentions no feature dropped from the MVP", () => {
