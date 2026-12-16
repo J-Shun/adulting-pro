@@ -109,8 +109,9 @@ describe("SettingsView", () => {
     expect(
       within(account).getByRole("button", { name: "登出" }),
     ).toBeInTheDocument();
-    // Account deletion comes in week 6: no button until it works.
-    expect(screen.queryByText(/刪除帳號/)).not.toBeInTheDocument();
+    expect(
+      within(account).getByRole("button", { name: "刪除帳號" }),
+    ).toBeInTheDocument();
   });
 
   it("offers a retry when the settings fail to load", async () => {

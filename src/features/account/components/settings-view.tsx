@@ -13,6 +13,7 @@ import { todayInTaipei } from "@/lib/date";
 import { accountKeys, settingsQuery } from "../api";
 import type { SettingsResponse } from "../types";
 import { useUpdateSettings } from "../use-update-settings";
+import { DeleteAccountDialog } from "./delete-account-dialog";
 import { LastDigestStatus } from "./last-digest-status";
 import { SettingsSkeleton } from "./settings-skeleton";
 
@@ -70,6 +71,14 @@ export function SettingsView() {
         </p>
         <div>
           <SignOutButton />
+        </div>
+        <div className="flex flex-col gap-2 border-t pt-4">
+          <p className="text-sm text-muted-foreground">
+            刪除帳號會刪除你在這裡的所有資料，無法復原。
+          </p>
+          <div>
+            <DeleteAccountDialog email={data.email} />
+          </div>
         </div>
       </Section>
     </div>
