@@ -56,3 +56,51 @@ jobs:
       # Runs the unit and integration tests and fails if src/lib/date drops
       # below 100% coverage (thresholds in vitest.config.mts).
       - run: pnpm test:coverage
+
+  # Playwright against a production build (playwright.config.ts builds and
+  # starts it with its own env). Pull requests only: main only receives
+  # merged pull requests, which already ran this.
+  e2e:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    # Above Playwright's globalTimeout (20 minutes), as its CI guide advises.
+    timeout-minutes: 25
+
+    # The E2E tests reset and use adulting_pro_e2e on this server.
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # Not cached, as Playwright's CI guide advises.
+      - run: pnpm exec playwright install --with-deps chromium
+
+      - run: pnpm test:e2e
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 14
