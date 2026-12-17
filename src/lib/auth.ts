@@ -29,6 +29,19 @@ export const auth = betterAuth({
 
   database: drizzleAdapter(db, { provider: "pg", schema }),
 
+  advanced: {
+    ...authOptions.advanced,
+    // The client IP, used for rate limiting and stored on the session. On
+    // Vercel this header holds the visitor's address alone: Vercel
+    // overwrites it and does not forward one sent by the client
+    // (vercel.com/docs/headers/request-headers). Better Auth trusts it only
+    // when it holds exactly one address; otherwise every visitor shares one
+    // rate-limit bucket. docs/DEPLOYMENT.md says how to check this after a
+    // deployment. This is also the default, written out to record why it
+    // is safe here.
+    ipAddress: { ipAddressHeaders: ["x-forwarded-for"] },
+  },
+
   // Google is the only sign-in method (US-01-AC5). Email and password stay
   // off because Better Auth enables them only when configured.
   socialProviders: {
