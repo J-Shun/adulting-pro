@@ -55,8 +55,8 @@ To learn more about Next.js, take a look at the following resources:
 
 You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
 
-## Deploy on Vercel
+## Deployment
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Production runs on Vercel (functions in Singapore, `sin1`) with Neon Postgres in Singapore. Only `main` is built: pull requests get no Preview deployment, since Google sign-in cannot work on their changing URLs; the CI Playwright job checks them instead. Migrations are run by hand against Neon's direct URL before merging.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Setup steps, environment variables and the post-deployment checklist are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).

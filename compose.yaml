@@ -1,4 +1,4 @@
-# Local development database. Production uses a managed Postgres (Neon/Supabase).
+# Local development database. Production uses Neon (see docs/DEPLOYMENT.md).
 # Start: docker compose up -d    Stop: docker compose down    Wipe data: docker compose down -v
 services:
   db:

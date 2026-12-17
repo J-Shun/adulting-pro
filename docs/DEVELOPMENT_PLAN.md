@@ -10,7 +10,7 @@
 | :--- | :--- | :--- |
 | 全端框架 | **Next.js（App Router）＋TypeScript** | 台灣前端職缺最常見；前後端同一個 repo，部署與驗證的複雜度比另架 Express／NestJS 低一半 |
 | API | **Route Handlers（`/api/**`）寫 REST API** | 刻意不全用 Server Actions，練習明確的 API 設計（路由、狀態碼、錯誤格式、ownership 驗證） |
-| 資料庫 | **PostgreSQL（Neon 或 Supabase 免費方案）** | 交易、唯一鍵、FK cascade 都是本專案的核心規則 |
+| 資料庫 | **PostgreSQL（Neon 免費方案，AWS 新加坡）** | 交易、唯一鍵、FK cascade 都是本專案的核心規則；Neon 閒置不會暫停專案（Supabase 免費方案閒置 1 週會暫停），函式與資料庫同在新加坡 |
 | ORM | **Drizzle ORM＋drizzle-kit migration** | 寫法接近 SQL，能真正學到 schema 與 migration；型別推導完整 |
 | 登入 | **Better Auth（Google provider）** | Auth.js 已併入 Better Auth，新專案直接採用；session 存 DB，方便刪帳號時一併清除 |
 | 驗證 | **Zod** | 前後端共用 schema（表單驗證＝API 驗證） |
@@ -23,7 +23,7 @@
 | 測試 | **Vitest＋Testing Library＋MSW**、**fast-check**（property-based）、**Playwright** | 單元／元件／E2E 三層 |
 | 本機環境 | **Docker Compose 跑 Postgres** | 重新熟悉 Docker，但不在正式部署使用 |
 | CI | **GitHub Actions**：lint、typecheck、unit、E2E（PR 時） | |
-| 部署 | **Vercel** | |
+| 部署 | **Vercel（函式區域 `sin1`）** | 只建置 `main`，不建置 Preview；步驟見 `DEPLOYMENT.md` |
 
 ## 2. 架構概覽
 
@@ -36,7 +36,7 @@ Next.js on Vercel
   ├─ /api/cron/digest（00:00 UTC）、/api/cron/digest-retry（03:00 UTC），以 CRON_SECRET 保護
   └─ lib/date（純函式：computeStatus、nextDueAfterCompletion、evaluateNode）← 前後端共用
   ▼
-PostgreSQL（Neon / Supabase）        Resend（寄信）
+PostgreSQL（Neon，新加坡）           Resend（寄信）
 ```
 
 ### 目錄結構（建議）
