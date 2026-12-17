@@ -30,6 +30,7 @@ describe("the about page", () => {
       "我們保存哪些資料",
       "資料放在哪裡",
       "怎麼寄信給你",
+      "連結 LINE",
       "如何刪除帳號",
     ]);
   });
@@ -47,6 +48,9 @@ describe("the about page", () => {
       "提前天數",
       "單項 Email 開關",
       "暫停全部 Email",
+      "LINE 使用者識別碼",
+      "連結時間",
+      "是否為官方帳號的好友",
     ]) {
       expect(stored).toHaveTextContent(data);
     }
@@ -100,10 +104,39 @@ describe("the about page", () => {
     expect(email).toHaveTextContent("登入後於網站上方顯示提示");
   });
 
-  it("marks nothing as in progress: every feature it describes works", () => {
+  it("marks only LINE delivery as in progress: everything else it describes works", () => {
     const { container } = render(<AboutPage />);
 
-    expect(container).not.toHaveTextContent("開發中");
+    const marks = screen.getAllByText("開發中");
+    expect(marks).toHaveLength(1);
+    expect(marks[0]!.closest("p")).toHaveTextContent(
+      "每日摘要會改由官方帳號推送到你連結的 LINE",
+    );
+    expect(container.textContent!.split("開發中")).toHaveLength(2);
+  });
+
+  it("says the LINE link keeps no name, picture, email or token, and can be removed", () => {
+    render(<AboutPage />);
+
+    const stored = screen.getByRole("region", { name: "我們保存哪些資料" });
+    const link = within(stored).getByText("LINE 連結").closest("div");
+    expect(link).toHaveTextContent("不保存 LINE 的暱稱、大頭照或 Email");
+    expect(link).toHaveTextContent("解除連結就刪除這筆資料");
+    const tokens = within(stored).getByText("LINE 連結憑證").closest("div");
+    expect(tokens).toHaveTextContent("確認後就丟棄，不保存");
+
+    const linking = screen.getByRole("region", { name: "連結 LINE" });
+    expect(linking).toHaveTextContent("不能用來登入");
+    expect(linking).toHaveTextContent("隨時在設定頁解除連結");
+  });
+
+  it("US-21-AC5 says digests sent to LINE cannot be taken back or deleted, even after deleting the account", () => {
+    render(<AboutPage />);
+
+    const linking = screen.getByRole("region", { name: "連結 LINE" });
+    expect(linking).toHaveTextContent("本站無法收回或刪除，刪除帳號後也會留著");
+    const deletion = screen.getByRole("region", { name: "如何刪除帳號" });
+    expect(deletion).toHaveTextContent("已送到 LINE 的摘要不會因此消失");
   });
 
   it("describes account deletion as it works", () => {
@@ -112,6 +145,7 @@ describe("the about page", () => {
     const deletion = screen.getByRole("region", { name: "如何刪除帳號" });
     expect(deletion).toHaveTextContent("5 分鐘內重新以 Google 登入同一個帳號");
     expect(deletion).toHaveTextContent("無法復原");
+    expect(deletion).toHaveTextContent("LINE 連結");
     expect(deletion).toHaveTextContent("寄信服務商的寄送紀錄");
   });
 
