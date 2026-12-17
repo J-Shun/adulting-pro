@@ -27,7 +27,7 @@ const STATUS_TEXT: Record<
   },
   skipped: {
     icon: MailMinusIcon,
-    text: "未寄出：寄出前提醒都已處理，或你暫停了全部 Email。",
+    text: "未寄出：寄出前提醒都已處理，或你暫停了每日摘要。",
   },
 };
 

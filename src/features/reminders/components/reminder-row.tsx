@@ -1,4 +1,4 @@
-import { ChevronRightIcon, MailIcon, MailXIcon } from "lucide-react";
+import { ChevronRightIcon, BellIcon, BellOffIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import type { CalendarDay } from "@/lib/date";
@@ -32,8 +32,10 @@ export function ReminderRow({
   onLifecycleChange: (id: string, action: "change" | "undo") => void;
 }) {
   const action = item.status.status === "needs_setup" ? "設定" : "編輯";
-  const EmailIcon = item.digestEnabled ? MailIcon : MailXIcon;
-  const emailText = item.digestEnabled ? "Email 通知：開" : "Email 通知：關";
+  const DigestIcon = item.digestEnabled ? BellIcon : BellOffIcon;
+  const digestText = item.digestEnabled
+    ? "列入每日摘要：開"
+    : "列入每日摘要：關";
 
   return (
     <li
@@ -77,9 +79,9 @@ export function ReminderRow({
           {item.category !== null && (
             <span className="wrap-anywhere">{item.category}</span>
           )}
-          <span title={emailText}>
-            <EmailIcon aria-hidden className="size-4" />
-            <span className="sr-only">{emailText}</span>
+          <span title={digestText}>
+            <DigestIcon aria-hidden className="size-4" />
+            <span className="sr-only">{digestText}</span>
           </span>
         </div>
         <div className="ml-auto flex items-center gap-2">

@@ -110,7 +110,10 @@ describe("evaluateNode", () => {
         "a recurring item marked completed (invalid data)",
         recurringItem({ lifecycle: "completed", nextDueDate: TODAY }),
       ],
-      ["an item with email off", recurringItem({ digestEnabled: false })],
+      [
+        "an item left out of the digest",
+        recurringItem({ digestEnabled: false }),
+      ],
       ["an item with no date", recurringItem({ nextDueDate: null })],
       [
         "a recurring item with no interval",

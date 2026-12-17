@@ -120,7 +120,7 @@ describe("recordDigests", () => {
     ).toEqual([DAY]);
   });
 
-  it("skips users who paused all email or whose account is being deleted", async () => {
+  it("skips users who paused the daily digest or whose account is being deleted", async () => {
     const paused = await createTestUser({ digestPaused: true });
     const deleting = await createTestUser({ status: "deleting" });
     await itemOf(paused, { title: "繳房租", nextDueDate: DAY });
@@ -488,7 +488,7 @@ describe("runDigest", () => {
       expect(sentTo(owner.email)).toEqual([]);
     });
 
-    it("marks the digest skipped when the user paused all email after it was recorded", async () => {
+    it("marks the digest skipped when the user paused the daily digest after it was recorded", async () => {
       const { sender, sentTo } = fakeSender();
       const owner = await createTestUser();
       await itemOf(owner, { title: "繳房租", nextDueDate: DAY3 });
@@ -628,7 +628,7 @@ describe("runDigest", () => {
   });
 
   describe("US-17 control email", () => {
-    it("US-17-AC1 sends nothing to a user who paused all email", async () => {
+    it("US-17-AC1 sends nothing to a user who paused the daily digest", async () => {
       const { sender, sentTo } = fakeSender();
       const owner = await createTestUser({ digestPaused: true });
       await itemOf(owner, { title: "繳房租", nextDueDate: DAY2 });

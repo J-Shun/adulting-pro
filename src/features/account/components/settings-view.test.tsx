@@ -79,7 +79,7 @@ function changesFail() {
 
 async function loaded() {
   renderWithQuery(<SettingsView />);
-  return screen.findByRole("switch", { name: "暫停全部 Email" });
+  return screen.findByRole("switch", { name: "暫停每日摘要" });
 }
 
 describe("SettingsView", () => {
@@ -126,11 +126,11 @@ describe("SettingsView", () => {
     await userEvent.click(screen.getByRole("button", { name: "再試一次" }));
 
     expect(
-      await screen.findByRole("switch", { name: "暫停全部 Email" }),
+      await screen.findByRole("switch", { name: "暫停每日摘要" }),
     ).toBeInTheDocument();
   });
 
-  it("US-17-AC1 pauses all email from the settings page", async () => {
+  it("US-17-AC1 pauses the daily digest from the settings page", async () => {
     const toggle = await loaded();
     expect(toggle).toHaveAttribute("aria-checked", "false");
 
@@ -138,20 +138,20 @@ describe("SettingsView", () => {
 
     expect(toggle).toHaveAttribute("aria-checked", "true");
     expect(toggle).toHaveAccessibleDescription(
-      "暫停中：不會寄任何摘要信，站內狀態照常顯示。",
+      "暫停中：不會寄出每日摘要，站內狀態照常顯示。",
     );
-    expect(await screen.findByText("已暫停全部 Email")).toBeInTheDocument();
+    expect(await screen.findByText("已暫停每日摘要")).toBeInTheDocument();
     expect(patches).toEqual([{ digestPaused: true }]);
   });
 
-  it("resumes email when paused", async () => {
+  it("resumes the daily digest when paused", async () => {
     settingsReturn({ digestPaused: true });
     const toggle = await loaded();
     expect(toggle).toHaveAttribute("aria-checked", "true");
 
     await userEvent.click(toggle);
 
-    expect(await screen.findByText("已恢復寄送 Email")).toBeInTheDocument();
+    expect(await screen.findByText("已恢復每日摘要")).toBeInTheDocument();
     expect(toggle).toHaveAttribute("aria-checked", "false");
     expect(patches).toEqual([{ digestPaused: false }]);
   });
@@ -169,7 +169,7 @@ describe("SettingsView", () => {
 
     expect(toggle).toHaveAttribute("aria-checked", "true");
     expect(toggle).toBeDisabled();
-    expect(await screen.findByText("已暫停全部 Email")).toBeInTheDocument();
+    expect(await screen.findByText("已暫停每日摘要")).toBeInTheDocument();
     expect(toggle).toBeEnabled();
   });
 
@@ -208,10 +208,7 @@ describe("SettingsView last digest", () => {
     ["pending", "12/14（一）等待寄出"],
     ["accepted", "12/14（一）已送出"],
     ["failed", "12/14（一）沒有寄出，請直接在站內查看需處理的項目。"],
-    [
-      "skipped",
-      "12/14（一）未寄出：寄出前提醒都已處理，或你暫停了全部 Email。",
-    ],
+    ["skipped", "12/14（一）未寄出：寄出前提醒都已處理，或你暫停了每日摘要。"],
   ])("says when the latest digest is %s", async (status, text) => {
     settingsReturn({ lastDigest: { date: "2026-12-14", status } });
     await loaded();
@@ -230,7 +227,7 @@ describe("SettingsView last digest", () => {
   it("passes axe, loading and loaded", async () => {
     renderWithQuery(<SettingsView />);
     await expectNoSeriousA11yIssues();
-    await screen.findByRole("switch", { name: "暫停全部 Email" });
+    await screen.findByRole("switch", { name: "暫停每日摘要" });
     await expectNoSeriousA11yIssues();
   });
 });

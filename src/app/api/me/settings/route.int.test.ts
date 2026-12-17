@@ -90,7 +90,7 @@ describe("GET /api/me/settings", () => {
 });
 
 describe("PATCH /api/me/settings", () => {
-  it("US-17-AC1 pauses all email for the signed-in user only", async () => {
+  it("US-17-AC1 pauses the daily digest for the signed-in user only", async () => {
     const me = await signInAsNewUser();
     const someoneElse = await createTestUser();
 

@@ -8,7 +8,7 @@
 //      right before it is sent, from the items as they are now. Nodes whose
 //      item was dealt with since (completed, rescheduled, disabled, email
 //      turned off, deleted) are left out. When nothing is left, or the user
-//      paused all email, the digest is marked skipped and never sent; an
+//      paused the daily digest, the digest is marked skipped and never sent; an
 //      account being deleted is left alone. Accepted and skipped digests are
 //      never sent again; a failed send stays pending, so a later run (or the
 //      retry job) sends the digest again with the same idempotency key.
@@ -147,7 +147,7 @@ type EvaluatedItem = DigestItem & {
 
 /**
  * The items the digest looks at on `today`: active, email on, with a due
- * date, of users who have not paused all email and are not being deleted.
+ * date, of users who have not paused the daily digest and are not being deleted.
  * Items more than 8 days overdue are left out: they can hit no node and are
  * not in the preview. With `userId`, only that user's items.
  */

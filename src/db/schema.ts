@@ -81,7 +81,7 @@ export const itemLifecycle = pgEnum("item_lifecycle", [
 ]);
 
 // skipped: nothing was left to tell when the digest was about to be sent
-// (every item in it was dealt with, or all email was paused). Never retried.
+// (every item in it was dealt with, or the daily digest was paused). Never retried.
 export const digestStatus = pgEnum("digest_status", [
   "pending",
   "accepted",

@@ -26,7 +26,7 @@ type NodeInput = Pick<
  *
  * Only active items with email on and a full schedule are evaluated:
  * disabled, completed and needs-setup items never trigger. User-level rules
- * (all email paused, account being deleted) and the 3-day preview belong to
+ * (daily digest paused, account being deleted) and the 3-day preview belong to
  * the digest job, not here. Missed nodes are not made up: a node is only
  * checked against the day it falls on.
  */

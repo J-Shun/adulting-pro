@@ -28,7 +28,7 @@ export const settingsQuery = queryOptions({
     apiFetch<SettingsResponse>("/api/me/settings", { signal }),
 });
 
-/** Pauses or resumes all email. */
+/** Pauses or resumes the daily digest. */
 export function updateSettings(
   input: UpdateSettingsInput,
 ): Promise<SettingsResponse> {

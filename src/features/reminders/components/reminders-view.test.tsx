@@ -50,7 +50,7 @@ describe("RemindersView loading states", () => {
     expect(within(row).getByText("居家")).toBeInTheDocument();
     expect(within(row).getByText("逾期 2 天")).toBeInTheDocument();
     expect(within(row).getByText("每 3 個月・依完成日")).toBeInTheDocument();
-    expect(within(row).getByText("Email 通知：關")).toBeInTheDocument();
+    expect(within(row).getByText("列入每日摘要：關")).toBeInTheDocument();
   });
 
   it("offers a retry when loading fails", async () => {

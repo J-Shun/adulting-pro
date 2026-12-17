@@ -17,7 +17,7 @@ export const GET = apiHandler(async () => {
   return Response.json(await getSettings(user.id), { headers: NO_STORE });
 });
 
-/** PATCH /api/me/settings: pauses or resumes all email. */
+/** PATCH /api/me/settings: pauses or resumes the daily digest. */
 export const PATCH = apiHandler(async (request: Request) => {
   const user = await requireApiUser();
   const patch = parseWith(updateSettingsSchema, await readJson(request));
