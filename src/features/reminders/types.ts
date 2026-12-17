@@ -23,7 +23,7 @@ export type ReminderDto = Pick<
   | "nextDueDate"
   | "anchorDay"
   | "leadDays"
-  | "emailEnabled"
+  | "digestEnabled"
   | "lifecycle"
 > & {
   createdAt: string;

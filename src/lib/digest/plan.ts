@@ -53,7 +53,7 @@ export function upcomingPreview<Item extends DigestItem>(
 ): Item[] {
   return items
     .filter((item) => {
-      if (item.lifecycle !== "active" || !item.emailEnabled) return false;
+      if (item.lifecycle !== "active" || !item.digestEnabled) return false;
       if (excludeItemIds.has(item.id)) return false;
       const status = computeStatus(item, today);
       return (

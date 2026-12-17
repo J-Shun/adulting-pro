@@ -121,15 +121,15 @@ function EmailSection({ settings }: { settings: SettingsResponse }) {
             暫停全部 Email
           </span>
           <Switch
-            checked={settings.emailPaused}
+            checked={settings.digestPaused}
             disabled={saving}
             labelledBy={`${pauseHintId}-label`}
             describedBy={pauseHintId}
-            onChange={(emailPaused) => update.mutate({ emailPaused })}
+            onChange={(digestPaused) => update.mutate({ digestPaused })}
           />
         </div>
         <p id={pauseHintId} className="text-sm text-muted-foreground">
-          {settings.emailPaused
+          {settings.digestPaused
             ? "暫停中：不會寄任何摘要信，站內狀態照常顯示。"
             : "單一提醒的 Email 可以在編輯提醒時關閉。"}
         </p>

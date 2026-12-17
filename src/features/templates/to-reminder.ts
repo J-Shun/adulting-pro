@@ -41,7 +41,7 @@ export function templateToReminder(
     intervalUnit: recurring?.interval?.unit ?? null,
     nextDueDate,
     leadDays: template.leadDays,
-    emailEnabled: true,
+    digestEnabled: true,
   };
 }
 

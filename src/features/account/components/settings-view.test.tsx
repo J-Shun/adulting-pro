@@ -41,7 +41,7 @@ afterAll(() => {
 const SETTINGS: SettingsResponse = {
   name: "王小明",
   email: "ming@example.com",
-  emailPaused: false,
+  digestPaused: false,
   lastDigest: null,
 };
 
@@ -141,11 +141,11 @@ describe("SettingsView", () => {
       "暫停中：不會寄任何摘要信，站內狀態照常顯示。",
     );
     expect(await screen.findByText("已暫停全部 Email")).toBeInTheDocument();
-    expect(patches).toEqual([{ emailPaused: true }]);
+    expect(patches).toEqual([{ digestPaused: true }]);
   });
 
   it("resumes email when paused", async () => {
-    settingsReturn({ emailPaused: true });
+    settingsReturn({ digestPaused: true });
     const toggle = await loaded();
     expect(toggle).toHaveAttribute("aria-checked", "true");
 
@@ -153,14 +153,14 @@ describe("SettingsView", () => {
 
     expect(await screen.findByText("已恢復寄送 Email")).toBeInTheDocument();
     expect(toggle).toHaveAttribute("aria-checked", "false");
-    expect(patches).toEqual([{ emailPaused: false }]);
+    expect(patches).toEqual([{ digestPaused: false }]);
   });
 
   it("shows the change at once and disables the switch until it is saved", async () => {
     api.use(
       http.patch("/api/me/settings", async () => {
         await delay(50);
-        return HttpResponse.json({ ...SETTINGS, emailPaused: true });
+        return HttpResponse.json({ ...SETTINGS, digestPaused: true });
       }),
     );
     const toggle = await loaded();

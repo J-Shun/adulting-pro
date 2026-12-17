@@ -22,7 +22,7 @@ export const user = pgTable("user", {
     .$onUpdate(() => /* @__PURE__ */ new Date())
     .notNull(),
   welcomeSeenAt: timestamp("welcome_seen_at"),
-  emailPaused: boolean("email_paused").default(false).notNull(),
+  digestPaused: boolean("digest_paused").default(false).notNull(),
   status: text("status", { enum: ["active", "deleting"] })
     .default("active")
     .notNull(),

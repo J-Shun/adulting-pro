@@ -34,7 +34,7 @@ const formFields = z.object({
   nextDueDate: z.string(),
   lastCompletedOn: z.string(),
   leadDays: z.string(),
-  emailEnabled: z.boolean(),
+  digestEnabled: z.boolean(),
 });
 
 export type ReminderFormValues = z.infer<typeof formFields>;
@@ -51,7 +51,7 @@ export const EMPTY_FORM: ReminderFormValues = {
   nextDueDate: "",
   lastCompletedOn: "",
   leadDays: String(DEFAULT_LEAD_DAYS),
-  emailEnabled: true,
+  digestEnabled: true,
 };
 
 /**
@@ -73,7 +73,7 @@ export function formValuesOf(
     nextDueDate: item.nextDueDate ?? "",
     lastCompletedOn: "",
     leadDays: String(item.leadDays),
-    emailEnabled: item.emailEnabled,
+    digestEnabled: item.digestEnabled,
   };
 }
 
@@ -167,7 +167,7 @@ function toReminderValues(values: ReminderFormValues) {
     intervalUnit: intervalValue === null ? null : values.intervalUnit,
     nextDueDate: nextDueDateOf(values),
     leadDays: Number(values.leadDays),
-    emailEnabled: values.emailEnabled,
+    digestEnabled: values.digestEnabled,
   };
 }
 

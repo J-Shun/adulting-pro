@@ -340,7 +340,7 @@ export function ReminderForm({
           <label className="flex items-center gap-2 text-sm font-medium">
             <input
               type="checkbox"
-              {...register("emailEnabled")}
+              {...register("digestEnabled")}
               className="size-4 accent-primary"
             />
             用 Email 通知我

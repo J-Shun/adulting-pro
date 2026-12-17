@@ -4,7 +4,7 @@ import { z } from "zod";
 
 /** Pausing or resuming all email: the one setting the page changes. */
 export const updateSettingsSchema = z.strictObject({
-  emailPaused: z.boolean({ error: "請選擇是否暫停全部 Email" }),
+  digestPaused: z.boolean({ error: "請選擇是否暫停全部 Email" }),
 });
 
 export type UpdateSettingsInput = z.input<typeof updateSettingsSchema>;

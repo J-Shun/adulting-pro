@@ -25,7 +25,7 @@ export const authOptions = {
         required: false,
         input: false,
       },
-      emailPaused: {
+      digestPaused: {
         type: "boolean",
         required: true,
         defaultValue: false,

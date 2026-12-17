@@ -122,7 +122,7 @@ describe("PATCH /api/reminders/[id]", () => {
       title: "洗牙",
       note: "舊備註",
       leadDays: 14,
-      emailEnabled: false,
+      digestEnabled: false,
     });
 
     const updated = await patched(item.id, { note: "新備註" });
@@ -131,7 +131,7 @@ describe("PATCH /api/reminders/[id]", () => {
       title: "洗牙",
       note: "新備註",
       leadDays: 14,
-      emailEnabled: false,
+      digestEnabled: false,
     });
   });
 

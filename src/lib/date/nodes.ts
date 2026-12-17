@@ -9,7 +9,7 @@ type NodeInput = Pick<
   | "intervalUnit"
   | "nextDueDate"
   | "leadDays"
-  | "emailEnabled"
+  | "digestEnabled"
 >;
 
 /**
@@ -36,7 +36,7 @@ export function evaluateNode(
 ): DigestNode | null {
   // Computed first so invalid input throws even when the item is skipped.
   const status = computeStatus(item, today);
-  if (item.lifecycle !== "active" || !item.emailEnabled) return null;
+  if (item.lifecycle !== "active" || !item.digestEnabled) return null;
 
   switch (status.status) {
     case "due_soon":

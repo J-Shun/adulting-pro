@@ -36,7 +36,7 @@ describe("RemindersView loading states", () => {
         category: "居家",
         recurrenceMode: "completion_based",
         intervalValue: 3,
-        emailEnabled: false,
+        digestEnabled: false,
         status: { status: "overdue", daysOverdue: 2 },
       }),
     ]);

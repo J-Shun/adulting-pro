@@ -38,7 +38,7 @@ export type DateEngineItem = Pick<
   | "anchorDay"
   | "leadDays"
   | "lifecycle"
-  | "emailEnabled"
+  | "digestEnabled"
 >;
 
 /**

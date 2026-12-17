@@ -32,8 +32,8 @@ export function ReminderRow({
   onLifecycleChange: (id: string, action: "change" | "undo") => void;
 }) {
   const action = item.status.status === "needs_setup" ? "設定" : "編輯";
-  const EmailIcon = item.emailEnabled ? MailIcon : MailXIcon;
-  const emailText = item.emailEnabled ? "Email 通知：開" : "Email 通知：關";
+  const EmailIcon = item.digestEnabled ? MailIcon : MailXIcon;
+  const emailText = item.digestEnabled ? "Email 通知：開" : "Email 通知：關";
 
   return (
     <li

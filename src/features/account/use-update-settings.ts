@@ -45,7 +45,7 @@ export function useUpdateSettings() {
       queryClient.setQueryData(settingsQuery.queryKey, settings);
       toast({
         type: "success",
-        title: patch.emailPaused ? "已暫停全部 Email" : "已恢復寄送 Email",
+        title: patch.digestPaused ? "已暫停全部 Email" : "已恢復寄送 Email",
       });
     },
   });

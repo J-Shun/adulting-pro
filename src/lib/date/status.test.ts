@@ -219,7 +219,7 @@ describe("invariants", () => {
       "completed" as const,
       "disabled" as const,
     ),
-    emailEnabled: fc.boolean(),
+    digestEnabled: fc.boolean(),
   });
 
   it("a disabled item is disabled whatever its other fields", () => {

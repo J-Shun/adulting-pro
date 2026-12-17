@@ -168,7 +168,7 @@ function loadEvaluatedItems(
       anchorDay: maintenanceItems.anchorDay,
       leadDays: maintenanceItems.leadDays,
       lifecycle: maintenanceItems.lifecycle,
-      emailEnabled: maintenanceItems.emailEnabled,
+      digestEnabled: maintenanceItems.digestEnabled,
     })
     .from(maintenanceItems)
     .innerJoin(user, eq(user.id, maintenanceItems.userId))
@@ -176,9 +176,9 @@ function loadEvaluatedItems(
       and(
         userId === undefined ? undefined : eq(maintenanceItems.userId, userId),
         eq(user.status, "active"),
-        eq(user.emailPaused, false),
+        eq(user.digestPaused, false),
         eq(maintenanceItems.lifecycle, "active"),
-        eq(maintenanceItems.emailEnabled, true),
+        eq(maintenanceItems.digestEnabled, true),
         isNotNull(maintenanceItems.nextDueDate),
         gte(maintenanceItems.nextDueDate, addDays(today, -LAST_OVERDUE_NODE)),
       ),
@@ -374,12 +374,12 @@ async function buildMessage(
     .select({
       email: user.email,
       status: user.status,
-      emailPaused: user.emailPaused,
+      digestPaused: user.digestPaused,
     })
     .from(user)
     .where(eq(user.id, userId));
   if (!owner || owner.status !== "active") return { kind: "hold" };
-  if (owner.emailPaused) return { kind: "skip" };
+  if (owner.digestPaused) return { kind: "skip" };
 
   const nodes = await db
     .select({
@@ -394,7 +394,7 @@ async function buildMessage(
   const current = nodes.filter(
     ({ dueDate, item }) =>
       item.lifecycle === "active" &&
-      item.emailEnabled &&
+      item.digestEnabled &&
       item.nextDueDate === dueDate,
   );
   if (current.length === 0) return { kind: "skip" };
