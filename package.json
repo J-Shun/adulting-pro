@@ -27,6 +27,7 @@
   "dependencies": {
     "@hookform/resolvers": "^7.0.15",
     "@tanstack/react-query": "^5.108.7",
+    "@vercel/functions": "4.0.1",
     "better-auth": "^1.7.30",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
