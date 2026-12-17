@@ -139,52 +139,39 @@ describe("US-26 link LINE", () => {
     expect(row!.friendStatusAt).toEqual(row!.linkedAt);
   });
 
-  describe("US-26-AC2 links nothing when signed out or when state or nonce do not match", () => {
-    it("signed out: goes to sign-in, asks LINE nothing", async () => {
-      const someone = await createTestUser();
-      const seen = fakeLine();
+  it("US-26-AC2 links nothing when signed out or when state or nonce do not match", async () => {
+    const seen = fakeLine();
+    vi.spyOn(console, "error").mockImplementation(() => {});
 
-      const response = await callback(
-        { code: "code-for:U1", state: "state-1" },
-        attemptOf(someone.id),
-      );
+    // Signed out: goes to sign-in, and LINE is not asked.
+    const someone = await createTestUser();
+    const signedOut = await callback(
+      { code: "code-for:U1", state: "state-1" },
+      attemptOf(someone.id),
+    );
+    expect(signedOut.headers.get("location")).toBe(`${ORIGIN}/auth`);
+    expect(await linkOf(someone.id)).toBeUndefined();
 
-      expect(response.headers.get("location")).toBe(`${ORIGIN}/auth`);
-      expect(seen.token).toBe(0);
-      expect(await linkOf(someone.id)).toBeUndefined();
-    });
+    // Another state: possibly a forged callback; LINE is not asked.
+    const me = await signInAsNewUser();
+    const forged = await callback(
+      { code: "code-for:U1", state: "forged" },
+      attemptOf(me.id),
+    );
+    expect(resultOf(forged)).toBe("failed");
+    expect(seen.token).toBe(0);
 
-    it("another state: possibly forged, asks LINE nothing", async () => {
-      const me = await signInAsNewUser();
-      const seen = fakeLine();
-
-      const response = await callback(
-        { code: "code-for:U1", state: "forged" },
-        attemptOf(me.id),
-      );
-
-      expect(resultOf(response)).toBe("failed");
-      expect(seen.token).toBe(0);
-      expect(await linkOf(me.id)).toBeUndefined();
-    });
-
-    it("another nonce in the ID token: replayed, not linked", async () => {
-      const me = await signInAsNewUser();
-      fakeLine();
-      issuedNonce = "nonce-of-another-attempt";
-      vi.spyOn(console, "error").mockImplementation(() => {});
-
-      const response = await callback(
-        { code: `code-for:${randomLineUserId()}`, state: "state-1" },
-        attemptOf(me.id),
-      );
-
-      expect(resultOf(response)).toBe("failed");
-      expect(await linkOf(me.id)).toBeUndefined();
-      expect(console.error).toHaveBeenCalledWith(
-        "LINE verify failed: 200 (claims mismatch)",
-      );
-    });
+    // Another nonce in the ID token: a replayed token.
+    issuedNonce = "nonce-of-another-attempt";
+    const replayed = await callback(
+      { code: `code-for:${randomLineUserId()}`, state: "state-1" },
+      attemptOf(me.id),
+    );
+    expect(resultOf(replayed)).toBe("failed");
+    expect(console.error).toHaveBeenCalledWith(
+      "LINE verify failed: 200 (claims mismatch)",
+    );
+    expect(await linkOf(me.id)).toBeUndefined();
   });
 
   it("US-26-AC3 refuses a LINE account already linked to another user", async () => {
