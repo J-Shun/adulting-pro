@@ -260,3 +260,28 @@ export const starterPackBatches = pgTable(
   // Also serves the cascade from user, so user_id needs no index of its own.
   (table) => [primaryKey({ columns: [table.userId, table.id] })],
 );
+
+// ---------------------------------------------------------------------------
+// LINE link
+// ---------------------------------------------------------------------------
+
+// The LINE account a user linked to receive the daily digest (PRD 7.1).
+// Only the LINE user id (the ID token's `sub`), never a token, name, picture
+// or email. One row per user; a LINE account links to one user at most.
+export const lineLinks = pgTable("line_links", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  lineUserId: text("line_user_id").notNull().unique(),
+  // Whether the user follows the Official Account. Set at link time from
+  // the profile API, then by follow/unfollow webhook events (PRD 7.2).
+  isFriend: boolean("is_friend").notNull(),
+  // When is_friend was last known: a webhook event older than this is
+  // ignored, so a late event cannot undo a newer state.
+  friendStatusAt: timestamp("friend_status_at", {
+    withTimezone: true,
+  }).notNull(),
+  linkedAt: timestamp("linked_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
