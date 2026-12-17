@@ -2,10 +2,11 @@
 // session (or, for webhook events, looks the row up by LINE user id).
 import "server-only";
 
-import { eq } from "drizzle-orm";
+import { and, eq, lt } from "drizzle-orm";
 
 import { db } from "@/db";
 import { lineLinks } from "@/db/schema";
+import type { FriendEvent } from "@/lib/line/webhook";
 
 /**
  * Links `lineUserId` to the user, replacing a LINE account linked before.
@@ -46,4 +47,22 @@ export async function deleteLineLink(userId: string): Promise<void> {
 function isConstraint(error: unknown, constraint: string): boolean {
   const cause = (error as { cause?: { constraint?: unknown } } | null)?.cause;
   return cause?.constraint === constraint;
+}
+
+/**
+ * Applies a follow or unfollow event to the linked user, if any (PRD 7.2).
+ * An event not newer than the recorded state is ignored, so a late or
+ * redelivered event never undoes a newer one. An event for a LINE account
+ * linked to no one is dropped, not stored.
+ */
+export async function applyFriendEvent(event: FriendEvent): Promise<void> {
+  await db
+    .update(lineLinks)
+    .set({ isFriend: event.isFriend, friendStatusAt: event.at })
+    .where(
+      and(
+        eq(lineLinks.lineUserId, event.lineUserId),
+        lt(lineLinks.friendStatusAt, event.at),
+      ),
+    );
 }
