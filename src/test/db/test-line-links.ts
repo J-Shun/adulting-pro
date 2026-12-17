@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import { db } from "@/db";
 import { lineLinks } from "@/db/schema";
 
-import type { TestUser } from "./test-users";
+import { createTestUser, type TestUser } from "./test-users";
 
 export type TestLineLink = typeof lineLinks.$inferSelect;
 
@@ -30,4 +30,16 @@ export async function lineLinkOf(
     .returning();
   if (!created) throw new Error("Inserting the LINE link returned no row");
   return created;
+}
+
+/**
+ * A test user who can receive the digest: linked to LINE and a friend of
+ * the Official Account (PRD 7.2). Digest tests start from this user.
+ */
+export async function createLinkedUser(
+  overrides: Parameters<typeof createTestUser>[0] = {},
+): Promise<TestUser> {
+  const owner = await createTestUser(overrides);
+  await lineLinkOf(owner);
+  return owner;
 }

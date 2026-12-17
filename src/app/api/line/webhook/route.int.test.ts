@@ -4,8 +4,12 @@ import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { db } from "@/db";
-import { lineLinks } from "@/db/schema";
+import { digests, lineLinks } from "@/db/schema";
+import { hasFailedDigest } from "@/features/account/server/digest-alert";
+import { getSettings } from "@/features/account/server/settings";
+import { recordDigests } from "@/lib/digest/run";
 import { lineLinkOf, randomLineUserId } from "@/test/db/test-line-links";
+import { itemOf } from "@/test/db/test-reminders";
 import { createTestUser } from "@/test/db/test-users";
 
 import { POST } from "./route";
@@ -67,6 +71,14 @@ async function linkedFriend() {
 
 const LATER = new Date("2026-12-11T00:00:00Z");
 
+async function digestDaysOf(userId: string) {
+  const rows = await db
+    .select({ day: digests.digestDate })
+    .from(digests)
+    .where(eq(digests.userId, userId));
+  return rows.map(({ day }) => day);
+}
+
 describe("POST /api/line/webhook", () => {
   it("records unfollow (blocked) and follow (unblocked) for the linked user", async () => {
     const { owner, link } = await linkedFriend();
@@ -85,6 +97,34 @@ describe("POST /api/line/webhook", () => {
       isFriend: true,
       at: evenLater,
     });
+  });
+
+  it("US-27-AC2 after a block (unfollow) no digest is created, no failure is shown, and settings show it", async () => {
+    const { owner, link } = await linkedFriend();
+    const day = "2027-05-01";
+    await itemOf(owner, { title: "繳房租", nextDueDate: day });
+
+    await webhook([event("unfollow", link.lineUserId, LATER)]);
+    await recordDigests(day);
+
+    expect(await digestDaysOf(owner.id)).toEqual([]);
+    expect(await hasFailedDigest(owner.id, day)).toBe(false);
+    expect((await getSettings(owner.id)).line.status).toBe("not_friend");
+  });
+
+  it("US-27-AC3 after an unblock (follow) the next run creates the digest again", async () => {
+    const { owner, link } = await linkedFriend();
+    await itemOf(owner, { title: "繳房租", nextDueDate: "2027-05-02" });
+    await webhook([event("unfollow", link.lineUserId, LATER)]);
+    await recordDigests("2027-05-01");
+
+    await webhook([
+      event("follow", link.lineUserId, new Date("2026-12-12T00:00:00Z")),
+    ]);
+    await recordDigests("2027-05-02");
+
+    expect(await digestDaysOf(owner.id)).toEqual(["2027-05-02"]);
+    expect((await getSettings(owner.id)).line.status).toBe("linked");
   });
 
   it("US-27-AC4 answers 401 to a wrong or missing signature and handles no event", async () => {

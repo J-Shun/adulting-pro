@@ -13,7 +13,7 @@ import type { DigestRetryResult } from "@/lib/digest/run";
 import { apiRequest, bodyOf, errorOf } from "@/test/api/test-requests";
 import { digestOf, storedDigests } from "@/test/db/test-digests";
 import { itemOf } from "@/test/db/test-reminders";
-import { createTestUser } from "@/test/db/test-users";
+import { createLinkedUser } from "@/test/db/test-line-links";
 import { fakeSender } from "@/test/digest/fake-sender";
 
 import { GET } from "./route";
@@ -58,7 +58,7 @@ function cronRequest(authorization?: string): Request {
 
 describe("GET /api/cron/digest-retry", () => {
   it("refuses a request without the cron secret and sends nothing", async () => {
-    const owner = await createTestUser();
+    const owner = await createLinkedUser();
     const rent = await itemOf(owner, { title: "繳房租", nextDueDate: DAY });
     await digestOf(owner, { digestDate: DAY, itemIds: [rent.id] });
 
@@ -74,7 +74,7 @@ describe("GET /api/cron/digest-retry", () => {
   });
 
   it("sends today's pending digests with the secret and answers with counts only", async () => {
-    const owner = await createTestUser();
+    const owner = await createLinkedUser();
     const rent = await itemOf(owner, { title: "繳房租", nextDueDate: DAY });
     await digestOf(owner, { digestDate: DAY, itemIds: [rent.id] });
 

@@ -29,7 +29,13 @@ import { and, asc, eq, gte, isNotNull, sql } from "drizzle-orm";
 import type { PgUpdateSetSource } from "drizzle-orm/pg-core";
 
 import { db } from "@/db";
-import { digestNodes, digests, maintenanceItems, user } from "@/db/schema";
+import {
+  digestNodes,
+  digests,
+  lineLinks,
+  maintenanceItems,
+  user,
+} from "@/db/schema";
 import {
   addDays,
   computeStatus,
@@ -147,7 +153,9 @@ type EvaluatedItem = DigestItem & {
 
 /**
  * The items the digest looks at on `today`: active, email on, with a due
- * date, of users who have not paused the daily digest and are not being deleted.
+ * date, of users who have not paused the daily digest, are not being
+ * deleted, and have linked LINE and follow the Official Account (PRD 7.2).
+ * Unlinked or blocking users get no digest, and so no failure notice.
  * Items more than 8 days overdue are left out: they can hit no node and are
  * not in the preview. With `userId`, only that user's items.
  */
@@ -172,8 +180,10 @@ function loadEvaluatedItems(
     })
     .from(maintenanceItems)
     .innerJoin(user, eq(user.id, maintenanceItems.userId))
+    .innerJoin(lineLinks, eq(lineLinks.userId, maintenanceItems.userId))
     .where(
       and(
+        eq(lineLinks.isFriend, true),
         userId === undefined ? undefined : eq(maintenanceItems.userId, userId),
         eq(user.status, "active"),
         eq(user.digestPaused, false),
