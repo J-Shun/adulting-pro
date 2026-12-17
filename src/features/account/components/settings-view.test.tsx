@@ -42,6 +42,8 @@ const SETTINGS: SettingsResponse = {
   name: "王小明",
   email: "ming@example.com",
   digestPaused: false,
+  line: { status: "linked", linkedOn: "2026-12-01" },
+  addFriendUrl: "https://line.me/R/ti/p/%40123abcde",
   lastDigest: null,
 };
 

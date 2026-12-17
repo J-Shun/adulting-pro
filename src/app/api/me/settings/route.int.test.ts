@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { db } from "@/db";
 import { user } from "@/db/schema";
@@ -7,6 +7,7 @@ import type { SettingsResponse } from "@/features/account/types";
 import { apiRequest, bodyOf, errorOf } from "@/test/api/test-requests";
 import { signInAsNewUser, signOut } from "@/test/api/test-session";
 import { digestOf } from "@/test/db/test-digests";
+import { lineLinkOf } from "@/test/db/test-line-links";
 import { createTestUser } from "@/test/db/test-users";
 
 import { GET, PATCH } from "./route";
@@ -15,6 +16,11 @@ vi.mock("@/lib/session", () => import("@/test/api/test-session"));
 
 beforeEach(() => {
   signOut();
+  vi.stubEnv("LINE_OA_BASIC_ID", "@123abcde");
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 const get = () => GET(apiRequest("/api/me/settings"), undefined);
@@ -43,6 +49,8 @@ describe("GET /api/me/settings", () => {
       name: "王小明",
       email: me.email,
       digestPaused: false,
+      line: { status: "unlinked" },
+      addFriendUrl: "https://line.me/R/ti/p/%40123abcde",
       lastDigest: null,
     });
   });
@@ -79,6 +87,45 @@ describe("GET /api/me/settings", () => {
       status: "failed",
     });
     expect(text).not.toContain("not verified");
+  });
+
+  it("returns the LINE link's state and day in Taipei, never the LINE user id", async () => {
+    const me = await signInAsNewUser();
+    const link = await lineLinkOf(me, {
+      isFriend: true,
+      // 2026-12-02 00:30 in Taipei.
+      linkedAt: new Date("2026-12-01T16:30:00Z"),
+    });
+
+    const response = await get();
+
+    const text = await response.text();
+    expect(JSON.parse(text).line).toEqual({
+      status: "linked",
+      linkedOn: "2026-12-02",
+    });
+    expect(text).not.toContain(link.lineUserId);
+  });
+
+  it("tells a linked account that is not a friend of the Official Account", async () => {
+    const me = await signInAsNewUser();
+    await lineLinkOf(me, {
+      isFriend: false,
+      linkedAt: new Date("2026-12-10T01:00:00Z"),
+    });
+
+    const { line } = await settingsFrom(await get());
+
+    expect(line).toEqual({ status: "not_friend", linkedOn: "2026-12-10" });
+  });
+
+  it("has no add-friend link without a Basic ID", async () => {
+    await signInAsNewUser();
+    vi.stubEnv("LINE_OA_BASIC_ID", "");
+
+    const { addFriendUrl } = await settingsFrom(await get());
+
+    expect(addFriendUrl).toBeNull();
   });
 
   it("needs a session", async () => {

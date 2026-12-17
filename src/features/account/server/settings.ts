@@ -3,8 +3,10 @@ import "server-only";
 import { desc, eq } from "drizzle-orm";
 
 import { db } from "@/db";
-import { digests, user } from "@/db/schema";
+import { digests, lineLinks, user } from "@/db/schema";
 import { ApiError } from "@/lib/api/http";
+import { todayInTaipei } from "@/lib/date";
+import { addFriendUrl } from "@/lib/line/config";
 
 import type { SettingsPatch } from "../schemas";
 import type { SettingsResponse } from "../types";
@@ -25,7 +27,25 @@ export async function getSettings(userId: string): Promise<SettingsResponse> {
   // The session was valid a moment ago; the account was just deleted.
   if (!row) throw new ApiError("unauthorized", "請先登入");
 
-  return { ...row, lastDigest: await lastDigestOf(userId) };
+  return {
+    ...row,
+    line: await lineStatusOf(userId),
+    addFriendUrl: addFriendUrl(),
+    lastDigest: await lastDigestOf(userId),
+  };
+}
+
+/** Linked or not, and whether a digest can reach it. */
+async function lineStatusOf(userId: string): Promise<SettingsResponse["line"]> {
+  const [link] = await db
+    .select({ isFriend: lineLinks.isFriend, linkedAt: lineLinks.linkedAt })
+    .from(lineLinks)
+    .where(eq(lineLinks.userId, userId));
+  if (!link) return { status: "unlinked" };
+  return {
+    status: link.isFriend ? "linked" : "not_friend",
+    linkedOn: todayInTaipei(link.linkedAt),
+  };
 }
 
 /**
