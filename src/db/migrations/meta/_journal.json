@@ -57,6 +57,13 @@
       "when": 1797404264263,
       "tag": "0007_clear_oauth_tokens",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797498236769,
+      "tag": "0008_rename_email_to_digest",
+      "breakpoints": true
     }
   ]
 }

@@ -89,7 +89,7 @@ describe("digestNodesFor", () => {
     expect(
       nodes([
         dueIn("disabled", 0, { lifecycle: "disabled" }),
-        dueIn("email-off", 0, { emailEnabled: false }),
+        dueIn("email-off", 0, { digestEnabled: false }),
         { ...oneTimeItem({ lifecycle: "completed" }), id: "completed" },
         dueIn("no-interval", 0, { intervalValue: null, intervalUnit: null }),
         { ...oneTimeItem({ nextDueDate: null }), id: "no-date" },
@@ -130,7 +130,7 @@ describe("upcomingPreview", () => {
     expect(
       preview([
         dueIn("disabled", 1, { lifecycle: "disabled" }),
-        dueIn("email-off", 1, { emailEnabled: false }),
+        dueIn("email-off", 1, { digestEnabled: false }),
         {
           ...oneTimeItem({ lifecycle: "completed", nextDueDate: "2026-12-12" }),
           id: "completed",

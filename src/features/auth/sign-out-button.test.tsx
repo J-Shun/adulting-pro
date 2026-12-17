@@ -16,7 +16,7 @@ vi.mock("@/lib/auth-client", () => ({ authClient: { signOut } }));
 function renderWithPersonalData() {
   const queryClient = new QueryClient();
   queryClient.setQueryData(["reminders", "list"], [{ title: "繳房租" }]);
-  queryClient.setQueryData(["me", "settings"], { emailPaused: true });
+  queryClient.setQueryData(["me", "settings"], { digestPaused: true });
   render(
     <QueryClientProvider client={queryClient}>
       <SignOutButton />

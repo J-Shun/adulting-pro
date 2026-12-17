@@ -14,7 +14,7 @@ export function recurringItem(
     anchorDay: 11,
     leadDays: 7,
     lifecycle: "active",
-    emailEnabled: true,
+    digestEnabled: true,
     ...overrides,
   };
 }
@@ -32,7 +32,7 @@ export function oneTimeItem(
     anchorDay: null,
     leadDays: 7,
     lifecycle: "active",
-    emailEnabled: true,
+    digestEnabled: true,
     ...overrides,
   };
 }

@@ -120,8 +120,8 @@ describe("recordDigests", () => {
     ).toEqual([DAY]);
   });
 
-  it("skips users who paused all email or whose account is being deleted", async () => {
-    const paused = await createTestUser({ emailPaused: true });
+  it("skips users who paused the daily digest or whose account is being deleted", async () => {
+    const paused = await createTestUser({ digestPaused: true });
     const deleting = await createTestUser({ status: "deleting" });
     await itemOf(paused, { title: "繳房租", nextDueDate: DAY });
     await itemOf(deleting, { title: "繳房租", nextDueDate: DAY });
@@ -137,7 +137,7 @@ describe("recordDigests", () => {
     await itemOf(owner, {
       title: "關閉通知",
       nextDueDate: DAY,
-      emailEnabled: false,
+      digestEnabled: false,
     });
     const disabled = await itemOf(owner, { title: "停用", nextDueDate: DAY });
     const completed = await itemOf(owner, { title: "完成", nextDueDate: DAY });
@@ -427,7 +427,7 @@ describe("runDigest", () => {
       await updateItem(renewed.id, { nextDueDate: addDays(DAY3, 30) });
       await updateItem(moved.id, { nextDueDate: addDays(DAY3, 10) });
       await updateItem(disabled.id, { lifecycle: "disabled" });
-      await updateItem(quiet.id, { emailEnabled: false });
+      await updateItem(quiet.id, { digestEnabled: false });
       await db
         .delete(maintenanceItems)
         .where(eq(maintenanceItems.id, removed.id));
@@ -488,7 +488,7 @@ describe("runDigest", () => {
       expect(sentTo(owner.email)).toEqual([]);
     });
 
-    it("marks the digest skipped when the user paused all email after it was recorded", async () => {
+    it("marks the digest skipped when the user paused the daily digest after it was recorded", async () => {
       const { sender, sentTo } = fakeSender();
       const owner = await createTestUser();
       await itemOf(owner, { title: "繳房租", nextDueDate: DAY3 });
@@ -496,7 +496,7 @@ describe("runDigest", () => {
 
       await db
         .update(user)
-        .set({ emailPaused: true })
+        .set({ digestPaused: true })
         .where(eq(user.id, owner.id));
       await sendPendingDigests(DAY3, sender);
 
@@ -628,9 +628,9 @@ describe("runDigest", () => {
   });
 
   describe("US-17 control email", () => {
-    it("US-17-AC1 sends nothing to a user who paused all email", async () => {
+    it("US-17-AC1 sends nothing to a user who paused the daily digest", async () => {
       const { sender, sentTo } = fakeSender();
-      const owner = await createTestUser({ emailPaused: true });
+      const owner = await createTestUser({ digestPaused: true });
       await itemOf(owner, { title: "繳房租", nextDueDate: DAY2 });
 
       await runDigest({ now: morningOf(DAY2), sender });
@@ -645,12 +645,12 @@ describe("runDigest", () => {
       const quietToday = await itemOf(owner, {
         title: "不寄信：今天",
         nextDueDate: DAY2,
-        emailEnabled: false,
+        digestEnabled: false,
       });
       await itemOf(owner, {
         title: "不寄信：後天",
         nextDueDate: addDays(DAY2, 2),
-        emailEnabled: false,
+        digestEnabled: false,
       });
 
       await runDigest({ now: morningOf(DAY2), sender });

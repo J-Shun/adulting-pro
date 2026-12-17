@@ -171,7 +171,7 @@ describe("creating a reminder", () => {
       intervalUnit: "month",
       nextDueDate: "2026-06-30",
       leadDays: 14,
-      emailEnabled: true,
+      digestEnabled: true,
     });
   });
 

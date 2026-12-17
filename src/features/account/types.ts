@@ -25,7 +25,7 @@ export interface SettingsResponse {
   /** The Google account's name and email; digests go only to this email. */
   name: string;
   email: string;
-  emailPaused: boolean;
+  digestPaused: boolean;
   /** The latest digest by day, or null when none was ever recorded. */
   lastDigest: LastDigest | null;
 }

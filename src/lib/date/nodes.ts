@@ -9,7 +9,7 @@ type NodeInput = Pick<
   | "intervalUnit"
   | "nextDueDate"
   | "leadDays"
-  | "emailEnabled"
+  | "digestEnabled"
 >;
 
 /**
@@ -26,7 +26,7 @@ type NodeInput = Pick<
  *
  * Only active items with email on and a full schedule are evaluated:
  * disabled, completed and needs-setup items never trigger. User-level rules
- * (all email paused, account being deleted) and the 3-day preview belong to
+ * (daily digest paused, account being deleted) and the 3-day preview belong to
  * the digest job, not here. Missed nodes are not made up: a node is only
  * checked against the day it falls on.
  */
@@ -36,7 +36,7 @@ export function evaluateNode(
 ): DigestNode | null {
   // Computed first so invalid input throws even when the item is skipped.
   const status = computeStatus(item, today);
-  if (item.lifecycle !== "active" || !item.emailEnabled) return null;
+  if (item.lifecycle !== "active" || !item.digestEnabled) return null;
 
   switch (status.status) {
     case "due_soon":

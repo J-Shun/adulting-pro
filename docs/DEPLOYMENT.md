@@ -90,8 +90,8 @@ DATABASE_URL="<Neon 直連網址>" pnpm db:migrate
 - 指令列的 `DATABASE_URL` 優先於 `.env.local`（`drizzle.config.ts` 用 Next.js 的規則載入，不覆蓋已存在的變數）。
 - 執行完**關掉這個終端機**，直連網址就不會留在環境變數裡。
 - 用直連而非連線池：連線池是 PgBouncer 的 transaction mode，Neon 建議 schema migration 走直連。
-- 第一次對空資料庫執行時，`0000`～`0007` 會依序全部建立。`0004`（把全域提前天數複製到各項目）與 `0007`（清除 Google token）的資料轉換在空資料庫上不會改到任何資料。CI 每次都在空資料庫上跑完全部 migration，確認能從頭建起。
-- 確認：Neon → Tables 看得到 `maintenance_items`、`digests` 等資料表，且 `drizzle.__drizzle_migrations` 有 8 列。
+- 第一次對空資料庫執行時，`0000`～`0008` 會依序全部建立。`0004`（把全域提前天數複製到各項目）與 `0007`（清除 Google token）的資料轉換在空資料庫上不會改到任何資料。CI 每次都在空資料庫上跑完全部 migration，確認能從頭建起。
+- 確認：Neon → Tables 看得到 `maintenance_items`、`digests` 等資料表，且 `drizzle.__drizzle_migrations` 的列數與 `src/db/migrations` 裡的 `.sql` 檔數相同（目前 9 列）。
 
 ### 3.4 Resend（需要自己的網域）
 

@@ -118,20 +118,20 @@ function EmailSection({ settings }: { settings: SettingsResponse }) {
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between gap-4">
           <span id={`${pauseHintId}-label`} className="text-sm font-medium">
-            暫停全部 Email
+            暫停每日摘要
           </span>
           <Switch
-            checked={settings.emailPaused}
+            checked={settings.digestPaused}
             disabled={saving}
             labelledBy={`${pauseHintId}-label`}
             describedBy={pauseHintId}
-            onChange={(emailPaused) => update.mutate({ emailPaused })}
+            onChange={(digestPaused) => update.mutate({ digestPaused })}
           />
         </div>
         <p id={pauseHintId} className="text-sm text-muted-foreground">
-          {settings.emailPaused
-            ? "暫停中：不會寄任何摘要信，站內狀態照常顯示。"
-            : "單一提醒的 Email 可以在編輯提醒時關閉。"}
+          {settings.digestPaused
+            ? "暫停中：不會寄出每日摘要，站內狀態照常顯示。"
+            : "單一提醒可以在編輯時取消「列入每日摘要」。"}
         </p>
       </div>
 

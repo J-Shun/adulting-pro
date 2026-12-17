@@ -7,7 +7,7 @@ import { accountKeys, settingsQuery, updateSettings } from "./api";
 import type { SettingsPatch } from "./schemas";
 
 /**
- * Pauses or resumes all email with the result on screen at once (UI spec
+ * Pauses or resumes the daily digest with the result on screen at once (UI spec
  * 5). A toast confirms it once saved; when the server refuses, the switch
  * goes back and an error toast says why.
  */
@@ -45,7 +45,7 @@ export function useUpdateSettings() {
       queryClient.setQueryData(settingsQuery.queryKey, settings);
       toast({
         type: "success",
-        title: patch.emailPaused ? "已暫停全部 Email" : "已恢復寄送 Email",
+        title: patch.digestPaused ? "已暫停每日摘要" : "已恢復每日摘要",
       });
     },
   });

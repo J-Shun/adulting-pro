@@ -38,7 +38,7 @@ const recurring: ReminderValues = {
   intervalUnit: "month",
   nextDueDate: "2026-03-01",
   leadDays: 7,
-  emailEnabled: true,
+  digestEnabled: true,
 };
 
 describe("createReminderSchema", () => {
@@ -53,7 +53,7 @@ describe("createReminderSchema", () => {
       intervalUnit: null,
       nextDueDate: null,
       leadDays: 7,
-      emailEnabled: true,
+      digestEnabled: true,
     });
   });
 

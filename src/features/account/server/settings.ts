@@ -18,7 +18,7 @@ export async function getSettings(userId: string): Promise<SettingsResponse> {
     .select({
       name: user.name,
       email: user.email,
-      emailPaused: user.emailPaused,
+      digestPaused: user.digestPaused,
     })
     .from(user)
     .where(eq(user.id, userId));

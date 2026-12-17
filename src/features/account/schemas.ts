@@ -2,9 +2,9 @@
 // settings page. Client bundles load it: no server imports.
 import { z } from "zod";
 
-/** Pausing or resuming all email: the one setting the page changes. */
+/** Pausing or resuming the daily digest: the one setting the page changes. */
 export const updateSettingsSchema = z.strictObject({
-  emailPaused: z.boolean({ error: "請選擇是否暫停全部 Email" }),
+  digestPaused: z.boolean({ error: "請選擇是否暫停每日摘要" }),
 });
 
 export type UpdateSettingsInput = z.input<typeof updateSettingsSchema>;

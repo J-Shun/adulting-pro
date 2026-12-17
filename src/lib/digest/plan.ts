@@ -1,6 +1,6 @@
 // What goes into today's digest, decided from the items alone. Pure
 // functions: the digest job (run.ts) loads the items and applies the
-// user-level rules (all email paused, account being deleted) before calling
+// user-level rules (daily digest paused, account being deleted) before calling
 // these, and writes the result to the database.
 import {
   computeStatus,
@@ -53,7 +53,7 @@ export function upcomingPreview<Item extends DigestItem>(
 ): Item[] {
   return items
     .filter((item) => {
-      if (item.lifecycle !== "active" || !item.emailEnabled) return false;
+      if (item.lifecycle !== "active" || !item.digestEnabled) return false;
       if (excludeItemIds.has(item.id)) return false;
       const status = computeStatus(item, today);
       return (

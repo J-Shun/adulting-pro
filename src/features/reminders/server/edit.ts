@@ -26,7 +26,7 @@ function valuesOf(
     intervalUnit: item.intervalUnit,
     nextDueDate: item.nextDueDate,
     leadDays: item.leadDays,
-    emailEnabled: item.emailEnabled,
+    digestEnabled: item.digestEnabled,
   };
 }
 

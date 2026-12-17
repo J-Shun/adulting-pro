@@ -81,7 +81,7 @@ export const itemLifecycle = pgEnum("item_lifecycle", [
 ]);
 
 // skipped: nothing was left to tell when the digest was about to be sent
-// (every item in it was dealt with, or all email was paused). Never retried.
+// (every item in it was dealt with, or the daily digest was paused). Never retried.
 export const digestStatus = pgEnum("digest_status", [
   "pending",
   "accepted",
@@ -122,7 +122,7 @@ export const maintenanceItems = pgTable(
     // N of the status and digest rules. Every item has its own; 7 matches
     // DEFAULT_LEAD_DAYS in src/features/reminders/schemas.ts.
     leadDays: integer("lead_days").default(7).notNull(),
-    emailEnabled: boolean("email_enabled").default(true).notNull(),
+    digestEnabled: boolean("digest_enabled").default(true).notNull(),
     lifecycle: itemLifecycle("lifecycle").default("active").notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),

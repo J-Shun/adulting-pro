@@ -29,7 +29,7 @@ export function toReminderDto(
     nextDueDate: row.nextDueDate,
     anchorDay: row.anchorDay,
     leadDays: row.leadDays,
-    emailEnabled: row.emailEnabled,
+    digestEnabled: row.digestEnabled,
     lifecycle: row.lifecycle,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),

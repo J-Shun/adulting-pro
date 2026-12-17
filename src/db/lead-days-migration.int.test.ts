@@ -74,7 +74,7 @@ const ITEM_COLUMNS = `
   interval_value AS "intervalValue", interval_unit AS "intervalUnit",
   to_char(next_due_date, 'YYYY-MM-DD') AS "nextDueDate",
   anchor_day AS "anchorDay", lead_days AS "leadDays", lifecycle,
-  email_enabled AS "emailEnabled"`;
+  email_enabled AS "digestEnabled"`;
 
 async function items(): Promise<ItemRow[]> {
   const { rows } = await client.query<ItemRow>(

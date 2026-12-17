@@ -49,7 +49,7 @@ describe("reminderFormSchemaFor", () => {
       intervalUnit: null,
       nextDueDate: null,
       leadDays: 7,
-      emailEnabled: true,
+      digestEnabled: true,
     });
   });
 

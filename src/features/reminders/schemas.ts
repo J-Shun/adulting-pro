@@ -99,7 +99,7 @@ const reminderFields = {
   intervalUnit: z.enum(INTERVAL_UNITS).nullable(),
   nextDueDate: calendarDaySchema.nullable(),
   leadDays: z.literal(LEAD_DAYS_OPTIONS, { error: "請從選項中選擇提前天數" }),
-  emailEnabled: z.boolean(),
+  digestEnabled: z.boolean(),
 };
 
 // ---------------------------------------------------------------------------
@@ -192,7 +192,7 @@ export const createReminderSchema = z
     intervalUnit: reminderFields.intervalUnit.optional(),
     nextDueDate: reminderFields.nextDueDate.optional(),
     leadDays: reminderFields.leadDays.optional(),
-    emailEnabled: reminderFields.emailEnabled.optional(),
+    digestEnabled: reminderFields.digestEnabled.optional(),
   })
   .transform((input) => {
     const kind = input.kind ?? "one_time";
@@ -209,7 +209,7 @@ export const createReminderSchema = z
       intervalUnit: input.intervalUnit ?? null,
       nextDueDate: input.nextDueDate ?? null,
       leadDays: input.leadDays ?? DEFAULT_LEAD_DAYS,
-      emailEnabled: input.emailEnabled ?? true,
+      digestEnabled: input.digestEnabled ?? true,
     };
   })
   .pipe(reminderValuesSchema);

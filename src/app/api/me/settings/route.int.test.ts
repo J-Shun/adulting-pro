@@ -29,7 +29,7 @@ async function settingsFrom(response: Response): Promise<SettingsResponse> {
 
 async function storedSettings(id: string) {
   const [row] = await db
-    .select({ emailPaused: user.emailPaused })
+    .select({ digestPaused: user.digestPaused })
     .from(user)
     .where(eq(user.id, id));
   return row;
@@ -42,7 +42,7 @@ describe("GET /api/me/settings", () => {
     expect(await settingsFrom(await get())).toEqual({
       name: "王小明",
       email: me.email,
-      emailPaused: false,
+      digestPaused: false,
       lastDigest: null,
     });
   });
@@ -90,24 +90,24 @@ describe("GET /api/me/settings", () => {
 });
 
 describe("PATCH /api/me/settings", () => {
-  it("US-17-AC1 pauses all email for the signed-in user only", async () => {
+  it("US-17-AC1 pauses the daily digest for the signed-in user only", async () => {
     const me = await signInAsNewUser();
     const someoneElse = await createTestUser();
 
-    const settings = await settingsFrom(await patch({ emailPaused: true }));
+    const settings = await settingsFrom(await patch({ digestPaused: true }));
 
-    expect(settings.emailPaused).toBe(true);
-    expect(await storedSettings(me.id)).toEqual({ emailPaused: true });
-    expect((await storedSettings(someoneElse.id))?.emailPaused).toBe(false);
+    expect(settings.digestPaused).toBe(true);
+    expect(await storedSettings(me.id)).toEqual({ digestPaused: true });
+    expect((await storedSettings(someoneElse.id))?.digestPaused).toBe(false);
   });
 
   it("resumes email", async () => {
-    const me = await signInAsNewUser({ emailPaused: true });
+    const me = await signInAsNewUser({ digestPaused: true });
 
-    const settings = await settingsFrom(await patch({ emailPaused: false }));
+    const settings = await settingsFrom(await patch({ digestPaused: false }));
 
-    expect(settings.emailPaused).toBe(false);
-    expect((await storedSettings(me.id))?.emailPaused).toBe(false);
+    expect(settings.digestPaused).toBe(false);
+    expect((await storedSettings(me.id))?.digestPaused).toBe(false);
   });
 
   it.each([
@@ -115,9 +115,9 @@ describe("PATCH /api/me/settings", () => {
     ["default lead days", { leadDaysDefault: 30 }],
     [
       "default lead days beside the pause",
-      { leadDaysDefault: 30, emailPaused: true },
+      { leadDaysDefault: 30, digestPaused: true },
     ],
-    ["a pause flag that is not a boolean", { emailPaused: "yes" }],
+    ["a pause flag that is not a boolean", { digestPaused: "yes" }],
     ["an unknown field", { email: "someone@example.com" }],
     ["an empty body", {}],
   ])("refuses %s and changes nothing", async (_, body) => {
@@ -127,7 +127,7 @@ describe("PATCH /api/me/settings", () => {
 
     expect(response.status).toBe(422);
     expect((await errorOf(response)).code).toBe("validation_failed");
-    expect(await storedSettings(me.id)).toEqual({ emailPaused: false });
+    expect(await storedSettings(me.id)).toEqual({ digestPaused: false });
   });
 
   it("refuses a body that is not JSON", async () => {
@@ -140,7 +140,7 @@ describe("PATCH /api/me/settings", () => {
   });
 
   it("needs a session", async () => {
-    const response = await patch({ emailPaused: true });
+    const response = await patch({ digestPaused: true });
 
     expect(response.status).toBe(401);
     expect((await errorOf(response)).code).toBe("unauthorized");

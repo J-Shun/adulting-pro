@@ -20,7 +20,7 @@ const session = {
     id: "3f1c2a4e-8b7d-4c3e-9a1f-2b6d8e0c5a7b",
     name: "小明",
     email: "ming@example.test",
-    emailPaused: false,
+    digestPaused: false,
     welcomeSeenAt: null,
     image: null,
   },
