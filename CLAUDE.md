@@ -14,7 +14,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project state
 
-Adulting Pro (超越初級大人) is a Taiwan-focused personal life-maintenance app: recurring/one-time reminders, a Starter Pack of 16 Taiwan templates, a daily email digest, and a public emergency handbook. Offline reading (PWA) and the Life Vault were dropped from MVP on 2026-12-15 (PRD §9, §10). The base scaffold exists (Next.js, Vitest, shadcn/ui, CI). Database, auth and features follow `docs/DEVELOPMENT_PLAN.md` (stack, directory layout, data model, 6-week order).
+Adulting Pro (超越初級大人) is a Taiwan-focused personal life-maintenance app: recurring/one-time reminders, a Starter Pack of 16 Taiwan templates, a daily digest pushed through a LINE Official Account (email was dropped on 2026-12-17: no domain), and a public emergency handbook. Offline reading (PWA) and the Life Vault were dropped from MVP on 2026-12-15 (PRD §9, §10). The base scaffold exists (Next.js, Vitest, shadcn/ui, CI). Database, auth and features follow `docs/DEVELOPMENT_PLAN.md` (stack, directory layout, data model, 6-week order).
 
 Next.js 16 differs from older App Router knowledge (Cache Components is on: pages are dynamic unless marked `"use cache"`). Before writing Next.js code, read the version-matched docs that `AGENTS.md` points to.
 
@@ -42,7 +42,7 @@ Scripts live in `package.json`; `pnpm lint && pnpm typecheck && pnpm format:chec
 
 ## Planned stack
 
-Next.js App Router + TypeScript, PostgreSQL + Drizzle ORM (drizzle-kit migrations), Better Auth (Google only), Zod (shared client/server schemas), TanStack Query, React Hook Form, Tailwind + shadcn/ui, Resend + React Email, Vercel Cron, Vitest + Testing Library + MSW + fast-check, Playwright. Postgres runs locally via Docker Compose; deploy target is Vercel.
+Next.js App Router + TypeScript, PostgreSQL + Drizzle ORM (drizzle-kit migrations), Better Auth (Google only), Zod (shared client/server schemas), TanStack Query, React Hook Form, Tailwind + shadcn/ui, LINE Messaging API + LINE Login (plain `fetch`, no SDK), Vercel Cron, Vitest + Testing Library + MSW + fast-check, Playwright. Postgres runs locally via Docker Compose; deploy target is Vercel.
 
 ## Architecture rules that span the specs
 
@@ -52,10 +52,11 @@ Next.js App Router + TypeScript, PostgreSQL + Drizzle ORM (drizzle-kit migration
 - **Recurrence:** `fixed_due_date` advances from the previous due date and never skips periods for late completion. `completion_based` advances from the completion date and resets the anchor. For month/year units use `min(anchor_day, days in month)`; the anchor itself never changes. Day/week units ignore the anchor. A manual edit of the date or interval resets the anchor.
 - **Client data:** components reach the API through query options and functions in `features/*/api.ts` (built on `apiFetch`, which throws `ApiClientError`), never `fetch`. Signed-in pages live in `src/app/(app)/`, whose layout provides the query client. Leaving the signed-in area goes through `endSession` (clears the cache, then a full page load): Next.js keeps visited pages mounted but hidden, so `router.push` would leave personal data in memory. For the same reason, close drawers and dialogs in a `useLayoutEffect` cleanup.
 - **Complete/undo** run in one transaction: write a `maintenance_logs` row with `due_before`/`due_after` and update the item. Only the latest completion can be undone. The client applies optimistic updates with rollback.
-- **Digest cron** (`/api/cron/digest` at 00:00 UTC, `/api/cron/digest-retry` at 03:00 UTC, protected by `CRON_SECRET`) must be idempotent. Upsert `digests` (UNIQUE `user_id, digest_date`), insert `digest_nodes` with `ON CONFLICT DO NOTHING` (UNIQUE `item_id, due_date, node`), email only newly inserted nodes, re-check `user.status` before sending, and pass the Resend idempotency key `digest:{user_id}:{date}`. Nodes are `lead | due | overdue_1 | overdue_8`. Needs-setup items never trigger.
+- **Digest cron** (`/api/cron/digest` at 00:00 UTC, `/api/cron/digest-retry` at 03:00 UTC, protected by `CRON_SECRET`) must be idempotent. Upsert `digests` (UNIQUE `user_id, digest_date`), insert `digest_nodes` with `ON CONFLICT DO NOTHING` (UNIQUE `item_id, due_date, node`), push only newly inserted nodes, re-check `user.status`, `digest_paused` and the LINE link before sending, and send every attempt with the digest's own `retry_key` as `X-Line-Retry-Key` (a 409 means it was already accepted). Nodes are `lead | due | overdue_1 | overdue_8`. Needs-setup items never trigger. Only users with a `line_links` row and `is_friend = true` get a digest; a monthly-limit 429 is never retried.
 - **Privacy boundary:** personal data lives only in Postgres and in browser memory (TanStack Query). Never persist it to localStorage, IndexedDB or the Cache API. The app has no Service Worker. Handbook pages are fully static (`ensureStatic`): the same HTML for everyone, never reading the session.
 - **Account deletion:** requires re-auth within 5 minutes, then `status = deleting`, then one transaction deleting `user`. Every business table FKs `user_id ON DELETE CASCADE`. The client then calls `queryClient.clear()`.
 - **Starter Pack** creates only the items the user checked, in one batch with a client-generated idempotency key (`starter_pack_batches`, unique per user): `POST /api/template-batches` takes template ids only. `templateToReminder` (`src/features/templates`) turns a template into reminder values for both the batch and the prefilled form; a reminder never records its template. Templates live in `content/templates/*.json`. Template packs live in `content/packs/*.json`; the Starter Pack is the only pack in MVP, opened from the dashboard's "使用模板". Handbooks live in `src/content/emergency/*.md` with frontmatter `version, region, sources (one or more), verified_at, order`, in the strict format of `docs/EMERGENCY_HANDBOOK_FORMAT.md`; tests use only the samples in `src/test/fixtures/emergency`.
+- **LINE** only receives the digest; it is never a sign-in method and goes through no Better Auth provider. `/api/line/link` and `/api/line/callback` run LINE Login (`scope=openid`, state + nonce + PKCE) and store only the LINE user id in `line_links`; tokens are dropped after verification. `/api/line/webhook` must verify `X-Line-Signature` against the raw body before reading it, handles only `follow`/`unfollow`, and ignores events older than `friend_status_at`. Messages show no notes, and the Flex `altText` (lock-screen text) has only the count and date.
 - **Status badges** always show color + icon + text, never color alone.
 - Tax, medical, pet-care and equipment intervals must cite a source and must not be stated as absolute rules.
 
@@ -65,4 +66,4 @@ Each acceptance criterion in `docs/USER_STORIES.md` maps to exactly one test who
 
 ## Scope guards (MVP)
 
-Personal use only (no family sharing). Google login only. Digest goes only to the Google account email. No offline mode, no Life Vault, no file upload, no export. AI assistant is post-MVP and must never write data on its own.
+Personal use only (no family sharing). Google login only. Digest goes only to the user's own linked LINE account; no email notifications. No offline mode, no Life Vault, no file upload, no export. AI assistant is post-MVP and must never write data on its own.
