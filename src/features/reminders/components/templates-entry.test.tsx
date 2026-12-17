@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 
+import type { SettingsResponse } from "@/features/account/types";
 import type { CreateBatchInput } from "@/features/templates/batch";
 import { findPack } from "@/features/templates/packs";
 import { findTemplate } from "@/features/templates/templates";
@@ -53,6 +54,18 @@ function serveReminders(initial: ReminderDto[] = []) {
     }),
   );
   return state;
+}
+
+function serveSettings(line: SettingsResponse["line"]) {
+  const settings: SettingsResponse = {
+    name: "王小明",
+    email: "ming@example.com",
+    digestPaused: false,
+    line,
+    addFriendUrl: null,
+    lastDigest: null,
+  };
+  api.use(http.get("/api/me/settings", () => HttpResponse.json(settings)));
 }
 
 async function openTemplates() {
@@ -172,6 +185,7 @@ describe("使用模板", () => {
 
   it("closes after creating, says how many need setting up, and lists them", async () => {
     const api = serveReminders();
+    serveSettings({ status: "unlinked" });
     renderWithQuery(<RemindersView />);
 
     await openTemplates();
@@ -181,6 +195,16 @@ describe("使用模板", () => {
 
     expect(
       await screen.findByText("已建立 6 項，其中 5 項還需要設定"),
+    ).toBeInTheDocument();
+    // The digest goes through LINE; the hint below the action bar leads to
+    // settings, and stays after the toast is gone.
+    expect(
+      screen.getByText(
+        "每日摘要會透過 LINE 推送，到設定連結 LINE 後才會收到。",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("尚未連結 LINE，不會收到每日摘要"),
     ).toBeInTheDocument();
     await waitFor(() =>
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
