@@ -1,9 +1,9 @@
 import {
   ClockIcon,
-  MailCheckIcon,
-  MailIcon,
-  MailMinusIcon,
-  MailWarningIcon,
+  MessageCircleCheckIcon,
+  MessageCircleIcon,
+  MessageCircleOffIcon,
+  MessageCircleWarningIcon,
   type LucideIcon,
 } from "lucide-react";
 
@@ -17,17 +17,17 @@ const STATUS_TEXT: Record<
   DigestStatus,
   { icon: LucideIcon; text: string; failed?: true }
 > = {
-  pending: { icon: ClockIcon, text: "等待寄出" },
-  // The provider took the email; whether it arrived is not known.
-  accepted: { icon: MailCheckIcon, text: "已送出" },
+  pending: { icon: ClockIcon, text: "等待推送" },
+  // The provider took the message; whether it arrived is not known.
+  accepted: { icon: MessageCircleCheckIcon, text: "已送出" },
   failed: {
-    icon: MailWarningIcon,
-    text: "沒有寄出，請直接在站內查看需處理的項目。",
+    icon: MessageCircleWarningIcon,
+    text: "沒有送出，請直接在站內查看需處理的項目。",
     failed: true,
   },
   skipped: {
-    icon: MailMinusIcon,
-    text: "未寄出：寄出前提醒都已處理，或你暫停了每日摘要。",
+    icon: MessageCircleOffIcon,
+    text: "未推送：推送前提醒都已處理，或你暫停了每日摘要。",
   },
 };
 
@@ -41,8 +41,8 @@ export function LastDigestStatus({
 }) {
   if (lastDigest === null) {
     return (
-      <StatusLine icon={MailIcon}>
-        還沒有寄過摘要信。有需要提醒的項目時才會寄出。
+      <StatusLine icon={MessageCircleIcon}>
+        還沒有推送過每日摘要。有需要提醒的項目時才會推送。
       </StatusLine>
     );
   }

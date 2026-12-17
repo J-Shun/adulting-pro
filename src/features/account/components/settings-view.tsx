@@ -3,10 +3,13 @@
 import { useIsMutating, useQuery } from "@tanstack/react-query";
 import { CircleAlertIcon } from "lucide-react";
 import Link from "next/link";
-import { useId, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 
+import { useToast } from "@/components/toaster";
 import { Button } from "@/components/ui/button";
 import { SignOutButton } from "@/features/auth/sign-out-button";
+import { LineLinkPanel } from "@/features/line/components/line-link-panel";
+import type { LineLinkResult } from "@/features/line/link-result";
 import { errorMessage } from "@/lib/api/client";
 import { todayInTaipei } from "@/lib/date";
 
@@ -17,9 +20,18 @@ import { DeleteAccountDialog } from "./delete-account-dialog";
 import { LastDigestStatus } from "./last-digest-status";
 import { SettingsSkeleton } from "./settings-skeleton";
 
-/** /settings below its heading: email digest, about, account (UI spec 4.6). */
-export function SettingsView() {
+/**
+ * /settings below its heading: LINE digest, about, account (UI spec 4.6).
+ * `lineResult` is how a LINE link attempt ended, when the page was opened
+ * by /api/line/callback.
+ */
+export function SettingsView({
+  lineResult,
+}: {
+  lineResult?: LineLinkResult;
+} = {}) {
   const { data, error, isFetching, refetch } = useQuery(settingsQuery);
+  useLinkedToast(lineResult);
 
   if (data === undefined) {
     if (error === null) return <SettingsSkeleton />;
@@ -45,7 +57,10 @@ export function SettingsView() {
 
   return (
     <div className="flex flex-col gap-6">
-      <EmailSection settings={data} />
+      <DigestSection
+        settings={data}
+        linkFailure={lineResult === "linked" ? undefined : lineResult}
+      />
       <Section title="關於">
         <p>
           <Link
@@ -85,7 +100,33 @@ export function SettingsView() {
   );
 }
 
-function EmailSection({ settings }: { settings: SettingsResponse }) {
+/**
+ * The result arrives once in the address; it is shown once (a toast on
+ * success, a message in the section on failure) and taken out of the
+ * address, so a reload or a shared link does not show it again.
+ */
+function useLinkedToast(lineResult: LineLinkResult | undefined) {
+  const toast = useToast();
+  const shown = useRef(false);
+  useEffect(() => {
+    if (lineResult === undefined || shown.current) return;
+    shown.current = true;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("line");
+    window.history.replaceState(null, "", url.pathname + url.search);
+    if (lineResult === "linked") {
+      toast({ type: "success", title: "已連結 LINE" });
+    }
+  }, [lineResult, toast]);
+}
+
+function DigestSection({
+  settings,
+  linkFailure,
+}: {
+  settings: SettingsResponse;
+  linkFailure?: Exclude<LineLinkResult, "linked">;
+}) {
   const update = useUpdateSettings();
   // Wait for a change to be saved before the next, so they cannot cross.
   const saving =
@@ -93,19 +134,15 @@ function EmailSection({ settings }: { settings: SettingsResponse }) {
   const pauseHintId = useId();
 
   return (
-    <Section title="Email 每日摘要">
+    <Section title="LINE 每日摘要">
+      <LineLinkPanel
+        line={settings.line}
+        addFriendUrl={settings.addFriendUrl}
+        failure={linkFailure}
+      />
       <dl className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">
-          <dt className="text-sm text-muted-foreground">寄送信箱</dt>
-          <dd>
-            {settings.email}
-            <span className="block text-sm text-muted-foreground">
-              通知信只會寄到你登入用的 Google 信箱，無法更改。
-            </span>
-          </dd>
-        </div>
-        <div className="flex flex-col gap-1">
-          <dt className="text-sm text-muted-foreground">最近一次寄送</dt>
+          <dt className="text-sm text-muted-foreground">最近一次推送</dt>
           <dd>
             <LastDigestStatus
               lastDigest={settings.lastDigest}
@@ -130,16 +167,16 @@ function EmailSection({ settings }: { settings: SettingsResponse }) {
         </div>
         <p id={pauseHintId} className="text-sm text-muted-foreground">
           {settings.digestPaused
-            ? "暫停中：不會寄出每日摘要，站內狀態照常顯示。"
+            ? "暫停中：不會推送每日摘要，站內狀態照常顯示。"
             : "單一提醒可以在編輯時取消「列入每日摘要」。"}
         </p>
       </div>
 
       <p className="text-sm text-muted-foreground">
-        每天早上 8～9
-        點之間，彙整當天需要提醒的項目（到期前的提前天數當天、到期當天、逾期第 1
-        天、逾期第 8 天，之後不再寄信），並附上 3
-        天內到期預告；沒有需要提醒的項目就不寄信。
+        每天早上 8～9 點之間，在 LINE
+        推送當天需要提醒的項目（到期前的提前天數當天、到期當天、逾期第 1
+        天、逾期第 8 天，之後不再推送），並附上 3
+        天內到期預告；沒有需要提醒的項目就不推送。通知只顯示件數與日期，不顯示項目名稱。
       </p>
     </Section>
   );
