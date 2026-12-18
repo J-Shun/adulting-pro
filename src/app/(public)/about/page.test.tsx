@@ -88,9 +88,9 @@ describe("the about page", () => {
     const stored = screen.getByRole("region", { name: "我們保存哪些資料" });
     expect(stored).toHaveTextContent("摘要紀錄");
     expect(stored).toHaveTextContent(
-      "每則摘要的日期、推送狀態、嘗試次數、LINE 的訊息識別碼和錯誤訊息",
+      "每則摘要的日期、推送狀態、嘗試次數、LINE 的訊息識別碼、避免重複推送的隨機代碼和錯誤訊息",
     );
-    expect(stored).toHaveTextContent("狀態記為「未送出」");
+    expect(stored).toHaveTextContent("狀態記為「未推送」");
     expect(stored).toHaveTextContent("記為「沒有送出」");
   });
 

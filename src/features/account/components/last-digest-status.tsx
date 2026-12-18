@@ -27,7 +27,7 @@ const STATUS_TEXT: Record<
   },
   skipped: {
     icon: MessageCircleOffIcon,
-    text: "未推送：推送前提醒都已處理，或你暫停了每日摘要。",
+    text: "未推送：推送前提醒都已處理，或你暫停了每日摘要、解除連結或封鎖了官方帳號。",
   },
 };
 

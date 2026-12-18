@@ -24,7 +24,7 @@ type NodeInput = Pick<
  *
  * The values of d differ, so at most one node can match on a given day.
  *
- * Only active items in the digest and a full schedule are evaluated:
+ * Only active items in the digest, with a full schedule, are evaluated:
  * disabled, completed and needs-setup items never trigger. User-level rules
  * (daily digest paused, account being deleted) and the 3-day preview belong to
  * the digest job, not here. Missed nodes are not made up: a node is only
