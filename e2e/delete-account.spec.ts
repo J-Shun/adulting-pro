@@ -29,7 +29,7 @@ test("deleting the account removes every row and returns home", async ({
       completions: 1,
     });
 
-  await page.getByRole("link", { name: "設定" }).click();
+  await page.getByRole("link", { name: "設定", exact: true }).click();
   await expect(page).toHaveURL("/settings");
   await page.getByRole("button", { name: "刪除帳號" }).click();
   const dialog = page.getByRole("alertdialog", { name: "要刪除帳號嗎？" });
