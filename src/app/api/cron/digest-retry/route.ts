@@ -4,8 +4,8 @@
 // again, and safe to overlap with /api/cron/digest.
 import { requireCronSecret } from "@/lib/api/cron";
 import { apiHandler } from "@/lib/api/http";
+import { getDigestSender } from "@/lib/digest/line-sender";
 import { runDigestRetry } from "@/lib/digest/run";
-import { getDigestSender } from "@/lib/digest/resend-sender";
 
 /**
  * GET /api/cron/digest-retry: retries today's pending digests. The body

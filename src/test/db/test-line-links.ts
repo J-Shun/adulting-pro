@@ -9,6 +9,9 @@ import { createTestUser, type TestUser } from "./test-users";
 
 export type TestLineLink = typeof lineLinks.$inferSelect;
 
+/** A test user with the LINE account their digests go to. */
+export type LinkedTestUser = TestUser & { lineUserId: string };
+
 /** A LINE user id in LINE's format: "U" and 32 hex digits. */
 export function randomLineUserId(): string {
   return `U${randomUUID().replaceAll("-", "")}`;
@@ -38,8 +41,8 @@ export async function lineLinkOf(
  */
 export async function createLinkedUser(
   overrides: Parameters<typeof createTestUser>[0] = {},
-): Promise<TestUser> {
+): Promise<LinkedTestUser> {
   const owner = await createTestUser(overrides);
-  await lineLinkOf(owner);
-  return owner;
+  const { lineUserId } = await lineLinkOf(owner);
+  return { ...owner, lineUserId };
 }

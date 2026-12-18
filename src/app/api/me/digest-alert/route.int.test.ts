@@ -56,7 +56,7 @@ describe("GET /api/me/digest-alert", () => {
     const { sleep } = fakeSleep();
     const me = await createLinkedUser();
     await itemOf(me, { title: "繳房租", nextDueDate: DAY });
-    failFor(me.email);
+    failFor(me.lineUserId);
 
     await runDigest({ now: new Date(`${DAY}T00:05:00Z`), sender, sleep });
     await runDigestRetry({ now: AFTER_RETRY, sender, sleep });
@@ -96,14 +96,14 @@ describe("GET /api/me/digest-alert", () => {
     await digestOf(me, {
       digestDate: DAY,
       status: "failed",
-      lastError: "domain example.com is not verified",
+      lastError: "LINE push failed: 401 (Authentication failed)",
     });
 
     const response = await GET(apiRequest("/api/me/digest-alert"), undefined);
 
     const text = await response.text();
     expect(JSON.parse(text)).toEqual({ failedDigestDate: DAY });
-    expect(text).not.toContain("not verified");
+    expect(text).not.toContain("Authentication failed");
   });
 
   it("needs a session", async () => {

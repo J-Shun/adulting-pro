@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
 import { db } from "@/db";
-import { digests, maintenanceItems, user } from "@/db/schema";
+import { digests, lineLinks, maintenanceItems, user } from "@/db/schema";
 import { addDays, computeStatus } from "@/lib/date";
 import { fakeSender, fakeSleep } from "@/test/digest/fake-sender";
 import { storedDigests } from "@/test/db/test-digests";
@@ -13,7 +13,7 @@ import { itemOf } from "@/test/db/test-reminders";
 import { createLinkedUser, lineLinkOf } from "@/test/db/test-line-links";
 import { createTestUser } from "@/test/db/test-users";
 
-import { renderDigestEmail } from "./email";
+import { digestFlexMessage } from "./flex";
 import {
   MAX_SEND_ATTEMPTS,
   RETRY_DELAYS_MS,
@@ -146,7 +146,7 @@ describe("recordDigests", () => {
     expect(await storedDigests(blocking.id)).toEqual([]);
   });
 
-  it("skips email-off, disabled, completed and needs-setup items", async () => {
+  it("skips digest-off, disabled, completed and needs-setup items", async () => {
     const owner = await createLinkedUser();
     await itemOf(owner, {
       title: "關閉通知",
@@ -205,7 +205,7 @@ describe("runDigest", () => {
       .where(eq(maintenanceItems.id, itemId));
   }
 
-  it("sends one digest to the Google account email, with today's items and the 3-day preview", async () => {
+  it("sends one digest to the linked LINE account, with today's items and the 3-day preview", async () => {
     const { sender, sentTo } = fakeSender();
     const owner = await createLinkedUser();
     const rent = await itemOf(owner, { title: "繳房租", nextDueDate: DAY2 });
@@ -217,12 +217,13 @@ describe("runDigest", () => {
     const result = await runDigest({ now: morningOf(DAY2), sender });
 
     expect(result.date).toBe(DAY2);
-    const [sent, ...more] = sentTo(owner.email);
+    const [sent, ...more] = sentTo(owner.lineUserId);
     expect(more).toEqual([]);
+    const [digest] = await storedDigests(owner.id);
     expect(sent).toEqual({
-      idempotencyKey: `digest:${owner.id}:${DAY2}`,
+      retryKey: digest!.retryKey,
       message: {
-        to: owner.email,
+        to: owner.lineUserId,
         digestDate: DAY2,
         today: [
           {
@@ -243,7 +244,6 @@ describe("runDigest", () => {
         ],
       },
     });
-    const [digest] = await storedDigests(owner.id);
     expect(digest).toMatchObject({
       status: "accepted",
       attempts: 1,
@@ -258,22 +258,22 @@ describe("runDigest", () => {
     const owner = await createLinkedUser();
     await itemOf(owner, { title: "繳房租", nextDueDate: DAY2 });
 
-    failFor(owner.email);
+    failFor(owner.lineUserId);
     const first = await runDigest({ now: morningOf(DAY2), sender, sleep });
     expect(first.failed).toBeGreaterThanOrEqual(1);
     const [failed] = await storedDigests(owner.id);
     expect(failed).toMatchObject({
       status: "pending",
       attempts: MAX_SEND_ATTEMPTS,
-      lastError: "fake provider rejected the email",
+      lastError: "fake provider rejected the message",
     });
 
-    recover(owner.email);
+    recover(owner.lineUserId);
     await runDigest({ now: tenOClockOf(DAY2), sender, sleep });
 
-    const [sent, ...more] = sentTo(owner.email);
+    const [sent, ...more] = sentTo(owner.lineUserId);
     expect(more).toEqual([]);
-    expect(sent!.idempotencyKey).toBe(`digest:${owner.id}:${DAY2}`);
+    expect(sent!.retryKey).toBe(failed!.retryKey);
     expect(sent!.message.today).toHaveLength(1);
     const [digest] = await storedDigests(owner.id);
     expect(digest).toMatchObject({
@@ -286,22 +286,22 @@ describe("runDigest", () => {
   describe("retries within one run", () => {
     const DAY4 = "2027-10-01";
 
-    it("tries again after a short wait, with the same key, until the provider accepts", async () => {
+    it("tries again after a short wait, with the same key, until LINE accepts", async () => {
       const { sender, sentTo, attemptsTo, failFor } = fakeSender();
       const { sleep, waits } = fakeSleep();
       const owner = await createLinkedUser();
       await itemOf(owner, { title: "繳房租", nextDueDate: DAY4 });
       await recordDigests(DAY4);
 
-      failFor(owner.email, { times: 2 });
+      failFor(owner.lineUserId, { times: 2 });
       await sendPendingDigests(DAY4, sender, sleep);
 
-      expect(sentTo(owner.email)).toHaveLength(1);
-      expect(
-        new Set(attemptsTo(owner.email).map((a) => a.idempotencyKey)),
-      ).toEqual(new Set([`digest:${owner.id}:${DAY4}`]));
-      expect(waits).toEqual(expect.arrayContaining([...RETRY_DELAYS_MS]));
+      expect(sentTo(owner.lineUserId)).toHaveLength(1);
       const [digest] = await storedDigests(owner.id);
+      expect(
+        new Set(attemptsTo(owner.lineUserId).map((a) => a.retryKey)),
+      ).toEqual(new Set([digest!.retryKey]));
+      expect(waits).toEqual(expect.arrayContaining([...RETRY_DELAYS_MS]));
       expect(digest).toMatchObject({
         status: "accepted",
         attempts: 3,
@@ -316,10 +316,10 @@ describe("runDigest", () => {
       await itemOf(owner, { title: "繳房租", nextDueDate: DAY4 });
       await recordDigests(DAY4);
 
-      failFor(owner.email);
+      failFor(owner.lineUserId);
       await sendPendingDigests(DAY4, sender, sleep);
 
-      expect(attemptsTo(owner.email)).toHaveLength(MAX_SEND_ATTEMPTS);
+      expect(attemptsTo(owner.lineUserId)).toHaveLength(MAX_SEND_ATTEMPTS);
       const [digest] = await storedDigests(owner.id);
       expect(digest).toMatchObject({
         status: "pending",
@@ -334,15 +334,15 @@ describe("runDigest", () => {
       await itemOf(owner, { title: "繳房租", nextDueDate: DAY4 });
       await recordDigests(DAY4);
 
-      failFor(owner.email, { retryable: false });
+      failFor(owner.lineUserId, { retryable: false });
       await sendPendingDigests(DAY4, sender, sleep);
 
-      expect(attemptsTo(owner.email)).toHaveLength(1);
+      expect(attemptsTo(owner.lineUserId)).toHaveLength(1);
       const [digest] = await storedDigests(owner.id);
       expect(digest).toMatchObject({ status: "pending", attempts: 1 });
     });
 
-    it("treats an error that is not a provider answer, such as a network failure, as worth retrying", async () => {
+    it("treats an error that is not an answer from LINE, such as a network failure, as worth retrying", async () => {
       const { sleep } = fakeSleep();
       const owner = await createLinkedUser();
       await itemOf(owner, { title: "繳房租", nextDueDate: DAY4 });
@@ -353,7 +353,8 @@ describe("runDigest", () => {
         DAY4,
         {
           async send(message) {
-            if (message.to !== owner.email) return { providerMessageId: null };
+            if (message.to !== owner.lineUserId)
+              return { providerMessageId: null };
             calls += 1;
             if (calls === 1) throw new TypeError("fetch failed");
             return { providerMessageId: "after-network-error" };
@@ -371,16 +372,16 @@ describe("runDigest", () => {
     });
   });
 
-  it("US-03-AC3 emails no account that is being deleted, not even a digest recorded before", async () => {
+  it("US-03-AC3 sends to no account that is being deleted, not even a digest recorded before", async () => {
     const { sender, sentTo, failFor, recover } = fakeSender();
     const alreadyDeleting = await createLinkedUser({ status: "deleting" });
     await itemOf(alreadyDeleting, { title: "繳房租", nextDueDate: DAY2 });
     // Recorded, not sent yet, when the deletion starts.
     const owner = await createLinkedUser();
     await itemOf(owner, { title: "繳房租", nextDueDate: DAY2 });
-    failFor(owner.email, { retryable: false });
+    failFor(owner.lineUserId, { retryable: false });
     await runDigest({ now: morningOf(DAY2), sender });
-    recover(owner.email);
+    recover(owner.lineUserId);
 
     await db
       .update(user)
@@ -388,8 +389,8 @@ describe("runDigest", () => {
       .where(eq(user.id, owner.id));
     await runDigest({ now: tenOClockOf(DAY2), sender });
 
-    expect(sentTo(alreadyDeleting.email)).toEqual([]);
-    expect(sentTo(owner.email)).toEqual([]);
+    expect(sentTo(alreadyDeleting.lineUserId)).toEqual([]);
+    expect(sentTo(owner.lineUserId)).toEqual([]);
     const [digest] = await storedDigests(owner.id);
     expect(digest!.status).toBe("pending");
   });
@@ -407,7 +408,7 @@ describe("runDigest", () => {
         .where(eq(maintenanceItems.id, itemId));
     }
 
-    it("leaves out items completed, rescheduled, disabled or with email turned off since recording", async () => {
+    it("leaves out items completed, rescheduled, disabled or taken off the digest since recording", async () => {
       const { sender, sentTo } = fakeSender();
       const owner = await createLinkedUser();
       await itemOf(owner, { title: "還沒處理", nextDueDate: DAY3 });
@@ -447,7 +448,7 @@ describe("runDigest", () => {
         .where(eq(maintenanceItems.id, removed.id));
       await sendPendingDigests(DAY3, sender);
 
-      const [sent] = sentTo(owner.email);
+      const [sent] = sentTo(owner.lineUserId);
       expect(sent!.message.today.map((item) => item.title)).toEqual([
         "還沒處理",
       ]);
@@ -474,7 +475,7 @@ describe("runDigest", () => {
       await sendPendingDigests(DAY3, sender);
 
       expect(
-        sentTo(owner.email)[0]!.message.today.map((item) => item.title),
+        sentTo(owner.lineUserId)[0]!.message.today.map((item) => item.title),
       ).toEqual(["繳房租"]);
     });
 
@@ -489,7 +490,7 @@ describe("runDigest", () => {
       const result = await sendPendingDigests(DAY3, sender);
 
       expect(result.skipped).toBeGreaterThanOrEqual(1);
-      expect(sentTo(owner.email)).toEqual([]);
+      expect(sentTo(owner.lineUserId)).toEqual([]);
       const [digest] = await storedDigests(owner.id);
       expect(digest).toMatchObject({ status: "skipped", attempts: 0 });
       expect(digest!.nodes).toEqual([
@@ -499,7 +500,7 @@ describe("runDigest", () => {
       // A skipped digest is final: not sent even if the item is reopened.
       await updateItem(rent.id, { lifecycle: "active" });
       await runDigest({ now: tenOClockOf(DAY3), sender });
-      expect(sentTo(owner.email)).toEqual([]);
+      expect(sentTo(owner.lineUserId)).toEqual([]);
     });
 
     it("marks the digest skipped when the user paused the daily digest after it was recorded", async () => {
@@ -514,9 +515,32 @@ describe("runDigest", () => {
         .where(eq(user.id, owner.id));
       await sendPendingDigests(DAY3, sender);
 
-      expect(sentTo(owner.email)).toEqual([]);
+      expect(sentTo(owner.lineUserId)).toEqual([]);
       const [digest] = await storedDigests(owner.id);
       expect(digest!.status).toBe("skipped");
+    });
+
+    it("US-27-AC6 marks the digest skipped, and sends nothing, when the user unlinked LINE or blocked the account after it was recorded", async () => {
+      const { sender, attemptsTo } = fakeSender();
+      const unlinked = await createLinkedUser();
+      const blocking = await createLinkedUser();
+      await itemOf(unlinked, { title: "繳房租", nextDueDate: DAY3 });
+      await itemOf(blocking, { title: "繳房租", nextDueDate: DAY3 });
+      await recordDigests(DAY3);
+
+      await db.delete(lineLinks).where(eq(lineLinks.userId, unlinked.id));
+      await db
+        .update(lineLinks)
+        .set({ isFriend: false })
+        .where(eq(lineLinks.userId, blocking.id));
+      await sendPendingDigests(DAY3, sender);
+
+      for (const owner of [unlinked, blocking]) {
+        expect(attemptsTo(owner.lineUserId)).toEqual([]);
+        const [digest, ...others] = await storedDigests(owner.id);
+        expect(others).toEqual([]);
+        expect(digest).toMatchObject({ status: "skipped", attempts: 0 });
+      }
     });
   });
 
@@ -529,7 +553,7 @@ describe("runDigest", () => {
 
       await runDigest({ now: morningOf(DAY2), sender });
 
-      expect(sentTo(owner.email)).toEqual([]);
+      expect(sentTo(owner.lineUserId)).toEqual([]);
       expect(await storedDigests(owner.id)).toEqual([]);
     });
 
@@ -547,7 +571,7 @@ describe("runDigest", () => {
       await runDigest({ now: tenOClockOf(DAY2), sender });
       await runDigest({ now: morningOf(addDays(DAY2, 1)), sender });
 
-      const sent = sentTo(owner.email).map(({ message }) => ({
+      const sent = sentTo(owner.lineUserId).map(({ message }) => ({
         day: message.digestDate,
         items: message.today.map(({ title, node }) => ({ title, node })),
       }));
@@ -569,7 +593,7 @@ describe("runDigest", () => {
       ]);
     });
 
-    it("US-15-AC6 the email contains no reminder notes", async () => {
+    it("US-15-AC6 the message contains no reminder notes", async () => {
       const { sender, sentTo } = fakeSender();
       const owner = await createLinkedUser();
       await itemOf(owner, {
@@ -585,22 +609,20 @@ describe("runDigest", () => {
 
       await runDigest({ now: morningOf(DAY2), sender });
 
-      const [sent] = sentTo(owner.email);
-      const { subject, html, text } = await renderDigestEmail(
-        sent!.message,
-        "https://adulting.example.test",
+      const [sent] = sentTo(owner.lineUserId);
+      const pushed = JSON.stringify(
+        digestFlexMessage(sent!.message, "https://adulting.example.test"),
       );
-      const email = [subject, html, text].join("\n");
-      expect(email).toContain("繳房租");
-      expect(email).toContain("換濾網");
+      expect(pushed).toContain("繳房租");
+      expect(pushed).toContain("換濾網");
       for (const secret of ["轉帳帳號", "型號 F-123"]) {
-        expect(email).not.toContain(secret);
+        expect(pushed).not.toContain(secret);
       }
     });
   });
 
   describe("US-16 no duplicates", () => {
-    it("US-16-AC1 running twice the same day sends one email", async () => {
+    it("US-16-AC1 running twice the same day sends one message", async () => {
       const { sender, sentTo, attemptsTo } = fakeSender();
       const owner = await createLinkedUser();
       await itemOf(owner, { title: "繳房租", nextDueDate: DAY2 });
@@ -608,13 +630,13 @@ describe("runDigest", () => {
       await runDigest({ now: morningOf(DAY2), sender });
       await runDigest({ now: morningOf(DAY2), sender });
 
-      expect(sentTo(owner.email)).toHaveLength(1);
+      expect(sentTo(owner.lineUserId)).toHaveLength(1);
       // The second run did not even try: the digest was already accepted.
-      expect(attemptsTo(owner.email)).toHaveLength(1);
+      expect(attemptsTo(owner.lineUserId)).toHaveLength(1);
       expect(await storedDigests(owner.id)).toHaveLength(1);
     });
 
-    it("US-16-AC2 the same node of the same item is never in two emails", async () => {
+    it("US-16-AC2 the same node of the same item is never in two messages", async () => {
       const { sender, sentTo } = fakeSender();
       const owner = await createLinkedUser();
       const passport = await itemOf(owner, {
@@ -630,18 +652,18 @@ describe("runDigest", () => {
       await setStoredLeadDays(passport.id, 7);
       await runDigest({ now: morningOf(addDays(DAY2, 7)), sender });
 
-      const leads = sentTo(owner.email).flatMap(({ message }) =>
+      const leads = sentTo(owner.lineUserId).flatMap(({ message }) =>
         message.today.filter(
           (item) => item.itemId === passport.id && item.node === "lead",
         ),
       );
       expect(leads).toHaveLength(1);
       // The rent's due node still went out on the second day.
-      expect(sentTo(owner.email)).toHaveLength(2);
+      expect(sentTo(owner.lineUserId)).toHaveLength(2);
     });
   });
 
-  describe("US-17 control email", () => {
+  describe("US-17 control the digest", () => {
     it("US-17-AC1 sends nothing to a user who paused the daily digest", async () => {
       const { sender, sentTo } = fakeSender();
       const owner = await createLinkedUser({ digestPaused: true });
@@ -649,27 +671,27 @@ describe("runDigest", () => {
 
       await runDigest({ now: morningOf(DAY2), sender });
 
-      expect(sentTo(owner.email)).toEqual([]);
+      expect(sentTo(owner.lineUserId)).toEqual([]);
     });
 
-    it("US-17-AC2 an email-off item is in neither today's section nor the preview, and its status still shows", async () => {
+    it("US-17-AC2 a digest-off item is in neither today's section nor the preview, and its status still shows", async () => {
       const { sender, sentTo } = fakeSender();
       const owner = await createLinkedUser();
       await itemOf(owner, { title: "繳房租", nextDueDate: DAY2 });
       const quietToday = await itemOf(owner, {
-        title: "不寄信：今天",
+        title: "不列入：今天",
         nextDueDate: DAY2,
         digestEnabled: false,
       });
       await itemOf(owner, {
-        title: "不寄信：後天",
+        title: "不列入：後天",
         nextDueDate: addDays(DAY2, 2),
         digestEnabled: false,
       });
 
       await runDigest({ now: morningOf(DAY2), sender });
 
-      const [sent] = sentTo(owner.email);
+      const [sent] = sentTo(owner.lineUserId);
       expect(sent!.message.today.map((item) => item.title)).toEqual(["繳房租"]);
       expect(sent!.message.upcoming).toEqual([]);
       expect(computeStatus(quietToday, DAY2)).toEqual({
@@ -690,9 +712,9 @@ describe("runDigestRetry", () => {
     const { sleep } = fakeSleep();
     const owner = await createLinkedUser();
     await itemOf(owner, { title: "繳房租", nextDueDate: day });
-    failFor(owner.email);
+    failFor(owner.lineUserId);
     await runDigest({ now: morningOf(day), sender, sleep });
-    recover(owner.email);
+    recover(owner.lineUserId);
 
     const result = await runDigestRetry({
       now: retryTimeOf(day),
@@ -701,10 +723,10 @@ describe("runDigestRetry", () => {
     });
 
     expect(result.date).toBe(day);
-    const [sent, ...more] = sentTo(owner.email);
+    const [sent, ...more] = sentTo(owner.lineUserId);
     expect(more).toEqual([]);
-    expect(sent!.idempotencyKey).toBe(`digest:${owner.id}:${day}`);
     const [digest] = await storedDigests(owner.id);
+    expect(sent!.retryKey).toBe(digest!.retryKey);
     expect(digest).toMatchObject({
       status: "accepted",
       attempts: MAX_SEND_ATTEMPTS + 1,
@@ -718,7 +740,7 @@ describe("runDigestRetry", () => {
     const { sleep } = fakeSleep();
     const owner = await createLinkedUser();
     await itemOf(owner, { title: "繳房租", nextDueDate: day });
-    failFor(owner.email);
+    failFor(owner.lineUserId);
     await runDigest({ now: morningOf(day), sender, sleep });
 
     const result = await runDigestRetry({
@@ -728,12 +750,12 @@ describe("runDigestRetry", () => {
     });
 
     expect(result.failed).toBeGreaterThanOrEqual(1);
-    expect(attemptsTo(owner.email)).toHaveLength(2 * MAX_SEND_ATTEMPTS);
+    expect(attemptsTo(owner.lineUserId)).toHaveLength(2 * MAX_SEND_ATTEMPTS);
     const [digest] = await storedDigests(owner.id);
     expect(digest).toMatchObject({
       status: "failed",
       attempts: 2 * MAX_SEND_ATTEMPTS,
-      lastError: "fake provider rejected the email",
+      lastError: "fake provider rejected the message",
     });
 
     // Neither job sends a failed digest again, the same day or the next.
@@ -741,9 +763,9 @@ describe("runDigestRetry", () => {
     await runDigest({ now: morningOf(day), sender, sleep });
     await runDigest({ now: morningOf(addDays(day, 1)), sender, sleep });
     // The next day has a digest of its own (overdue day 1), with its own key.
-    const key = `digest:${owner.id}:${day}`;
+    const key = digest!.retryKey;
     expect(
-      attemptsTo(owner.email).filter((a) => a.idempotencyKey === key),
+      attemptsTo(owner.lineUserId).filter((a) => a.retryKey === key),
     ).toHaveLength(2 * MAX_SEND_ATTEMPTS);
   });
 
@@ -754,16 +776,16 @@ describe("runDigestRetry", () => {
     const owner = await createLinkedUser();
     await itemOf(owner, { title: "繳房租", nextDueDate: day });
     await recordDigests(day);
-    failFor(owner.email, { retryable: false });
+    failFor(owner.lineUserId, { retryable: false });
 
     await runDigestRetry({ now: retryTimeOf(day), sender, sleep });
 
-    expect(attemptsTo(owner.email)).toHaveLength(1);
+    expect(attemptsTo(owner.lineUserId)).toHaveLength(1);
     const [digest] = await storedDigests(owner.id);
     expect(digest).toMatchObject({ status: "failed", attempts: 1 });
   });
 
-  it("keeps the digest pending when no email sender is configured", async () => {
+  it("keeps the digest pending when LINE push is not configured", async () => {
     const day = "2028-01-06";
     const { sleep } = fakeSleep();
     const owner = await createLinkedUser();
@@ -789,7 +811,7 @@ describe("runDigestRetry", () => {
 
     await runDigestRetry({ now: retryTimeOf(day), sender });
 
-    expect(sentTo(owner.email)).toEqual([]);
+    expect(sentTo(owner.lineUserId)).toEqual([]);
     expect(await storedDigests(owner.id)).toEqual([]);
   });
 
@@ -802,7 +824,7 @@ describe("runDigestRetry", () => {
 
     await runDigestRetry({ now: retryTimeOf(day), sender });
 
-    expect(attemptsTo(owner.email)).toHaveLength(1);
+    expect(attemptsTo(owner.lineUserId)).toHaveLength(1);
     const [digest] = await storedDigests(owner.id);
     expect(digest!.status).toBe("accepted");
   });
@@ -813,9 +835,9 @@ describe("runDigestRetry", () => {
     const { sleep } = fakeSleep();
     const owner = await createLinkedUser();
     const rent = await itemOf(owner, { title: "繳房租", nextDueDate: day });
-    failFor(owner.email);
+    failFor(owner.lineUserId);
     await runDigest({ now: morningOf(day), sender, sleep });
-    recover(owner.email);
+    recover(owner.lineUserId);
     await db
       .update(maintenanceItems)
       .set({ nextDueDate: addDays(day, 30) })
@@ -828,12 +850,12 @@ describe("runDigestRetry", () => {
     });
 
     expect(result.skipped).toBeGreaterThanOrEqual(1);
-    expect(attemptsTo(owner.email)).toHaveLength(MAX_SEND_ATTEMPTS);
+    expect(attemptsTo(owner.lineUserId)).toHaveLength(MAX_SEND_ATTEMPTS);
     const [digest] = await storedDigests(owner.id);
     expect(digest!.status).toBe("skipped");
   });
 
-  it("sends one email when the morning run and the retry run overlap", async () => {
+  it("sends one message when the morning run and the retry run overlap", async () => {
     const day = "2028-01-12";
     const { sender, sentTo } = fakeSender();
     const { sleep } = fakeSleep();
@@ -846,10 +868,10 @@ describe("runDigestRetry", () => {
       runDigestRetry({ now: retryTimeOf(day), sender, sleep }),
     ]);
 
-    const [sent, ...more] = sentTo(owner.email);
+    const [sent, ...more] = sentTo(owner.lineUserId);
     expect(more).toEqual([]);
-    expect(sent!.idempotencyKey).toBe(`digest:${owner.id}:${day}`);
     const [digest] = await storedDigests(owner.id);
+    expect(sent!.retryKey).toBe(digest!.retryKey);
     expect(digest!.status).toBe("accepted");
   });
 
@@ -865,7 +887,8 @@ describe("runDigestRetry", () => {
       sleep,
       sender: {
         async send(message) {
-          if (message.to !== owner.email) return { providerMessageId: null };
+          if (message.to !== owner.lineUserId)
+            return { providerMessageId: null };
           // The other run accepts the digest while this attempt fails.
           await db
             .update(digests)

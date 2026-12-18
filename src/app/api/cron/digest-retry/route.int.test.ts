@@ -22,7 +22,7 @@ const fake = vi.hoisted(() => ({
   current: undefined as ReturnType<typeof fakeSender> | undefined,
 }));
 
-vi.mock("@/lib/digest/resend-sender", () => ({
+vi.mock("@/lib/digest/line-sender", () => ({
   getDigestSender: () => fake.current!.sender,
 }));
 
@@ -68,7 +68,7 @@ describe("GET /api/cron/digest-retry", () => {
       expect((await errorOf(response)).code).toBe("unauthorized");
     }
 
-    expect(fake.current!.attemptsTo(owner.email)).toEqual([]);
+    expect(fake.current!.attemptsTo(owner.lineUserId)).toEqual([]);
     const [digest] = await storedDigests(owner.id);
     expect(digest!.status).toBe("pending");
   });
@@ -93,7 +93,7 @@ describe("GET /api/cron/digest-retry", () => {
       skipped: expect.any(Number),
       held: expect.any(Number),
     });
-    expect(fake.current!.sentTo(owner.email)).toHaveLength(1);
+    expect(fake.current!.sentTo(owner.lineUserId)).toHaveLength(1);
     const [digest] = await storedDigests(owner.id);
     expect(digest!.status).toBe("accepted");
   });
