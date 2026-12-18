@@ -34,7 +34,7 @@ export const E2E_LINE = {
 /**
  * Environment of the test server. Every variable the app reads is set here:
  * Next.js never lets .env.local override a variable that is already set,
- * even to "", so a developer's real Resend key or database cannot leak in.
+ * even to "", so a developer's real LINE token or database cannot leak in.
  */
 export const E2E_SERVER_ENV = {
   DATABASE_URL: E2E_DATABASE_URL,
@@ -44,9 +44,6 @@ export const E2E_SERVER_ENV = {
   // never reaches Google (see ./fake-google.ts).
   GOOGLE_CLIENT_ID: "e2e-google-client-id",
   GOOGLE_CLIENT_SECRET: "e2e-google-client-secret",
-  // Empty: no email is ever sent (src/lib/digest/resend-sender.ts).
-  RESEND_API_KEY: "",
-  EMAIL_FROM: "",
   APP_URL: E2E_BASE_URL,
   // LINE: both hosts are the fake LINE in the test process, so neither the
   // server nor the browser can ever reach LINE.

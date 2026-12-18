@@ -1,6 +1,6 @@
 /**
  * A LINE endpoint answered with an error, or could not be reached. Holds
- * the HTTP status (0 for a network failure) and LINE's short error code,
+ * the HTTP status (0 for a network failure) and LINE's own error text,
  * never a token or a request body.
  */
 export class LineApiError extends Error {
@@ -17,7 +17,10 @@ export class LineApiError extends Error {
   }
 }
 
-/** How long LINE may take. The user is waiting on a blank page meanwhile. */
+/**
+ * How long LINE may take. While linking, the user is waiting on a blank
+ * page; in the digest job, the other users' digests are waiting.
+ */
 const TIMEOUT_MS = 10_000;
 
 /**
@@ -46,13 +49,20 @@ export async function lineFetch(
   }
 }
 
-/** LINE's error code from an error response, if it sent one. */
+/**
+ * What LINE says went wrong, if it does: LINE Login answers with a short
+ * code in `error`, the Messaging API with a sentence in `message`.
+ */
 export async function errorDetail(
   response: Response,
 ): Promise<string | undefined> {
   try {
-    const body = (await response.json()) as { error?: unknown };
-    return typeof body.error === "string" ? body.error : undefined;
+    const body = (await response.json()) as {
+      error?: unknown;
+      message?: unknown;
+    };
+    const detail = body.error ?? body.message;
+    return typeof detail === "string" ? detail : undefined;
   } catch {
     return undefined;
   }

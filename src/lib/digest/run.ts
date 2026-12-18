@@ -4,14 +4,16 @@
 //      digest and its digest_nodes in one transaction. A digest that already
 //      exists is left as it is, so its content never changes after it is
 //      created and a rerun records nothing new.
-//   2. send: every digest of today still pending is built into an email
-//      right before it is sent, from the items as they are now. Nodes whose
-//      item was dealt with since (completed, rescheduled, disabled, email
-//      turned off, deleted) are left out. When nothing is left, or the user
-//      paused the daily digest, the digest is marked skipped and never sent; an
+//   2. send: every digest of today still pending is built into a LINE
+//      message right before it is pushed, from the items as they are now.
+//      Nodes whose item was dealt with since (completed, rescheduled,
+//      disabled, taken off the digest, deleted) are left out. When nothing
+//      is left, or the user paused the digest, unlinked LINE or blocked the
+//      Official Account, the digest is marked skipped and never sent; an
 //      account being deleted is left alone. Accepted and skipped digests are
 //      never sent again; a failed send stays pending, so a later run (or the
-//      retry job) sends the digest again with the same idempotency key.
+//      retry job) sends the digest again with the same retry key. Once LINE
+//      says the monthly quota is used up, the run pushes nothing more.
 //
 // The retry job (runDigestRetry, 03:00 UTC) does step 2 only: it records
 // nothing, because a node missed by the morning run is never sent (PRD 7).
@@ -22,7 +24,7 @@
 // keys on digests (user_id, digest_date) and digest_nodes (item_id,
 // due_date, node) make every write a no-op the second time, every status
 // change applies only to a digest still pending, and every attempt at one
-// digest uses the same idempotency key, so the provider sends it once.
+// digest uses its own retry_key, so LINE delivers it once.
 import "server-only";
 
 import { and, asc, eq, gte, isNotNull, sql } from "drizzle-orm";
@@ -50,8 +52,8 @@ import {
   type PlannedNode,
 } from "./plan";
 import {
-  digestIdempotencyKey,
   isRetryable,
+  QuotaExceededError,
   SenderNotConfiguredError,
   type DigestMessage,
   type DigestMessageItem,
@@ -96,7 +98,10 @@ export interface SendResult {
    * retry run, which marks them failed.
    */
   failed: number;
-  /** Digests marked skipped: nothing left to tell, or email paused. */
+  /**
+   * Digests marked skipped: nothing left to tell, or the user paused the
+   * digest, unlinked LINE or blocked the Official Account.
+   */
   skipped: number;
   /** Pending digests left alone because the account is being deleted. */
   held: number;
@@ -152,7 +157,7 @@ type EvaluatedItem = DigestItem & {
 };
 
 /**
- * The items the digest looks at on `today`: active, email on, with a due
+ * The items the digest looks at on `today`: active, in the digest, with a due
  * date, of users who have not paused the daily digest, are not being
  * deleted, and have linked LINE and follow the Official Account (PRD 7.2).
  * Unlinked or blocking users get no digest, and so no failure notice.
@@ -255,7 +260,7 @@ async function recordUserDigest(
       })
       .returning({ id: digestNodes.id });
 
-    // Nothing new to tell: no digest means no email.
+    // Nothing new to tell: no digest means no message.
     if (inserted.length === 0) {
       await tx.delete(digests).where(eq(digests.id, digest.id));
     }
@@ -273,6 +278,9 @@ async function recordUserDigest(
  * `lastTry`, a digest that still fails is marked failed instead of staying
  * pending; one that failed only because no sender is configured stays
  * pending, as nothing was really tried.
+ *
+ * Once the monthly quota is used up, the remaining digests are not pushed,
+ * as the answer would be the same: they count as failed with 0 attempts.
  */
 export async function sendPendingDigests(
   today: CalendarDay,
@@ -281,14 +289,19 @@ export async function sendPendingDigests(
   { lastTry = false }: { lastTry?: boolean } = {},
 ): Promise<SendResult> {
   const pending = await db
-    .select({ id: digests.id, userId: digests.userId })
+    .select({
+      id: digests.id,
+      userId: digests.userId,
+      retryKey: digests.retryKey,
+    })
     .from(digests)
     .where(and(eq(digests.digestDate, today), eq(digests.status, "pending")));
 
   const result: SendResult = { sent: 0, failed: 0, skipped: 0, held: 0 };
+  let quotaError: QuotaExceededError | null = null;
   for (const digest of pending) {
     // Built right before sending, so whatever changed since the digest was
-    // recorded (account, email settings, the items) is caught here.
+    // recorded (account, pause, LINE link, the items) is caught here.
     const built = await buildMessage(digest.id, digest.userId, today);
     if (built.kind === "hold") {
       result.held += 1;
@@ -302,12 +315,14 @@ export async function sendPendingDigests(
     }
     const { message } = built;
 
-    const outcome = await sendWithRetries(
-      sender,
-      message,
-      { idempotencyKey: digestIdempotencyKey(digest.userId, today) },
-      sleep,
-    );
+    const outcome: SendOutcome = quotaError
+      ? { ok: false, attempts: 0, error: quotaError }
+      : await sendWithRetries(
+          sender,
+          message,
+          { retryKey: digest.retryKey },
+          sleep,
+        );
     if (outcome.ok) {
       const updated = await updatePending(digest.id, {
         status: "accepted",
@@ -317,10 +332,15 @@ export async function sendPendingDigests(
       });
       if (updated) result.sent += 1;
     } else {
-      console.error(
-        `digest: sending failed for digest ${digest.id}`,
-        outcome.error,
-      );
+      if (outcome.attempts > 0) {
+        console.error(
+          `digest: sending failed for digest ${digest.id}`,
+          outcome.error,
+        );
+      }
+      if (outcome.error instanceof QuotaExceededError) {
+        quotaError = outcome.error;
+      }
       const giveUp =
         lastTry && !(outcome.error instanceof SenderNotConfiguredError);
       const updated = await updatePending(digest.id, {
@@ -340,8 +360,8 @@ type SendOutcome = { attempts: number } & (
 
 /**
  * Sends one digest, trying again after a short wait while the failure is
- * worth retrying. Every attempt uses the same idempotency key, so the
- * provider never delivers two copies.
+ * worth retrying. Every attempt uses the same message and retry key, so
+ * LINE never delivers two copies.
  */
 async function sendWithRetries(
   sender: DigestSender,
@@ -370,10 +390,10 @@ type BuiltMessage =
   | { kind: "hold" };
 
 /**
- * The email for one digest, from the items as they are now. A node is left
+ * The message for one digest, from the items as they are now. A node is left
  * out when its item no longer waits on that due date: completed or
  * rescheduled (an undo restores the date, and the node counts again),
- * disabled, email turned off, or deleted (its node went with it).
+ * disabled, taken off the digest, or deleted (its node went with it).
  */
 async function buildMessage(
   digestId: string,
@@ -382,14 +402,18 @@ async function buildMessage(
 ): Promise<BuiltMessage> {
   const [owner] = await db
     .select({
-      email: user.email,
       status: user.status,
       digestPaused: user.digestPaused,
+      lineUserId: lineLinks.lineUserId,
+      isFriend: lineLinks.isFriend,
     })
     .from(user)
+    .leftJoin(lineLinks, eq(lineLinks.userId, user.id))
     .where(eq(user.id, userId));
   if (!owner || owner.status !== "active") return { kind: "hold" };
-  if (owner.digestPaused) return { kind: "skip" };
+  if (owner.digestPaused || !owner.lineUserId || !owner.isFriend) {
+    return { kind: "skip" };
+  }
 
   const nodes = await db
     .select({
@@ -427,7 +451,7 @@ async function buildMessage(
   });
 
   const message: DigestMessage = {
-    to: owner.email,
+    to: owner.lineUserId,
     digestDate: today,
     today: current.map(({ node, dueDate, item }) => ({
       ...toMessageItem(item, dueDate),

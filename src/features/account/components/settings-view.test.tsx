@@ -207,7 +207,10 @@ describe("SettingsView last digest", () => {
     ["pending", "12/14（一）等待推送"],
     ["accepted", "12/14（一）已送出"],
     ["failed", "12/14（一）沒有送出，請直接在站內查看需處理的項目。"],
-    ["skipped", "12/14（一）未推送：推送前提醒都已處理，或你暫停了每日摘要。"],
+    [
+      "skipped",
+      "12/14（一）未推送：推送前提醒都已處理，或你暫停了每日摘要、解除連結或封鎖了官方帳號。",
+    ],
   ])("says when the latest digest is %s", async (status, text) => {
     settingsReturn({ lastDigest: { date: "2026-12-14", status } });
     await loaded();

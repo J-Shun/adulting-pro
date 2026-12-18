@@ -2,8 +2,8 @@
 // (08:00 in Taiwan, see vercel.json). Safe to call again the same day.
 import { requireCronSecret } from "@/lib/api/cron";
 import { apiHandler } from "@/lib/api/http";
+import { getDigestSender } from "@/lib/digest/line-sender";
 import { runDigest } from "@/lib/digest/run";
-import { getDigestSender } from "@/lib/digest/resend-sender";
 
 /**
  * GET /api/cron/digest: records and sends today's digests. The body holds

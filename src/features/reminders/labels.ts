@@ -19,7 +19,7 @@ export const LEAD_DAYS_LABELS: Record<LeadDays, string> = {
 };
 
 /**
- * A status in words, as the badge and the digest email show it next to its
+ * A status in words, as the badge and the LINE digest show it next to its
  * color and icon.
  */
 export function statusLabel(status: ItemStatus): string {

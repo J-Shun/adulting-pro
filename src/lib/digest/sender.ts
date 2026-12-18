@@ -1,9 +1,9 @@
-// The seam between the digest job and the email provider. The job builds a
-// DigestMessage and hands it to a DigestSender: the Resend sender
-// (resend-sender.ts) in production, a fake in tests.
+// The seam between the digest job and LINE. The job builds a DigestMessage
+// and hands it to a DigestSender: the LINE sender (line-sender.ts) in
+// production, a fake in tests.
 import type { CalendarDay, DigestNode, ItemStatus } from "@/lib/date";
 
-/** A reminder as the email shows it: no note, nothing else. */
+/** A reminder as the digest shows it: no note, nothing else. */
 export interface DigestMessageItem {
   itemId: string;
   title: string;
@@ -11,9 +11,9 @@ export interface DigestMessageItem {
   status: ItemStatus;
 }
 
-/** Everything one digest email contains (PRD 7, email structure). */
+/** Everything one digest contains (PRD 7.4). */
 export interface DigestMessage {
-  /** The user's Google account email: the only address a digest goes to. */
+  /** The LINE user id the owner linked: the only place a digest goes to. */
   to: string;
   digestDate: CalendarDay;
   /** Today's section: the items that hit a node, with that node. */
@@ -24,38 +24,27 @@ export interface DigestMessage {
 
 export interface SendOptions {
   /**
-   * The same for every attempt at one digest, so the provider sends a retry
-   * of an email it already accepted only once.
+   * The digest's own retry_key, the same for every attempt at it, so LINE
+   * delivers a digest it already accepted only once.
    */
-  idempotencyKey: string;
+  retryKey: string;
 }
 
 export interface SendResult {
-  /**
-   * The provider's id for the email, or null when the provider accepted it
-   * without saying which one (an earlier attempt it had already accepted).
-   */
+  /** LINE's id for the message, or null when LINE did not say. */
   providerMessageId: string | null;
 }
 
 /**
- * Sends one digest. Throws when the email was not accepted: a
- * DigestSendError says whether trying again soon can help; any other error
- * (such as the network failing) counts as worth another try.
+ * Sends one digest. Throws when it was not accepted: a DigestSendError says
+ * whether trying again soon can help; any other error counts as worth
+ * another try.
  */
 export interface DigestSender {
   send(message: DigestMessage, options: SendOptions): Promise<SendResult>;
 }
 
-/** The provider idempotency key of a user's digest for a day. */
-export function digestIdempotencyKey(
-  userId: string,
-  digestDate: CalendarDay,
-): string {
-  return `digest:${userId}:${digestDate}`;
-}
-
-/** The provider did not accept a digest. */
+/** LINE did not accept a digest. */
 export class DigestSendError extends Error {
   override name = "DigestSendError";
 
@@ -73,18 +62,31 @@ export function isRetryable(error: unknown): boolean {
   return error instanceof DigestSendError ? error.retryable : true;
 }
 
+/**
+ * The Official Account's monthly messages are used up: no digest at all can
+ * be sent until LINE resets them, so the run stops sending (PRD 7.5).
+ */
+export class QuotaExceededError extends DigestSendError {
+  override name = "QuotaExceededError";
+
+  constructor(message: string) {
+    super(message, false);
+  }
+}
+
 export class SenderNotConfiguredError extends DigestSendError {
   override name = "SenderNotConfiguredError";
 
   constructor() {
-    super("No email sender is configured yet", false);
+    super("LINE push is not configured", false);
   }
 }
 
 /**
- * Used while the email provider is not configured (such as locally without
- * a Resend key): every send fails, so digests stay pending (and can still be
- * sent later the same day) instead of being marked as sent when nothing was.
+ * Used while LINE is not configured (such as locally without a channel
+ * access token): every send fails, so digests stay pending (and can still
+ * be sent later the same day) instead of being marked as sent when nothing
+ * was.
  */
 export const notConfiguredSender: DigestSender = {
   async send() {

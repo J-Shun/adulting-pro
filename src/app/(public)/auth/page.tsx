@@ -19,7 +19,7 @@ export default function AuthPage() {
       {/* One-sentence data summary only; the full text lives on /about
           (US-21-AC3). */}
       <p className="text-sm text-muted-foreground">
-        我們用你的 Google 名稱與 Email 登入和寄送提醒信，不會公開。{" "}
+        我們用你的 Google 名稱與 Email 登入，不會公開。{" "}
         <Link href="/about" className="underline underline-offset-4">
           了解更多
         </Link>

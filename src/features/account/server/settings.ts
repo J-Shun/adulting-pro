@@ -50,7 +50,7 @@ async function lineStatusOf(userId: string): Promise<SettingsResponse["line"]> {
 
 /**
  * The digest with the latest day, whatever its status. Days with nothing to
- * remind have no digest row, so this is the last day an email was due.
+ * remind have no digest row, so this is the last day a digest was due.
  * Never the provider's error.
  */
 async function lastDigestOf(

@@ -29,7 +29,7 @@ describe("the about page", () => {
       "這不是什麼",
       "我們保存哪些資料",
       "資料放在哪裡",
-      "怎麼寄信給你",
+      "怎麼推送給你",
       "連結 LINE",
       "如何刪除帳號",
     ]);
@@ -46,15 +46,14 @@ describe("the about page", () => {
       "IP 位址",
       "瀏覽器資訊",
       "提前天數",
-      "單項 Email 開關",
-      "暫停全部 Email",
+      "是否列入每日摘要",
+      "暫停每日摘要",
       "LINE 使用者識別碼",
       "連結時間",
       "是否為官方帳號的好友",
     ]) {
       expect(stored).toHaveTextContent(data);
     }
-    expect(within(stored).queryByText("開發中")).not.toBeInTheDocument();
   });
 
   it("US-21-AC4 says everything the welcome dialog says", () => {
@@ -87,32 +86,28 @@ describe("the about page", () => {
     render(<AboutPage />);
 
     const stored = screen.getByRole("region", { name: "我們保存哪些資料" });
-    expect(stored).toHaveTextContent("寄信紀錄");
+    expect(stored).toHaveTextContent("摘要紀錄");
     expect(stored).toHaveTextContent(
-      "每封摘要信的日期、寄送狀態、嘗試次數和錯誤訊息",
+      "每則摘要的日期、推送狀態、嘗試次數、LINE 的訊息識別碼、避免重複推送的隨機代碼和錯誤訊息",
     );
-    expect(stored).toHaveTextContent("狀態記為「未寄出」");
-    expect(stored).toHaveTextContent("記為「寄送失敗」");
+    expect(stored).toHaveTextContent("狀態記為「未推送」");
+    expect(stored).toHaveTextContent("記為「沒有送出」");
   });
 
-  it("says when a failed email is tried again, and that it is then shown on the site", () => {
+  it("says when a failed digest is tried again, and that it is then shown on the site", () => {
     render(<AboutPage />);
 
-    const email = screen.getByRole("region", { name: "怎麼寄信給你" });
-    expect(email).toHaveTextContent("11 點到 12 點之間再試一次");
-    expect(email).toHaveTextContent("不再補寄");
-    expect(email).toHaveTextContent("登入後於網站上方顯示提示");
+    const delivery = screen.getByRole("region", { name: "怎麼推送給你" });
+    expect(delivery).toHaveTextContent("11 點到 12 點之間再試一次");
+    expect(delivery).toHaveTextContent("不再補送");
+    expect(delivery).toHaveTextContent("登入後於網站上方顯示提示");
   });
 
-  it("marks only LINE delivery as in progress: everything else it describes works", () => {
+  it("marks nothing as in progress and no longer says the digest is an email", () => {
     const { container } = render(<AboutPage />);
 
-    const marks = screen.getAllByText("開發中");
-    expect(marks).toHaveLength(1);
-    expect(marks[0]!.closest("p")).toHaveTextContent(
-      "每日摘要會改由官方帳號推送到你連結的 LINE",
-    );
-    expect(container.textContent!.split("開發中")).toHaveLength(2);
+    expect(container).not.toHaveTextContent("開發中");
+    expect(container).not.toHaveTextContent(/Resend|信箱|摘要信|提醒信/);
   });
 
   it("says the LINE link keeps no name, picture, email or token, and can be removed", () => {
@@ -133,8 +128,10 @@ describe("the about page", () => {
   it("US-21-AC5 says digests sent to LINE cannot be taken back or deleted, even after deleting the account", () => {
     render(<AboutPage />);
 
-    const linking = screen.getByRole("region", { name: "連結 LINE" });
-    expect(linking).toHaveTextContent("本站無法收回或刪除，刪除帳號後也會留著");
+    const delivery = screen.getByRole("region", { name: "怎麼推送給你" });
+    expect(delivery).toHaveTextContent(
+      "本站無法收回或刪除，刪除帳號後也會留著",
+    );
     const deletion = screen.getByRole("region", { name: "如何刪除帳號" });
     expect(deletion).toHaveTextContent("已送到 LINE 的摘要不會因此消失");
   });
@@ -146,7 +143,6 @@ describe("the about page", () => {
     expect(deletion).toHaveTextContent("5 分鐘內重新以 Google 登入同一個帳號");
     expect(deletion).toHaveTextContent("無法復原");
     expect(deletion).toHaveTextContent("LINE 連結");
-    expect(deletion).toHaveTextContent("寄信服務商的寄送紀錄");
   });
 
   it("mentions no feature dropped from the MVP", () => {
@@ -159,21 +155,21 @@ describe("the about page", () => {
     expect(container).not.toHaveTextContent("漏水");
   });
 
-  it("describes the digest and pausing all email as working", () => {
+  it("says where the digest goes, what it shows and how to stop it", () => {
     render(<AboutPage />);
 
     const what = screen.getByRole("region", { name: "這是什麼" });
     expect(
       within(what)
-        .getByText(/^每日摘要信：/)
+        .getByText(/^每日摘要：/)
         .closest("li"),
-    ).not.toHaveTextContent("開發中");
+    ).toHaveTextContent("推送到你的 LINE");
 
-    const email = screen.getByRole("region", { name: "怎麼寄信給你" });
-    expect(email).toHaveTextContent("不含備註");
-    expect(within(email).queryByText("開發中")).not.toBeInTheDocument();
-    expect(email).toHaveTextContent("在設定頁「暫停全部 Email」");
-    expect(email).toHaveTextContent("不含內容的帳號識別碼");
+    const delivery = screen.getByRole("region", { name: "怎麼推送給你" });
+    expect(delivery).toHaveTextContent("不含備註");
+    expect(delivery).toHaveTextContent("通知只顯示件數與日期");
+    expect(delivery).toHaveTextContent("取消「列入每日摘要」");
+    expect(delivery).toHaveTextContent("在設定頁打開「暫停每日摘要」");
   });
 
   it("passes axe", async () => {

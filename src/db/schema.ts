@@ -189,7 +189,7 @@ export const maintenanceLogs = pgTable(
 // ---------------------------------------------------------------------------
 
 // One digest per user per day. The UNIQUE key lets the cron job upsert, so a
-// rerun never creates a second email.
+// rerun never creates a second message.
 export const digests = pgTable(
   "digests",
   {
@@ -197,6 +197,9 @@ export const digests = pgTable(
     userId: userId(),
     digestDate: calendarDay("digest_date").notNull(),
     status: digestStatus("status").default("pending").notNull(),
+    // Sent as X-Line-Retry-Key with every push of this digest, so LINE
+    // delivers it once however often it is tried (PRD 7.5).
+    retryKey: uuid("retry_key").defaultRandom().notNull(),
     attempts: integer("attempts").default(0).notNull(),
     providerMessageId: text("provider_message_id"),
     lastError: text("last_error"),
@@ -212,7 +215,7 @@ export const digests = pgTable(
 );
 
 // Which reminder node fired for which due date. The UNIQUE key plus
-// ON CONFLICT DO NOTHING means a node is emailed at most once. No user_id:
+// ON CONFLICT DO NOTHING means a node is pushed at most once. No user_id:
 // both digest_id and item_id already cascade from the user.
 export const digestNodes = pgTable(
   "digest_nodes",

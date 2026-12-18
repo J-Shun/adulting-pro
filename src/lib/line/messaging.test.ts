@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { mockApi } from "@/test/msw/server";
 
-import { isFriend } from "./messaging";
+import { isFriend, pushMessage } from "./messaging";
 
 const api = mockApi();
 const LINE_USER = "U0123456789abcdef0123456789abcdef";
@@ -77,6 +77,80 @@ describe("isFriend", () => {
     await expect(isFriend(LINE_USER, "bad-token")).rejects.toMatchObject({
       endpoint: "profile",
       status: 401,
+    });
+  });
+});
+
+describe("pushMessage", () => {
+  const PUSH_URL = "https://api.line.me/v2/bot/message/push";
+  const RETRY_KEY = "2f9c1a4e-0000-4000-8000-000000000001";
+  const push = () =>
+    pushMessage({
+      to: LINE_USER,
+      message: { type: "text", text: "hi" },
+      retryKey: RETRY_KEY,
+      accessToken: "access-token",
+    });
+
+  it("posts the message to the user with the channel token and the retry key", async () => {
+    let seen: { headers: Headers; body: unknown } | undefined;
+    api.use(
+      http.post(PUSH_URL, async ({ request }) => {
+        seen = { headers: request.headers, body: await request.json() };
+        return HttpResponse.json({
+          sentMessages: [{ id: "461230966842064897" }],
+        });
+      }),
+    );
+
+    await expect(push()).resolves.toBe("461230966842064897");
+    expect(seen!.headers.get("authorization")).toBe("Bearer access-token");
+    expect(seen!.headers.get("x-line-retry-key")).toBe(RETRY_KEY);
+    expect(seen!.body).toEqual({
+      to: LINE_USER,
+      messages: [{ type: "text", text: "hi" }],
+    });
+  });
+
+  it("counts 409 as sent, with the id of the message LINE accepted before", async () => {
+    api.use(
+      http.post(PUSH_URL, () =>
+        HttpResponse.json(
+          {
+            message: "The retry key is already accepted",
+            sentMessages: [{ id: "earlier" }],
+          },
+          { status: 409 },
+        ),
+      ),
+    );
+
+    await expect(push()).resolves.toBe("earlier");
+  });
+
+  it.each(["", "{}", '{"sentMessages":[]}', "not json"])(
+    "is sent without an id when the answer is %j",
+    async (body) => {
+      api.use(http.post(PUSH_URL, () => new HttpResponse(body)));
+
+      await expect(push()).resolves.toBeNull();
+    },
+  );
+
+  it("fails with LINE's message on any other error", async () => {
+    api.use(
+      http.post(PUSH_URL, () =>
+        HttpResponse.json(
+          { message: "You have reached your monthly limit." },
+          { status: 429 },
+        ),
+      ),
+    );
+
+    await expect(push()).rejects.toMatchObject({
+      endpoint: "push",
+      status: 429,
+      detail: "You have reached your monthly limit.",
     });
   });
 });

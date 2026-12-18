@@ -31,7 +31,7 @@ vi.mock("next/link", () => ({
 
 const api = mockApi();
 
-const MESSAGE = "今天的提醒信沒有寄出，請直接在站內查看需處理的項目。";
+const MESSAGE = "今天的 LINE 摘要沒有送出，請直接在站內查看需處理的項目。";
 
 function alertReturns(body: DigestAlertResponse) {
   api.use(http.get("/api/me/digest-alert", () => HttpResponse.json(body)));
@@ -49,7 +49,7 @@ function page() {
 }
 
 describe("DigestFailureBanner", () => {
-  it("tells, in a live region, that today's email was not sent, with a link to what needs attention", async () => {
+  it("tells, in a live region, that today's digest was not sent, with a link to what needs attention", async () => {
     alertReturns({ failedDigestDate: "2026-12-15" });
     renderWithQuery(page());
 

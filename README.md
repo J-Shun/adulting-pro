@@ -20,31 +20,24 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
-## Daily digest email
+## Daily digest
 
-Preview the template with sample data (no database, no sending):
+The digest is pushed to LINE. Send a real one to yourself (it uses one message of the Official Account's monthly quota):
 
-```bash
-pnpm email:dev   # http://localhost:3001
-```
+1. In `.env.local`, set the `LINE_*` variables, `APP_URL=http://localhost:3000` and `CRON_SECRET` ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) sections 2 and 3.7).
+2. `docker compose up -d && pnpm dev`, sign in, link LINE on the settings page, and create a reminder due today.
+3. Run the job: `curl -H "Authorization: Bearer <CRON_SECRET>" http://localhost:3000/api/cron/digest`. The response holds counts only (`sent`, `failed`, `skipped`, `held`).
 
-Send a real digest to yourself:
+A digest is sent at most once per user per day. Each digest has its own `retry_key`, sent as `X-Line-Retry-Key`, which stops LINE from delivering it twice for 24 hours. To try again the same day, delete today's row in `digests` (`pnpm db:studio`; its `digest_nodes` go with it): the job then records a new digest with a new key.
 
-1. Create an API key at [Resend](https://resend.com). Without a verified domain, use `EMAIL_FROM=onboarding@resend.dev`: it only delivers to the email address of your Resend account, so sign in to the app with that Google account.
-2. In `.env.local`, set `RESEND_API_KEY`, `EMAIL_FROM`, `APP_URL=http://localhost:3000` and `CRON_SECRET`.
-3. `docker compose up -d && pnpm dev`, sign in, and create a reminder due today.
-4. Run the job: `curl -H "Authorization: Bearer <CRON_SECRET>" http://localhost:3000/api/cron/digest`. The response holds counts only (`sent`, `failed`, `skipped`, `held`).
-
-A digest is sent at most once per user per day, and the idempotency key `digest:{user_id}:{date}` stops Resend from delivering a second one for 24 hours. Deleting today's row in `digests` (`pnpm db:studio`; its `digest_nodes` go with it) lets the job record and try again, but Resend will not send a second email: it returns the first one, or reports a key conflict, which the job counts as sent. To see a new email, try again the next day.
-
-The retry job (`/api/cron/digest-retry`, 03:00 UTC = 11:00 in Taiwan) sends today's digests that are still pending, with the same key, and marks failed those it still cannot send. Signed-in users then see a notice above every page. To see it locally, set `RESEND_API_KEY` to a key Resend rejects (such as `re_invalid`), restart `pnpm dev`, and run both jobs:
+The retry job (`/api/cron/digest-retry`, 03:00 UTC = 11:00 in Taiwan) sends today's digests that are still pending, with the same key, and marks failed those it still cannot send. Signed-in users then see a notice above every page. To see it locally, set `LINE_MESSAGING_ACCESS_TOKEN` to a wrong value after linking, restart `pnpm dev`, and run both jobs:
 
 ```bash
 curl -H "Authorization: Bearer <CRON_SECRET>" http://localhost:3000/api/cron/digest
 curl -H "Authorization: Bearer <CRON_SECRET>" http://localhost:3000/api/cron/digest-retry
 ```
 
-With no `RESEND_API_KEY` at all, nothing is really tried, so the digest stays pending and no notice shows.
+With no `LINE_MESSAGING_ACCESS_TOKEN` at all, nothing is really tried, so the digest stays pending and no notice shows.
 
 ## Learn More
 
