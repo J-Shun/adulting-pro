@@ -30,7 +30,5 @@ export async function isFriend(
       await errorDetail(response),
     );
   }
-  // Read the body so the connection is released; nothing in it is used.
-  await response.body?.cancel();
   return true;
 }

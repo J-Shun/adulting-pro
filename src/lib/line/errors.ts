@@ -17,14 +17,30 @@ export class LineApiError extends Error {
   }
 }
 
-/** Calls fetch, turning a network failure into a LineApiError. */
+/** How long LINE may take. The user is waiting on a blank page meanwhile. */
+const TIMEOUT_MS = 10_000;
+
+/**
+ * Calls fetch and reads the whole body, turning a network failure or a
+ * timeout into a LineApiError.
+ *
+ * The body is always read here, never cancelled: Next.js wraps fetch and
+ * keeps a copy of a GET response, and cancel() on one copy waits until the
+ * other is cancelled too, which may never happen.
+ */
 export async function lineFetch(
   endpoint: string,
   url: string,
   init: RequestInit,
 ): Promise<Response> {
   try {
-    return await fetch(url, { ...init, cache: "no-store" });
+    const response = await fetch(url, {
+      ...init,
+      cache: "no-store",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    const body = await response.text();
+    return new Response(body || null, { status: response.status });
   } catch {
     throw new LineApiError(endpoint, 0);
   }

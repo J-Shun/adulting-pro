@@ -41,6 +41,29 @@ describe("isFriend", () => {
     await expect(isFriend(LINE_USER, "access-token")).resolves.toBe(false);
   });
 
+  it("answers when the response is a copy whose other half nobody reads, as Next.js makes it", async () => {
+    const [copy] = new Response("{}").body!.tee();
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response(copy));
+
+    await expect(isFriend(LINE_USER, "access-token")).resolves.toBe(true);
+    fetchSpy.mockRestore();
+  });
+
+  it("gives up on a LINE that never answers", async () => {
+    const timeout = vi
+      .spyOn(AbortSignal, "timeout")
+      .mockImplementation(() => AbortSignal.abort());
+
+    await expect(isFriend(LINE_USER, "access-token")).rejects.toMatchObject({
+      endpoint: "profile",
+      status: 0,
+    });
+    expect(timeout).toHaveBeenCalledWith(10_000);
+    timeout.mockRestore();
+  });
+
   it("fails on any other error", async () => {
     api.use(
       http.get(PROFILE_URL, () =>
