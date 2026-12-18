@@ -6,7 +6,7 @@
 
 1. **生活維護提醒**：自訂新增單次／週期項目、原始基準日推算、六種狀態、完成歷史（可復原最近一次完成）、停用／重新啟用與刪除。
 2. **使用模板與台灣生活 Starter Pack**：儀表板的「使用模板」可挑選「模板包」或單一模板。MVP 只有一個模板包「台灣生活 Starter Pack」（首次登入的歡迎視窗也可直接開啟），以 4 題是／否引導，從 16 個台灣生活模板（報稅、保費、護照與信用卡效期、健檢、驗車、房租等）中勾選要建立的提醒；建立後在儀表板「待設定」區逐項補上日期或週期。模板只是方便填寫的預設，其他需求可自行新增提醒。
-3. **Email 每日摘要提醒**：每日台灣時間（`Asia/Taipei`）早上 8～9 點寄至使用者的 Google 帳號信箱，彙整當日觸發提醒（到期前 N 天、到期當天、逾期第 1 天、逾期第 8 天），並附帶接下來 3 天內到期預告。
+3. **LINE 每日摘要提醒**：每日台灣時間（`Asia/Taipei`）早上 8～9 點由官方帳號推送到使用者自己連結的 LINE，彙整當日觸發提醒（到期前 N 天、到期當天、逾期第 1 天、逾期第 8 天），並附帶接下來 3 天內到期預告。
 4. **緊急應變手冊**：具來源、地區、版本與查證日期，免登入可瀏覽。
 
 ## 文件
@@ -19,13 +19,13 @@
 
 ## 技術棧
 
-Next.js（App Router）・TypeScript・PostgreSQL＋Drizzle ORM・Better Auth（Google）・TanStack Query・Tailwind CSS＋shadcn/ui・Resend＋React Email・Vitest／Playwright・Vercel
+Next.js（App Router）・TypeScript・PostgreSQL＋Drizzle ORM・Better Auth（Google）・TanStack Query・Tailwind CSS＋shadcn/ui・LINE Messaging API＋LINE Login・Vitest／Playwright・Vercel
 
 ## 已確認原則
 
 - 目標市場為台灣，繁體中文優先。
 - 個人使用者優先；MVP 不做家庭共享。
-- 僅支援 Google 登入；通知信只寄至 Google 帳號信箱，不提供自訂通知信箱。支援帳號刪除並清理關聯資料。
+- 僅支援 Google 登入；LINE 只用來接收每日摘要，不寄 Email。支援帳號刪除並清理關聯資料。
 - 個人資料（提醒、設定）正式存放在伺服器的資料庫；在使用者的裝置上，只在網頁開著時暫存在瀏覽器記憶體，關掉分頁就消失，不寫入裝置硬碟。
 - Starter Pack 只建立使用者勾選的項目；未補齊日期或週期的項目不會寄送提醒。
 - 報稅、醫療、寵物照護與設備週期資訊必須有依據，不可將通用建議說成絕對規則。

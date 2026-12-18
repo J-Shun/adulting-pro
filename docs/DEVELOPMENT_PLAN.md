@@ -127,7 +127,7 @@ e2e/                   Playwright
    - 每次執行先 upsert `digests`（唯一鍵保證冪等），再 insert `digest_nodes`（`ON CONFLICT DO NOTHING`），只有新插入的節點才進摘要。
    - 只為未暫停每日摘要、已連結 LINE（`line_links` 有資料）且 `is_friend = true` 的使用者建立摘要。
    - 推送前再次檢查 `user.status`、`digest_paused` 與 LINE 連結、好友狀態；已暫停、解除連結或封鎖時標記 `skipped`。
-   - 每份摘要建立時產生 `retry_key`（uuid），每次 `POST /v2/bot/message/push` 都以 `X-Line-Retry-Key` 帶上（LINE 保留 24 小時）。回 409（這把 key 已被接受）時視為已送出，`provider_message_id` 取回應中的訊息 id。
+   - 每份摘要建立時產生 `retry_key`（uuid），每次 `POST /v2/bot/message/push` 都以 `X-Line-Retry-Key` 帶上（LINE 保留 24 小時）。回 409（這把 key 已被接受）時視為已送出，`provider_message_id` 取回應中的訊息 id（回應沒有附上時為 null）。
    - 摘要內容在推送當下組成（`lib/digest/flex.ts` 組成一張 Flex 卡片與 `altText`），不把內容存進 DB。推送前拿掉過時的節點：項目不是 `active`、`next_due_date` ≠ 節點的 `due_date`，或已不列入每日摘要。全部拿掉時標記 `skipped`。同一次排程內的嘗試內容相同；早上逾時但 LINE 已收到、且使用者在補送前改了項目時，補送可能多出一則（PRD §7.5 接受此風險）。
    - 單次執行內每份最多嘗試 3 次（短暫退避，每次請求 10 秒逾時）。只重試短暫錯誤：5xx、逾時、網路錯誤、流量限制的 429。429「You have reached your monthly limit.」不重試，同一次執行不再推送其他摘要。
    - 環境變數：`LINE_MESSAGING_ACCESS_TOKEN`、`APP_URL`（「打開儀表板」按鈕的網址）。任一未設定時不推送，摘要維持 `pending`（補送排程也一樣，不標記 `failed`）。
@@ -135,7 +135,7 @@ e2e/                   Playwright
    - 站內寄送失敗提示：`GET /api/me/digest-alert` 只看**今天**的摘要是否為 `failed`，只回傳日期（不含 `last_error`）。提示放在 `(app)` layout，可關閉（只存在記憶體，重新整理後再出現）；「查看需處理項目」透過記憶體中的篩選請求把儀表板切到「需處理」，不寫進網址。
    - 不使用 LINE 的 SDK：只用到推送、profile、LINE Login 的 token 與 verify 端點，以及 webhook 簽章（`node:crypto` 的 HMAC-SHA256＋`timingSafeEqual`），`lib/line/` 以 `fetch` 實作，型別只寫用到的部分。
 4. **連結 LINE（`lib/line`、`/api/line/*`）**：
-   - `GET /api/line/link`（需登入）：產生 `state`、`nonce`、PKCE `code_verifier`，存在 10 分鐘的 httpOnly cookie，導向 `https://access.line.me/oauth2/v2.1/authorize`（`scope=openid`、`bot_prompt=aggressive`、`code_challenge_method=S256`）。
+   - `GET /api/line/link`（需登入）：產生 `state`、`nonce`、PKCE `code_verifier`，存在 10 分鐘的 httpOnly cookie，導向 `https://access.line.me/oauth2/v2.1/authorize`（`scope=openid`、`bot_prompt=aggressive`、`code_challenge_method=S256`）。不加 `prompt=consent`：解除後重新連結的人會跳過同意與加好友畫面，不是好友時由設定頁的加好友按鈕補上。
    - `GET /api/line/callback`：確認 session 與 `state` → 以 code 換 token → 呼叫 `/oauth2/v2.1/verify` 驗證 ID token（核對 `client_id` 與 `nonce`）取得 `sub` → 以 Messaging API profile 查詢好友狀態（404 即 false）→ 寫入 `line_links`（`line_user_id` 已屬於其他使用者時拒絕；自己原本連結的 LINE 會被取代）→ 丟棄所有 token → 導回 `/settings?line=<結果代碼>`（`linked`、`cancelled`、`expired`、`failed`、`taken`、`unavailable`）。未登入時導向 `/auth`。任何一步失敗都不寫入。對 LINE 的請求 10 秒逾時，並一律讀完回應內容：Next.js 會保留 GET 回應的副本，只取消其中一份會一直等待。
    - `POST /api/line/webhook`：以 Messaging API channel secret 驗證 `X-Line-Signature`（原始 body），不符回 401。只處理 `follow`／`unfollow`：依 `source.userId` 找 `line_links`，事件 `timestamp` 比 `friend_status_at` 新才更新；找不到就忽略。永遠快速回 200。
    - `DELETE /api/me/line`：刪除自己的 `line_links`。設定 API 回傳 `line`（`status` 為 `unlinked`／`linked`／`not_friend`，與台灣時間的 `linkedOn`）和 `addFriendUrl`，不回傳 LINE 識別碼。
