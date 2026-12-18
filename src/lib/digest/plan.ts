@@ -25,7 +25,7 @@ export const PREVIEW_DAYS = 3;
 
 /**
  * The nodes the items hit on `today`, at most one per item (evaluateNode
- * decides). Disabled, completed, needs-setup and email-off items hit none.
+ * decides). Disabled, completed, needs-setup and digest-off items hit none.
  * Only today is checked: a node that fell on an earlier day is never made
  * up.
  */
@@ -41,7 +41,7 @@ export function digestNodesFor(
 }
 
 /**
- * The "due in the next 3 days" preview: active, email-on, fully set-up items
+ * The "due in the next 3 days" preview: active, digest-on, fully set-up items
  * due 1 to 3 days from `today`, leaving out the ones already in today's
  * section (`excludeItemIds`). Soonest first. The preview is never written
  * as a node, so it does not stop the item's own due-day reminder.

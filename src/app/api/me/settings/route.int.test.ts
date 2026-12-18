@@ -42,7 +42,7 @@ async function storedSettings(id: string) {
 }
 
 describe("GET /api/me/settings", () => {
-  it("returns the Google email, email not paused and no digest for a new user", async () => {
+  it("returns the Google email, digest not paused and no digest for a new user", async () => {
     const me = await signInAsNewUser({ name: "王小明" });
 
     expect(await settingsFrom(await get())).toEqual({
@@ -148,7 +148,7 @@ describe("PATCH /api/me/settings", () => {
     expect((await storedSettings(someoneElse.id))?.digestPaused).toBe(false);
   });
 
-  it("resumes email", async () => {
+  it("resumes the digest", async () => {
     const me = await signInAsNewUser({ digestPaused: true });
 
     const settings = await settingsFrom(await patch({ digestPaused: false }));

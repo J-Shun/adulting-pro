@@ -14,7 +14,7 @@ export const accountKeys = {
   settingsChanges: () => [...accountKeys.all, "settings", "change"] as const,
 };
 
-/** Whether today's digest email could not be sent (UI spec 3.4). */
+/** Whether today's digest could not be sent (UI spec 3.4). */
 export const digestAlertQuery = queryOptions({
   queryKey: accountKeys.digestAlert(),
   queryFn: ({ signal }) =>

@@ -4,7 +4,7 @@ import type { digestStatus } from "@/db/schema";
 import type { CalendarDay } from "@/lib/date";
 
 /**
- * GET /api/me/digest-alert: whether today's digest email could not be sent.
+ * GET /api/me/digest-alert: whether today's digest could not be sent.
  * Only the day, never the provider's error.
  */
 export interface DigestAlertResponse {

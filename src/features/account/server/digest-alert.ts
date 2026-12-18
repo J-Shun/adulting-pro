@@ -8,7 +8,7 @@ import type { CalendarDay } from "@/lib/date";
 
 /**
  * Whether the user's digest of `today` was marked failed by the retry job
- * (PRD 7). Only today counts: the notice says "today's email was not
+ * (PRD 7). Only today counts: the notice says "today's digest was not
  * sent", so yesterday's failure is no longer news. Pending, accepted and
  * skipped digests are not failures.
  */
