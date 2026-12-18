@@ -15,6 +15,7 @@ import { apiRequest, bodyOf, errorOf } from "@/test/api/test-requests";
 import { signInAs, signInAsNewUser, signOut } from "@/test/api/test-session";
 import { digestOf, storedDigests } from "@/test/db/test-digests";
 import { itemOf } from "@/test/db/test-reminders";
+import { createLinkedUser } from "@/test/db/test-line-links";
 import { createTestUser } from "@/test/db/test-users";
 import { fakeSender, fakeSleep } from "@/test/digest/fake-sender";
 
@@ -53,7 +54,7 @@ describe("GET /api/me/digest-alert", () => {
   it("US-16-AC3 when the 11:00 retry still fails, the digest is marked failed and the signed-in user is told", async () => {
     const { sender, failFor } = fakeSender();
     const { sleep } = fakeSleep();
-    const me = await createTestUser();
+    const me = await createLinkedUser();
     await itemOf(me, { title: "繳房租", nextDueDate: DAY });
     failFor(me.email);
 

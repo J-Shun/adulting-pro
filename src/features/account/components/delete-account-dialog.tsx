@@ -76,9 +76,14 @@ export function DeleteAccountDialog({ email }: { email: string }) {
           <AlertDialogDescription asChild>
             <div className="flex flex-col gap-2">
               <p>
-                會刪除你的帳號、所有提醒、完成紀錄、每日摘要與寄送紀錄，以及登入資料，而且無法復原。
+                會刪除你的帳號、所有提醒、完成紀錄、每日摘要與寄送紀錄、LINE
+                連結，以及登入資料，而且無法復原。
               </p>
-              <p>寄信服務商的寄送紀錄會依它的保留期限另外過期。</p>
+              <p>
+                已送到 LINE
+                的每日摘要會留在你的聊天紀錄裡，本站無法收回；你也仍是官方帳號的好友，可以自行在
+                LINE 封鎖或刪除。
+              </p>
               <p>
                 按「確認刪除」後，請在 5 分鐘內重新以 Google
                 登入同一個帳號，完成後就會刪除。

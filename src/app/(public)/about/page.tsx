@@ -49,6 +49,16 @@ export default function AboutPage() {
               登入時由 Google
               提供，只用來確認你的身分，登入完成後就丟棄，不保存。它只能讀取上面的基本資料，不能讀取你的信件、聯絡人或行事曆。
             </Fact>
+            <Fact name="LINE 連結">
+              你在設定頁連結 LINE 時，只保存 LINE
+              使用者識別碼、連結時間，以及你是否為官方帳號的好友（依 LINE
+              通知的加入好友或封鎖更新）。不保存 LINE 的暱稱、大頭照或
+              Email。解除連結就刪除這筆資料。
+            </Fact>
+            <Fact name="LINE 連結憑證">
+              連結時由 LINE 提供，只用來確認是哪個 LINE
+              帳號，確認後就丟棄，不保存。
+            </Fact>
             <Fact name="登入紀錄">
               登入時間、IP 位址和瀏覽器資訊。IP 位址和瀏覽器資訊目前沒有用到。
             </Fact>
@@ -100,13 +110,38 @@ export default function AboutPage() {
           </p>
         </Section>
 
+        <Section title="連結 LINE">
+          <p>
+            LINE 只用來接收每日摘要，不能用來登入。在設定頁按「連結 LINE」，在
+            LINE 同意後就完成連結；LINE
+            只提供你的使用者識別碼，不提供暱稱、大頭照或 Email。
+          </p>
+          <p>
+            同意後的畫面會邀請你加入官方帳號為好友。沒有加入或封鎖官方帳號時，就收不到每日摘要。
+          </p>
+          <p>你可以隨時在設定頁解除連結，也可以在 LINE 封鎖官方帳號。</p>
+          <p>
+            <InProgress />
+            每日摘要會改由官方帳號推送到你連結的 LINE。送出的訊息會留在你的 LINE
+            聊天紀錄（含 LINE
+            的聊天備份），本站無法收回或刪除，刪除帳號後也會留著；訊息內容由
+            LINE（LY Corporation）處理。
+          </p>
+        </Section>
+
         <Section title="如何刪除帳號">
           <p>
             在設定頁按「刪除帳號」並確認後，在 5 分鐘內重新以 Google
-            登入同一個帳號，就會刪除你的帳號、所有提醒、完成紀錄、每日摘要與寄送紀錄，以及登入資料，無法復原。超過
-            5 分鐘或沒有完成登入，帳號就不會刪除。
+            登入同一個帳號，就會刪除你的帳號、所有提醒、完成紀錄、每日摘要與寄送紀錄、LINE
+            連結，以及登入資料，無法復原。超過 5
+            分鐘或沒有完成登入，帳號就不會刪除。
           </p>
           <p>寄信服務商的寄送紀錄會依它的保留期限另外過期。</p>
+          <p>
+            已送到 LINE
+            的摘要不會因此消失。刪除帳號也不會讓你退出官方帳號好友，你可以自行在
+            LINE 封鎖或刪除。
+          </p>
         </Section>
       </main>
     </>
@@ -122,6 +157,15 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
       </h2>
       {children}
     </section>
+  );
+}
+
+/** Marks a feature described before it works (PRD 11.1). */
+function InProgress() {
+  return (
+    <span className="mr-2 inline-block rounded-md border px-1.5 text-sm font-medium">
+      開發中
+    </span>
   );
 }
 

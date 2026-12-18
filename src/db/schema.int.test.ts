@@ -2,6 +2,7 @@
 // itself: checked against the migrated test database.
 import { describe, expect, it } from "vitest";
 
+import { lineLinkOf } from "@/test/db/test-line-links";
 import { createTestUser } from "@/test/db/test-users";
 
 import { db } from "./index";
@@ -70,6 +71,27 @@ describe("starter_pack_batches", () => {
 
     await expect(batchOf(first)).rejects.toMatchObject({
       cause: { constraint: "starter_pack_batches_user_id_id_pk" },
+    });
+  });
+});
+
+describe("line_links", () => {
+  it("links a LINE account to one user at most", async () => {
+    const first = await lineLinkOf(await createTestUser());
+
+    await expect(
+      lineLinkOf(await createTestUser(), { lineUserId: first.lineUserId }),
+    ).rejects.toMatchObject({
+      cause: { constraint: "line_links_line_user_id_unique" },
+    });
+  });
+
+  it("keeps one LINE account per user", async () => {
+    const owner = await createTestUser();
+    await lineLinkOf(owner);
+
+    await expect(lineLinkOf(owner)).rejects.toMatchObject({
+      cause: { constraint: "line_links_pkey" },
     });
   });
 });

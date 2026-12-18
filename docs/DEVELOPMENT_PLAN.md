@@ -136,9 +136,9 @@ e2e/                   Playwright
    - 不使用 LINE 的 SDK：只用到推送、profile、LINE Login 的 token 與 verify 端點，以及 webhook 簽章（`node:crypto` 的 HMAC-SHA256＋`timingSafeEqual`），`lib/line/` 以 `fetch` 實作，型別只寫用到的部分。
 4. **連結 LINE（`lib/line`、`/api/line/*`）**：
    - `GET /api/line/link`（需登入）：產生 `state`、`nonce`、PKCE `code_verifier`，存在 10 分鐘的 httpOnly cookie，導向 `https://access.line.me/oauth2/v2.1/authorize`（`scope=openid`、`bot_prompt=aggressive`、`code_challenge_method=S256`）。
-   - `GET /api/line/callback`：確認 session 與 `state` → 以 code 換 token → 呼叫 `/oauth2/v2.1/verify` 驗證 ID token（核對 `client_id` 與 `nonce`）取得 `sub` → 寫入 `line_links`（`line_user_id` 已屬於其他使用者時拒絕）→ 以 Messaging API profile 查詢設定 `is_friend`（404 即 false）→ 丟棄所有 token → 導回 `/settings?line=<結果代碼>`。
+   - `GET /api/line/callback`：確認 session 與 `state` → 以 code 換 token → 呼叫 `/oauth2/v2.1/verify` 驗證 ID token（核對 `client_id` 與 `nonce`）取得 `sub` → 以 Messaging API profile 查詢好友狀態（404 即 false）→ 寫入 `line_links`（`line_user_id` 已屬於其他使用者時拒絕；自己原本連結的 LINE 會被取代）→ 丟棄所有 token → 導回 `/settings?line=<結果代碼>`（`linked`、`cancelled`、`expired`、`failed`、`taken`、`unavailable`）。未登入時導向 `/auth`。任何一步失敗都不寫入。對 LINE 的請求 10 秒逾時，並一律讀完回應內容：Next.js 會保留 GET 回應的副本，只取消其中一份會一直等待。
    - `POST /api/line/webhook`：以 Messaging API channel secret 驗證 `X-Line-Signature`（原始 body），不符回 401。只處理 `follow`／`unfollow`：依 `source.userId` 找 `line_links`，事件 `timestamp` 比 `friend_status_at` 新才更新；找不到就忽略。永遠快速回 200。
-   - `DELETE /api/me/line`：刪除自己的 `line_links`。設定 API 回傳連結狀態（`linked`、`isFriend`、`linkedAt`），不回傳 LINE 識別碼。
+   - `DELETE /api/me/line`：刪除自己的 `line_links`。設定 API 回傳 `line`（`status` 為 `unlinked`／`linked`／`not_friend`，與台灣時間的 `linkedOn`）和 `addFriendUrl`，不回傳 LINE 識別碼。
    - 環境變數：`LINE_LOGIN_CHANNEL_ID`、`LINE_LOGIN_CHANNEL_SECRET`、`LINE_MESSAGING_CHANNEL_SECRET`、`LINE_MESSAGING_ACCESS_TOKEN`、`LINE_OA_BASIC_ID`（加入好友連結）。
 5. **緊急手冊**：`src/content/emergency/*.md` 在 build 時解析成完全靜態的頁面（`ensureStatic`），每個人拿到同一份 HTML。不使用 Service Worker，也不提供離線瀏覽（2026-12-15 移出 MVP，見 PRD §10）。
 6. **帳號刪除**：
@@ -174,8 +174,8 @@ e2e/                   Playwright
   - 對 production build（`next build`＋`next start`，port 3100）執行，Chromium 桌面與手機（Pixel 7）兩種尺寸；CI 只在 PR 時執行。
   - **登入**：App 沒有任何測試用登入方式。Playwright 攔下前往 `accounts.google.com` 的請求，在測試程序內以 Better Auth 的 `testUtils` 外掛建立使用者與 session、寫入 cookie，再導回 App 要求的 `callbackURL`；刪除帳號的重新驗證也走同一路徑。Google callback 本身由整合測試涵蓋。
   - **資料庫**：使用獨立的 `adulting_pro_e2e`（與整合測試的 `adulting_pro_test` 分開），每次執行前重建並 migrate；每個測試是不同的使用者，彼此不共用資料。
-  - **連結 LINE**：LINE 的 API 網址可由環境變數覆寫（只在 E2E 設定，預設為正式網址）。Playwright 攔下前往 `access.line.me` 的授權請求，直接導回 callback；callback 在伺服器端呼叫的 token、verify 與 profile 端點，由測試程序內的假 LINE 伺服器回應。這不是登入方式，App 仍沒有任何測試用登入。
-  - **每日摘要不在 E2E 測試**：測試伺服器的 `LINE_MESSAGING_ACCESS_TOKEN` 與 `CRON_SECRET` 為空，不會推送；冪等、重試與 LINE 回應的處理由整合測試（MSW 攔截 `fetch`）涵蓋。
+  - **連結 LINE**：LINE 的兩個網址可由環境變數覆寫（只在 E2E 設定，預設為正式網址），都指向測試程序內的假 LINE 伺服器，不會連到 LINE。Playwright 看不到轉址後的請求，因此攔的是 `/api/line/link`：請求照常送到 App，只把回應中前往同意畫面的轉址，換成使用者回答後導回 callback 的網址；callback 在伺服器端呼叫的 token、verify 與 profile 端點由假伺服器回應。這不是登入方式，App 仍沒有任何測試用登入。
+  - **每日摘要不在 E2E 測試**：測試伺服器的 `CRON_SECRET` 為空，排程路由拒絕所有請求，不會推送（連結需要的 `LINE_MESSAGING_ACCESS_TOKEN` 是假的值，且只會送到假 LINE）；冪等、重試與 LINE 回應的處理由整合測試（MSW 攔截 `fetch`）涵蓋。
   - 驗收條件已各自對應一個單元、元件或整合測試，E2E 測試名稱不標 `US-xx-ACn`，只在註解列出涵蓋的條件。
 
 ## 7. 作品集展示重點（README 要寫出來）

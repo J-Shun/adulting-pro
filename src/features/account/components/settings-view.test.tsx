@@ -42,6 +42,8 @@ const SETTINGS: SettingsResponse = {
   name: "王小明",
   email: "ming@example.com",
   digestPaused: false,
+  line: { status: "linked", linkedOn: "2026-12-01" },
+  addFriendUrl: "https://line.me/R/ti/p/%40123abcde",
   lastDigest: null,
 };
 
@@ -83,21 +85,18 @@ async function loaded() {
 }
 
 describe("SettingsView", () => {
-  it("shows the skeleton, then the Google email that cannot be changed, the about link and the account", async () => {
+  it("shows the skeleton, then the LINE digest, the about link and the account", async () => {
     renderWithQuery(<SettingsView />);
     expect(screen.getByRole("status")).toHaveTextContent("載入設定中");
 
-    const email = await screen.findByRole("region", { name: "Email 每日摘要" });
-    expect(within(email).getByText("ming@example.com")).toBeInTheDocument();
+    const digest = await screen.findByRole("region", { name: "LINE 每日摘要" });
+    // The digest goes to LINE: no email address is shown or asked for.
     expect(
-      within(email).getByText(
-        "通知信只會寄到你登入用的 Google 信箱，無法更改。",
-      ),
-    ).toBeInTheDocument();
-    // Shown as text, never as a field to edit.
-    expect(within(email).queryByRole("textbox")).not.toBeInTheDocument();
+      within(digest).queryByText("ming@example.com"),
+    ).not.toBeInTheDocument();
+    expect(within(digest).queryByRole("textbox")).not.toBeInTheDocument();
     // Each reminder sets its own lead days: there is no global one here.
-    expect(within(email).queryByRole("combobox")).not.toBeInTheDocument();
+    expect(within(digest).queryByRole("combobox")).not.toBeInTheDocument();
     expect(screen.queryByText(/預設提前天數/)).not.toBeInTheDocument();
 
     const about = screen.getByRole("region", { name: "關於" });
@@ -138,7 +137,7 @@ describe("SettingsView", () => {
 
     expect(toggle).toHaveAttribute("aria-checked", "true");
     expect(toggle).toHaveAccessibleDescription(
-      "暫停中：不會寄出每日摘要，站內狀態照常顯示。",
+      "暫停中：不會推送每日摘要，站內狀態照常顯示。",
     );
     expect(await screen.findByText("已暫停每日摘要")).toBeInTheDocument();
     expect(patches).toEqual([{ digestPaused: true }]);
@@ -184,14 +183,14 @@ describe("SettingsView", () => {
     expect(toggle).toHaveAttribute("aria-checked", "false");
   });
 
-  it("explains when and what the daily digest sends", async () => {
+  it("explains when and what the daily digest sends on LINE", async () => {
     await loaded();
 
-    expect(
-      screen.getByText(/每天早上 8～9\s*點之間，彙整當天需要提醒的項目/),
-    ).toHaveTextContent(
-      "到期前的提前天數當天、到期當天、逾期第 1 天、逾期第 8 天，之後不再寄信",
+    const text = screen.getByText(/每天早上 8～9\s*點之間，在 LINE/);
+    expect(text).toHaveTextContent(
+      "到期前的提前天數當天、到期當天、逾期第 1 天、逾期第 8 天，之後不再推送",
     );
+    expect(text).toHaveTextContent("通知只顯示件數與日期，不顯示項目名稱。");
   });
 });
 
@@ -200,21 +199,21 @@ describe("SettingsView last digest", () => {
     await loaded();
 
     expect(
-      screen.getByText("還沒有寄過摘要信。有需要提醒的項目時才會寄出。"),
+      screen.getByText("還沒有推送過每日摘要。有需要提醒的項目時才會推送。"),
     ).toBeInTheDocument();
   });
 
   it.each<[DigestStatus, string]>([
-    ["pending", "12/14（一）等待寄出"],
+    ["pending", "12/14（一）等待推送"],
     ["accepted", "12/14（一）已送出"],
-    ["failed", "12/14（一）沒有寄出，請直接在站內查看需處理的項目。"],
-    ["skipped", "12/14（一）未寄出：寄出前提醒都已處理，或你暫停了每日摘要。"],
+    ["failed", "12/14（一）沒有送出，請直接在站內查看需處理的項目。"],
+    ["skipped", "12/14（一）未推送：推送前提醒都已處理，或你暫停了每日摘要。"],
   ])("says when the latest digest is %s", async (status, text) => {
     settingsReturn({ lastDigest: { date: "2026-12-14", status } });
     await loaded();
 
-    const email = screen.getByRole("region", { name: "Email 每日摘要" });
-    expect(within(email).getByText(text)).toBeInTheDocument();
+    const digest = screen.getByRole("region", { name: "LINE 每日摘要" });
+    expect(within(digest).getByText(text)).toBeInTheDocument();
   });
 
   it("adds the year to a digest from another year", async () => {

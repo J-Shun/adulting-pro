@@ -40,3 +40,12 @@ export async function countRows(userId: string) {
     sessions: sessions?.n ?? 0,
   };
 }
+
+/** The user's LINE link as stored, or undefined when not linked. */
+export async function findLineLink(userId: string) {
+  const [row] = await db
+    .select()
+    .from(schema.lineLinks)
+    .where(eq(schema.lineLinks.userId, userId));
+  return row;
+}

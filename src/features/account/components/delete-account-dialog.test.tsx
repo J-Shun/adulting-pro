@@ -37,13 +37,15 @@ async function openDialog() {
 }
 
 describe("DeleteAccountDialog", () => {
-  it("says what is deleted, that it cannot be undone, and about the email provider's logs", async () => {
+  it("says what is deleted, including the LINE link, that it cannot be undone, and that LINE keeps sent digests", async () => {
     const dialog = await openDialog();
 
     expect(dialog).toHaveTextContent(
-      /提醒、完成紀錄、每日摘要與寄送紀錄.*無法復原/,
+      /提醒、完成紀錄、每日摘要與寄送紀錄、LINE\s*連結.*無法復原/,
     );
-    expect(dialog).toHaveTextContent("寄信服務商的寄送紀錄會依它的保留期限");
+    expect(dialog).toHaveTextContent(
+      /已送到 LINE 的每日摘要會留在你的聊天紀錄裡，本站無法收回/,
+    );
     expect(dialog).toHaveTextContent("5 分鐘內重新以 Google");
   });
 

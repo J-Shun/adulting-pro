@@ -5,7 +5,7 @@ import { apiRequest, bodyOf, errorOf } from "@/test/api/test-requests";
 import { freezeToday, TODAY } from "@/test/api/test-today";
 import { storedDigests } from "@/test/db/test-digests";
 import { itemOf } from "@/test/db/test-reminders";
-import { createTestUser } from "@/test/db/test-users";
+import { createLinkedUser } from "@/test/db/test-line-links";
 import { fakeSender } from "@/test/digest/fake-sender";
 
 import { GET } from "./route";
@@ -39,7 +39,7 @@ function cronRequest(authorization?: string): Request {
 
 describe("GET /api/cron/digest", () => {
   it("refuses a request without the cron secret and runs nothing", async () => {
-    const owner = await createTestUser();
+    const owner = await createLinkedUser();
     await itemOf(owner, { title: "繳房租", nextDueDate: TODAY });
 
     for (const authorization of [undefined, "Bearer wrong"]) {
@@ -52,7 +52,7 @@ describe("GET /api/cron/digest", () => {
   });
 
   it("runs today's digest with the secret and answers with counts only", async () => {
-    const owner = await createTestUser();
+    const owner = await createLinkedUser();
     await itemOf(owner, { title: "繳房租", nextDueDate: TODAY });
 
     const response = await GET(

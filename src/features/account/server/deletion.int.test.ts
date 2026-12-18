@@ -8,6 +8,7 @@ import {
   account,
   digestNodes,
   digests,
+  lineLinks,
   maintenanceItems,
   maintenanceLogs,
   session,
@@ -17,6 +18,7 @@ import {
 } from "@/db/schema";
 import { ApiError } from "@/lib/api/http";
 import { digestOf } from "@/test/db/test-digests";
+import { lineLinkOf } from "@/test/db/test-line-links";
 import { itemOf } from "@/test/db/test-reminders";
 import { createTestUser, type TestUser } from "@/test/db/test-users";
 
@@ -61,6 +63,10 @@ async function rowsOf(owner: TestUser) {
       .select()
       .from(maintenanceLogs)
       .where(eq(maintenanceLogs.userId, owner.id)),
+    lineLinks: await db
+      .select()
+      .from(lineLinks)
+      .where(eq(lineLinks.userId, owner.id)),
     digests: ownDigests,
     digestNodes:
       itemIds.length + digestIds.length === 0
@@ -104,6 +110,7 @@ async function userWithEverything(): Promise<TestUser> {
     requestHash: "hash",
     createdItemIds: [item.id],
   });
+  await lineLinkOf(owner);
   await db.insert(session).values({
     userId: owner.id,
     token: randomUUID(),

@@ -10,6 +10,7 @@ import { addDays, computeStatus } from "@/lib/date";
 import { fakeSender, fakeSleep } from "@/test/digest/fake-sender";
 import { storedDigests } from "@/test/db/test-digests";
 import { itemOf } from "@/test/db/test-reminders";
+import { createLinkedUser, lineLinkOf } from "@/test/db/test-line-links";
 import { createTestUser } from "@/test/db/test-users";
 
 import { renderDigestEmail } from "./email";
@@ -36,7 +37,7 @@ const retryTimeOf = (day: string) => new Date(`${day}T03:05:00Z`);
 
 describe("recordDigests", () => {
   it("writes one pending digest with the nodes each item hits today", async () => {
-    const owner = await createTestUser();
+    const owner = await createLinkedUser();
     const due = await itemOf(owner, { title: "繳房租", nextDueDate: DAY });
     const lead = await itemOf(owner, {
       title: "換護照",
@@ -68,7 +69,7 @@ describe("recordDigests", () => {
   });
 
   it("writes nothing for a user with no node today, even with items in the 3-day preview", async () => {
-    const owner = await createTestUser();
+    const owner = await createLinkedUser();
     await itemOf(owner, { title: "後天到期", nextDueDate: addDays(DAY, 2) });
 
     await recordDigests(DAY);
@@ -77,7 +78,7 @@ describe("recordDigests", () => {
   });
 
   it("records nothing new when run again the same day", async () => {
-    const owner = await createTestUser();
+    const owner = await createLinkedUser();
     await itemOf(owner, { title: "繳房租", nextDueDate: DAY });
 
     await recordDigests(DAY);
@@ -88,7 +89,7 @@ describe("recordDigests", () => {
   });
 
   it("never adds to a digest that already exists, so its content is fixed", async () => {
-    const owner = await createTestUser();
+    const owner = await createLinkedUser();
     await itemOf(owner, { title: "繳房租", nextDueDate: DAY });
     await recordDigests(DAY);
 
@@ -100,7 +101,7 @@ describe("recordDigests", () => {
   });
 
   it("keeps no digest when every node today was already sent for the same due date", async () => {
-    const owner = await createTestUser();
+    const owner = await createLinkedUser();
     const passport = await itemOf(owner, {
       title: "換護照",
       nextDueDate: addDays(DAY, 14),
@@ -121,8 +122,8 @@ describe("recordDigests", () => {
   });
 
   it("skips users who paused the daily digest or whose account is being deleted", async () => {
-    const paused = await createTestUser({ digestPaused: true });
-    const deleting = await createTestUser({ status: "deleting" });
+    const paused = await createLinkedUser({ digestPaused: true });
+    const deleting = await createLinkedUser({ status: "deleting" });
     await itemOf(paused, { title: "繳房租", nextDueDate: DAY });
     await itemOf(deleting, { title: "繳房租", nextDueDate: DAY });
 
@@ -132,8 +133,21 @@ describe("recordDigests", () => {
     expect(await storedDigests(deleting.id)).toEqual([]);
   });
 
+  it("skips users who have not linked LINE or do not follow the Official Account", async () => {
+    const unlinked = await createTestUser();
+    const blocking = await createTestUser();
+    await lineLinkOf(blocking, { isFriend: false });
+    await itemOf(unlinked, { title: "繳房租", nextDueDate: DAY });
+    await itemOf(blocking, { title: "繳房租", nextDueDate: DAY });
+
+    await recordDigests(DAY);
+
+    expect(await storedDigests(unlinked.id)).toEqual([]);
+    expect(await storedDigests(blocking.id)).toEqual([]);
+  });
+
   it("skips email-off, disabled, completed and needs-setup items", async () => {
-    const owner = await createTestUser();
+    const owner = await createLinkedUser();
     await itemOf(owner, {
       title: "關閉通知",
       nextDueDate: DAY,
@@ -161,7 +175,7 @@ describe("recordDigests", () => {
   });
 
   it("uses each item's own lead days", async () => {
-    const owner = await createTestUser();
+    const owner = await createLinkedUser();
     const item = await itemOf(owner, {
       title: "換護照",
       nextDueDate: addDays(DAY, 14),
@@ -193,7 +207,7 @@ describe("runDigest", () => {
 
   it("sends one digest to the Google account email, with today's items and the 3-day preview", async () => {
     const { sender, sentTo } = fakeSender();
-    const owner = await createTestUser();
+    const owner = await createLinkedUser();
     const rent = await itemOf(owner, { title: "繳房租", nextDueDate: DAY2 });
     const filter = await itemOf(owner, {
       title: "換濾網",
@@ -241,7 +255,7 @@ describe("runDigest", () => {
   it("keeps a digest pending when sending fails, and the next run sends the same digest with the same key", async () => {
     const { sender, sentTo, failFor, recover } = fakeSender();
     const { sleep } = fakeSleep();
-    const owner = await createTestUser();
+    const owner = await createLinkedUser();
     await itemOf(owner, { title: "繳房租", nextDueDate: DAY2 });
 
     failFor(owner.email);
@@ -275,7 +289,7 @@ describe("runDigest", () => {
     it("tries again after a short wait, with the same key, until the provider accepts", async () => {
       const { sender, sentTo, attemptsTo, failFor } = fakeSender();
       const { sleep, waits } = fakeSleep();
-      const owner = await createTestUser();
+      const owner = await createLinkedUser();
       await itemOf(owner, { title: "繳房租", nextDueDate: DAY4 });
       await recordDigests(DAY4);
 
@@ -298,7 +312,7 @@ describe("runDigest", () => {
     it("stops after 3 attempts and leaves the digest pending", async () => {
       const { sender, attemptsTo, failFor } = fakeSender();
       const { sleep } = fakeSleep();
-      const owner = await createTestUser();
+      const owner = await createLinkedUser();
       await itemOf(owner, { title: "繳房租", nextDueDate: DAY4 });
       await recordDigests(DAY4);
 
@@ -316,7 +330,7 @@ describe("runDigest", () => {
     it("does not retry a failure that retrying cannot fix", async () => {
       const { sender, attemptsTo, failFor } = fakeSender();
       const { sleep } = fakeSleep();
-      const owner = await createTestUser();
+      const owner = await createLinkedUser();
       await itemOf(owner, { title: "繳房租", nextDueDate: DAY4 });
       await recordDigests(DAY4);
 
@@ -330,7 +344,7 @@ describe("runDigest", () => {
 
     it("treats an error that is not a provider answer, such as a network failure, as worth retrying", async () => {
       const { sleep } = fakeSleep();
-      const owner = await createTestUser();
+      const owner = await createLinkedUser();
       await itemOf(owner, { title: "繳房租", nextDueDate: DAY4 });
       await recordDigests(DAY4);
       let calls = 0;
@@ -359,10 +373,10 @@ describe("runDigest", () => {
 
   it("US-03-AC3 emails no account that is being deleted, not even a digest recorded before", async () => {
     const { sender, sentTo, failFor, recover } = fakeSender();
-    const alreadyDeleting = await createTestUser({ status: "deleting" });
+    const alreadyDeleting = await createLinkedUser({ status: "deleting" });
     await itemOf(alreadyDeleting, { title: "繳房租", nextDueDate: DAY2 });
     // Recorded, not sent yet, when the deletion starts.
-    const owner = await createTestUser();
+    const owner = await createLinkedUser();
     await itemOf(owner, { title: "繳房租", nextDueDate: DAY2 });
     failFor(owner.email, { retryable: false });
     await runDigest({ now: morningOf(DAY2), sender });
@@ -395,7 +409,7 @@ describe("runDigest", () => {
 
     it("leaves out items completed, rescheduled, disabled or with email turned off since recording", async () => {
       const { sender, sentTo } = fakeSender();
-      const owner = await createTestUser();
+      const owner = await createLinkedUser();
       await itemOf(owner, { title: "還沒處理", nextDueDate: DAY3 });
       const completed = await itemOf(owner, {
         title: "完成了（單次）",
@@ -445,7 +459,7 @@ describe("runDigest", () => {
 
     it("lists an item again when its completion was undone before sending", async () => {
       const { sender, sentTo } = fakeSender();
-      const owner = await createTestUser();
+      const owner = await createLinkedUser();
       const rent = await itemOf(owner, {
         title: "繳房租",
         kind: "recurring",
@@ -466,7 +480,7 @@ describe("runDigest", () => {
 
     it("sends nothing and marks the digest skipped when every item was dealt with, keeping its nodes", async () => {
       const { sender, sentTo } = fakeSender();
-      const owner = await createTestUser();
+      const owner = await createLinkedUser();
       const rent = await itemOf(owner, { title: "繳房租", nextDueDate: DAY3 });
       await itemOf(owner, { title: "後天到期", nextDueDate: addDays(DAY3, 2) });
       await recordDigests(DAY3);
@@ -490,7 +504,7 @@ describe("runDigest", () => {
 
     it("marks the digest skipped when the user paused the daily digest after it was recorded", async () => {
       const { sender, sentTo } = fakeSender();
-      const owner = await createTestUser();
+      const owner = await createLinkedUser();
       await itemOf(owner, { title: "繳房租", nextDueDate: DAY3 });
       await recordDigests(DAY3);
 
@@ -509,7 +523,7 @@ describe("runDigest", () => {
   describe("US-15 daily digest", () => {
     it("US-15-AC2 sends nothing on a day when no item hits a node", async () => {
       const { sender, sentTo } = fakeSender();
-      const owner = await createTestUser();
+      const owner = await createLinkedUser();
       await itemOf(owner, { title: "後天到期", nextDueDate: addDays(DAY2, 2) });
       await itemOf(owner, { title: "下個月", nextDueDate: addDays(DAY2, 30) });
 
@@ -521,7 +535,7 @@ describe("runDigest", () => {
 
     it("US-15-AC4 an item due today but created after the morning run is not sent today, and is listed as overdue day 1 tomorrow", async () => {
       const { sender, sentTo } = fakeSender();
-      const owner = await createTestUser();
+      const owner = await createLinkedUser();
       await itemOf(owner, { title: "繳房租", nextDueDate: DAY2 });
       await runDigest({ now: morningOf(DAY2), sender });
 
@@ -557,7 +571,7 @@ describe("runDigest", () => {
 
     it("US-15-AC6 the email contains no reminder notes", async () => {
       const { sender, sentTo } = fakeSender();
-      const owner = await createTestUser();
+      const owner = await createLinkedUser();
       await itemOf(owner, {
         title: "繳房租",
         nextDueDate: DAY2,
@@ -588,7 +602,7 @@ describe("runDigest", () => {
   describe("US-16 no duplicates", () => {
     it("US-16-AC1 running twice the same day sends one email", async () => {
       const { sender, sentTo, attemptsTo } = fakeSender();
-      const owner = await createTestUser();
+      const owner = await createLinkedUser();
       await itemOf(owner, { title: "繳房租", nextDueDate: DAY2 });
 
       await runDigest({ now: morningOf(DAY2), sender });
@@ -602,7 +616,7 @@ describe("runDigest", () => {
 
     it("US-16-AC2 the same node of the same item is never in two emails", async () => {
       const { sender, sentTo } = fakeSender();
-      const owner = await createTestUser();
+      const owner = await createLinkedUser();
       const passport = await itemOf(owner, {
         title: "換護照",
         nextDueDate: addDays(DAY2, 14),
@@ -630,7 +644,7 @@ describe("runDigest", () => {
   describe("US-17 control email", () => {
     it("US-17-AC1 sends nothing to a user who paused the daily digest", async () => {
       const { sender, sentTo } = fakeSender();
-      const owner = await createTestUser({ digestPaused: true });
+      const owner = await createLinkedUser({ digestPaused: true });
       await itemOf(owner, { title: "繳房租", nextDueDate: DAY2 });
 
       await runDigest({ now: morningOf(DAY2), sender });
@@ -640,7 +654,7 @@ describe("runDigest", () => {
 
     it("US-17-AC2 an email-off item is in neither today's section nor the preview, and its status still shows", async () => {
       const { sender, sentTo } = fakeSender();
-      const owner = await createTestUser();
+      const owner = await createLinkedUser();
       await itemOf(owner, { title: "繳房租", nextDueDate: DAY2 });
       const quietToday = await itemOf(owner, {
         title: "不寄信：今天",
@@ -674,7 +688,7 @@ describe("runDigestRetry", () => {
     const day = "2028-01-03";
     const { sender, sentTo, failFor, recover } = fakeSender();
     const { sleep } = fakeSleep();
-    const owner = await createTestUser();
+    const owner = await createLinkedUser();
     await itemOf(owner, { title: "繳房租", nextDueDate: day });
     failFor(owner.email);
     await runDigest({ now: morningOf(day), sender, sleep });
@@ -702,7 +716,7 @@ describe("runDigestRetry", () => {
     const day = "2028-01-04";
     const { sender, attemptsTo, failFor } = fakeSender();
     const { sleep } = fakeSleep();
-    const owner = await createTestUser();
+    const owner = await createLinkedUser();
     await itemOf(owner, { title: "繳房租", nextDueDate: day });
     failFor(owner.email);
     await runDigest({ now: morningOf(day), sender, sleep });
@@ -737,7 +751,7 @@ describe("runDigestRetry", () => {
     const day = "2028-01-05";
     const { sender, attemptsTo, failFor } = fakeSender();
     const { sleep } = fakeSleep();
-    const owner = await createTestUser();
+    const owner = await createLinkedUser();
     await itemOf(owner, { title: "繳房租", nextDueDate: day });
     await recordDigests(day);
     failFor(owner.email, { retryable: false });
@@ -752,7 +766,7 @@ describe("runDigestRetry", () => {
   it("keeps the digest pending when no email sender is configured", async () => {
     const day = "2028-01-06";
     const { sleep } = fakeSleep();
-    const owner = await createTestUser();
+    const owner = await createLinkedUser();
     await itemOf(owner, { title: "繳房租", nextDueDate: day });
     await recordDigests(day);
 
@@ -769,7 +783,7 @@ describe("runDigestRetry", () => {
   it("records nothing: an item created after the morning run is not sent by the retry", async () => {
     const day = "2028-01-07";
     const { sender, sentTo } = fakeSender();
-    const owner = await createTestUser();
+    const owner = await createLinkedUser();
     await runDigest({ now: morningOf(day), sender });
     await itemOf(owner, { title: "繳房租", nextDueDate: day });
 
@@ -782,7 +796,7 @@ describe("runDigestRetry", () => {
   it("does not send again a digest the morning run already sent", async () => {
     const day = "2028-01-10";
     const { sender, attemptsTo } = fakeSender();
-    const owner = await createTestUser();
+    const owner = await createLinkedUser();
     await itemOf(owner, { title: "繳房租", nextDueDate: day });
     await runDigest({ now: morningOf(day), sender });
 
@@ -797,7 +811,7 @@ describe("runDigestRetry", () => {
     const day = "2028-01-11";
     const { sender, attemptsTo, failFor, recover } = fakeSender();
     const { sleep } = fakeSleep();
-    const owner = await createTestUser();
+    const owner = await createLinkedUser();
     const rent = await itemOf(owner, { title: "繳房租", nextDueDate: day });
     failFor(owner.email);
     await runDigest({ now: morningOf(day), sender, sleep });
@@ -823,7 +837,7 @@ describe("runDigestRetry", () => {
     const day = "2028-01-12";
     const { sender, sentTo } = fakeSender();
     const { sleep } = fakeSleep();
-    const owner = await createTestUser();
+    const owner = await createLinkedUser();
     await itemOf(owner, { title: "繳房租", nextDueDate: day });
     await recordDigests(day);
 
@@ -842,7 +856,7 @@ describe("runDigestRetry", () => {
   it("never marks failed a digest that an overlapping run accepted meanwhile", async () => {
     const day = "2028-01-13";
     const { sleep } = fakeSleep();
-    const owner = await createTestUser();
+    const owner = await createLinkedUser();
     await itemOf(owner, { title: "繳房租", nextDueDate: day });
     await recordDigests(day);
 

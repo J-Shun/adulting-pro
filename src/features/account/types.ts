@@ -20,12 +20,24 @@ export interface LastDigest {
   status: DigestStatus;
 }
 
+/**
+ * The LINE link as the settings page shows it (UI spec 4.6). Never the LINE
+ * user id. "not_friend": linked, but the Official Account was never added
+ * or is blocked, so no digest is sent.
+ */
+export type LineLinkStatus =
+  | { status: "unlinked" }
+  | { status: "linked" | "not_friend"; linkedOn: CalendarDay };
+
 /** GET and PATCH /api/me/settings: the account and notification settings. */
 export interface SettingsResponse {
-  /** The Google account's name and email; digests go only to this email. */
+  /** The Google account's name and email. */
   name: string;
   email: string;
   digestPaused: boolean;
+  line: LineLinkStatus;
+  /** The Official Account's add-friend link, or null if not configured. */
+  addFriendUrl: string | null;
   /** The latest digest by day, or null when none was ever recorded. */
   lastDigest: LastDigest | null;
 }

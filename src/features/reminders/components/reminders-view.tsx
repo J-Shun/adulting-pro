@@ -1,12 +1,16 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { LayoutTemplateIcon, PlusIcon } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 import { useToast } from "@/components/toaster";
 import { Button } from "@/components/ui/button";
-import { markWelcomeSeen } from "@/features/account/api";
+import { markWelcomeSeen, settingsQuery } from "@/features/account/api";
+import {
+  LineLinkHint,
+  lineDigestNote,
+} from "@/features/line/components/line-link-hint";
 import {
   TemplatesDialog,
   type TemplatesEntry,
@@ -44,6 +48,7 @@ export function RemindersView({
   showWelcome?: boolean;
 }) {
   const { data: items, error, isFetching, refetch } = useQuery(remindersQuery);
+  const queryClient = useQueryClient();
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
   const [drawer, setDrawer] = useState<{
     open: boolean;
@@ -206,17 +211,26 @@ export function RemindersView({
     // Ready to start setting up from the keyboard; the toast is read out.
     afterTemplatesRef.current = needed > 0 ? "setup" : "opener";
     closeTemplates();
+    // Already loaded by the LINE hint on this page.
+    const description = lineDigestNote(
+      queryClient.getQueryData(settingsQuery.queryKey),
+    );
     toast(
       needed > 0
         ? {
             type: "success",
             title: `已建立 ${created.length} 項，其中 ${needed} 項還需要設定`,
+            description,
             action: {
               label: "逐項設定",
               onClick: () => startWalkthrough(setupButtonRef.current),
             },
           }
-        : { type: "success", title: `已建立 ${created.length} 項，都已設定好` },
+        : {
+            type: "success",
+            title: `已建立 ${created.length} 項，都已設定好`,
+            description,
+          },
     );
   }
 
@@ -295,6 +309,7 @@ export function RemindersView({
           使用模板
         </Button>
       </div>
+      <LineLinkHint items={items} />
       {/* A failed refresh keeps the list that is already on screen. */}
       {error !== null && (
         <LoadError
