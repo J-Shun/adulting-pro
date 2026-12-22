@@ -98,7 +98,9 @@ export default function AboutPage() {
     <>
       <SiteHeader />
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-10 px-4 py-8 leading-relaxed md:px-6 md:py-12">
-        <h1 className="text-4xl">產品用途與資料使用原則</h1>
+        <h1 className="text-3xl text-balance md:text-4xl">
+          產品用途與資料使用原則
+        </h1>
 
         <Section title="先看重點">
           <ul className="grid gap-3 sm:grid-cols-2">
