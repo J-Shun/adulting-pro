@@ -54,6 +54,12 @@ export const auth = betterAuth({
     },
   },
 
+  // Where a Google sign-in that did not finish ends: cancelled at Google, or
+  // come back too late. Better Auth adds ?error=<code>, and the page then says
+  // so (US-01-AC8). Without this, production sends people to the home page
+  // with no word about it. Account deletion passes an address of its own.
+  onAPIError: { errorURL: "/auth" },
+
   // Google's tokens are never stored: see ./auth-tokens.ts. Every write to
   // the account table, on sign-up and on each sign-in, passes through here.
   databaseHooks: {

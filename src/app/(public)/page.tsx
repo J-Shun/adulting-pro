@@ -1,7 +1,7 @@
 import { BellIcon, ListChecksIcon, MessageCircleIcon } from "lucide-react";
 import { useId } from "react";
 
-import { VisitorSiteHeader } from "@/components/app-shell/site-header";
+import { HomeSiteHeader } from "@/components/app-shell/site-header";
 import { DataUseSummary } from "@/features/auth/data-use-summary";
 import { GoogleSignInButton } from "@/features/auth/google-sign-in-button";
 
@@ -55,7 +55,7 @@ export default function Home() {
 
   return (
     <>
-      <VisitorSiteHeader />
+      <HomeSiteHeader />
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-14 px-6 py-12 md:py-16">
         <section className="grid items-center gap-10 md:grid-cols-[minmax(0,1fr)_15rem]">
           <div className="flex flex-col gap-6">

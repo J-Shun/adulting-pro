@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { delay, http, HttpResponse } from "msw";
+import { http, HttpResponse } from "msw";
 import type { ComponentProps } from "react";
 import {
   afterAll,
@@ -156,9 +156,12 @@ describe("SettingsView", () => {
   });
 
   it("shows the change at once and disables the switch until it is saved", async () => {
+    // Saved only when the test says so: a fixed delay can run out first on a
+    // busy machine.
+    const saved = Promise.withResolvers<void>();
     api.use(
       http.patch("/api/me/settings", async () => {
-        await delay(50);
+        await saved.promise;
         return HttpResponse.json({ ...SETTINGS, digestPaused: true });
       }),
     );
@@ -168,6 +171,7 @@ describe("SettingsView", () => {
 
     expect(toggle).toHaveAttribute("aria-checked", "true");
     expect(toggle).toBeDisabled();
+    saved.resolve();
     expect(await screen.findByText("已暫停每日摘要")).toBeInTheDocument();
     expect(toggle).toBeEnabled();
   });

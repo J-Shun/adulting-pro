@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { WELCOME_SUMMARY } from "@/features/account/welcome";
 import { expectNoSeriousA11yIssues } from "@/test/axe";
+import { digestFlexMessage } from "@/lib/digest/flex";
 import { config } from "@/proxy";
 
 import AboutPage from "./page";
@@ -25,6 +26,7 @@ describe("the about page", () => {
     expect(
       screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent),
     ).toEqual([
+      "先看重點",
       "這是什麼",
       "這不是什麼",
       "我們保存哪些資料",
@@ -53,6 +55,24 @@ describe("the about page", () => {
       "是否為官方帳號的好友",
     ]) {
       expect(stored).toHaveTextContent(data);
+    }
+  });
+
+  it("says for each kind of data what it is for and when it is deleted", () => {
+    render(<AboutPage />);
+
+    const table = screen.getByRole("table", { name: "保存的資料" });
+    const [header, ...rows] = within(table).getAllByRole("row");
+    expect(
+      within(header!)
+        .getAllByRole("columnheader")
+        .map((cell) => cell.textContent),
+    ).toEqual(["資料", "保存什麼", "用來做什麼", "何時刪除"]);
+    expect(rows).toHaveLength(8);
+    for (const row of rows) {
+      const cells = within(row).getAllByRole("cell");
+      expect(cells).toHaveLength(3);
+      expect(cells[2]).toHaveTextContent("刪除");
     }
   });
 
@@ -88,8 +108,10 @@ describe("the about page", () => {
     const stored = screen.getByRole("region", { name: "我們保存哪些資料" });
     expect(stored).toHaveTextContent("摘要紀錄");
     expect(stored).toHaveTextContent(
-      "每則摘要的日期、推送狀態、嘗試次數、LINE 的訊息識別碼、避免重複推送的隨機代碼和錯誤訊息",
+      "嘗試次數、LINE 的訊息識別碼、避免重複推送的隨機代碼、錯誤訊息",
     );
+    const row = within(stored).getByRole("row", { name: /^摘要紀錄/ });
+    expect(row).toHaveTextContent("每則摘要的日期、推送狀態");
     expect(stored).toHaveTextContent("狀態記為「未推送」");
     expect(stored).toHaveTextContent("記為「沒有送出」");
   });
@@ -114,9 +136,10 @@ describe("the about page", () => {
     render(<AboutPage />);
 
     const stored = screen.getByRole("region", { name: "我們保存哪些資料" });
-    const link = within(stored).getByText("LINE 連結").closest("div");
-    expect(link).toHaveTextContent("不保存 LINE 的暱稱、大頭照或 Email");
-    expect(link).toHaveTextContent("解除連結就刪除這筆資料");
+    expect(stored).toHaveTextContent("不保存 LINE 的暱稱、大頭照或 Email");
+    expect(
+      within(stored).getByRole("row", { name: /^LINE 連結/ }),
+    ).toHaveTextContent("解除連結或刪除帳號時");
     const tokens = within(stored).getByText("LINE 連結憑證").closest("div");
     expect(tokens).toHaveTextContent("確認後就丟棄，不保存");
 
@@ -134,6 +157,69 @@ describe("the about page", () => {
     );
     const deletion = screen.getByRole("region", { name: "如何刪除帳號" });
     expect(deletion).toHaveTextContent("已送到 LINE 的摘要不會因此消失");
+  });
+
+  it("US-21-AC6 shows what cannot be undone without opening any details", () => {
+    const { container } = render(<AboutPage />);
+
+    const details = container.querySelectorAll("details");
+    expect(details.length).toBeGreaterThan(0);
+    for (const element of details) {
+      expect(element).not.toHaveAttribute("open");
+      element.remove();
+    }
+    expect(container).toHaveTextContent(
+      "本站無法收回或刪除，刪除帳號後也會留著",
+    );
+    expect(container).toHaveTextContent("刪除後無法復原");
+  });
+
+  it("draws the LINE message as the real one looks", () => {
+    render(<AboutPage />);
+
+    const message = digestFlexMessage(
+      {
+        to: "U0",
+        digestDate: "2026-12-15",
+        today: [
+          {
+            itemId: "1",
+            title: "房租繳納",
+            dueDate: "2026-12-15",
+            status: { status: "due_soon", daysLeft: 0 },
+            node: "due",
+          },
+          {
+            itemId: "2",
+            title: "洗牙",
+            dueDate: "2026-12-29",
+            status: { status: "due_soon", daysLeft: 14 },
+            node: "lead",
+          },
+        ],
+        upcoming: [
+          {
+            itemId: "3",
+            title: "冷氣濾網清潔",
+            dueDate: "2026-12-17",
+            status: { status: "normal", daysLeft: 2 },
+          },
+        ],
+      },
+      "https://example.test",
+    );
+    expect(screen.getByTestId("notification").textContent).toBe(
+      message.altText,
+    );
+    // Every text of the real card, in order.
+    const texts: string[] = [];
+    JSON.stringify(message.contents, (key, value: unknown) => {
+      if ((key === "text" || key === "label") && typeof value === "string") {
+        texts.push(value);
+      }
+      return value;
+    });
+    expect(screen.getByTestId("card").textContent).toBe(texts.join(""));
   });
 
   it("describes account deletion as it works", () => {
@@ -158,11 +244,9 @@ describe("the about page", () => {
     render(<AboutPage />);
 
     const what = screen.getByRole("region", { name: "這是什麼" });
-    expect(
-      within(what)
-        .getByText(/^每日摘要：/)
-        .closest("li"),
-    ).toHaveTextContent("推送到你的 LINE");
+    expect(within(what).getByText("每日摘要").closest("li")).toHaveTextContent(
+      "推送到你的 LINE",
+    );
 
     const delivery = screen.getByRole("region", { name: "怎麼推送給你" });
     expect(delivery).toHaveTextContent("不含備註");
