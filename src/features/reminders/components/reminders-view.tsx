@@ -395,10 +395,10 @@ export function RemindersView({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2
                   id={`${id}-${group.status}`}
-                  className="flex items-baseline gap-2 text-lg font-semibold"
+                  className="flex items-baseline gap-2 text-xl"
                 >
                   {STATUS_FILTER_LABELS[group.status]}{" "}
-                  <span className="text-sm font-normal text-muted-foreground">
+                  <span className="font-sans text-sm font-normal text-muted-foreground">
                     {group.items.length} 項
                   </span>
                 </h2>
