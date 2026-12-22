@@ -1,18 +1,11 @@
-import {
-  BellIcon,
-  LifeBuoyIcon,
-  ListChecksIcon,
-  MessageCircleIcon,
-} from "lucide-react";
-import Link from "next/link";
+import { BellIcon, ListChecksIcon, MessageCircleIcon } from "lucide-react";
 import { useId } from "react";
 
 import { VisitorSiteHeader } from "@/components/app-shell/site-header";
-import { Button } from "@/components/ui/button";
 import { DataUseSummary } from "@/features/auth/data-use-summary";
 import { GoogleSignInButton } from "@/features/auth/google-sign-in-button";
 
-// Say only what works today: no offline reading, no Vault, no email.
+// Say only what works today: no handbooks, no Vault, no email.
 const FEATURES = [
   {
     title: "提醒",
@@ -28,11 +21,6 @@ const FEATURES = [
     title: "LINE 每日摘要",
     icon: MessageCircleIcon,
     text: "連結 LINE 官方帳號後，有事要處理的那天早上 8 點到 9 點之間收到一則摘要；沒事就不打擾。",
-  },
-  {
-    title: "緊急手冊",
-    icon: LifeBuoyIcon,
-    text: "發生交通事故、證件遺失時，照官方順序一步步處理，附來源與查證日期，不用登入也能看。",
   },
 ] as const;
 
@@ -75,12 +63,8 @@ export default function Home() {
             <p className="text-lg leading-relaxed">
               報稅、換證件、繳保費、保養設備：重要但不常碰到的事，交給這裡記住。完成一次，下一次自動排好。
             </p>
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+            <div className="flex flex-col sm:items-start">
               <GoogleSignInButton />
-              {/* No sign-in needed in an emergency (UI spec 2.1). */}
-              <Button asChild size="lg" variant="outline">
-                <Link href="/emergency">直接查看緊急手冊</Link>
-              </Button>
             </div>
             <DataUseSummary />
           </div>
@@ -94,9 +78,9 @@ export default function Home() {
           <h2 id={featuresHeading} className="text-2xl">
             可以幫你做什麼
           </h2>
-          <ul className="grid gap-x-8 gap-y-6 sm:grid-cols-2">
+          <ul className="grid gap-x-8 gap-y-6 sm:grid-cols-3">
             {FEATURES.map(({ title, text, icon: Icon }) => (
-              <li key={title} className="flex gap-3">
+              <li key={title} className="flex gap-3 sm:flex-col">
                 <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground">
                   <Icon aria-hidden className="size-5" />
                 </span>

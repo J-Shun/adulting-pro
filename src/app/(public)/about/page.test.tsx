@@ -148,11 +148,10 @@ describe("the about page", () => {
   it("mentions no feature dropped from the MVP", () => {
     const { container } = render(<AboutPage />);
 
-    // Life Vault, offline handbooks and the rental leak/outage handbook were
-    // dropped or held back; the page only describes what exists (PRD 11.1).
+    // The page only describes what exists (PRD 11.1).
     expect(container).not.toHaveTextContent("Life Vault");
     expect(container).not.toHaveTextContent("離線");
-    expect(container).not.toHaveTextContent("漏水");
+    expect(container).not.toHaveTextContent("手冊");
   });
 
   it("says where the digest goes, what it shows and how to stop it", () => {
