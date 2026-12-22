@@ -120,6 +120,41 @@ function expectNoTokens(row: typeof account.$inferSelect) {
   });
 }
 
+describe("a Google sign-in that did not finish", () => {
+  it("comes back to the sign-in page when cancelled at Google", async () => {
+    const start = await auth.handler(
+      new Request(`${BASE}/api/auth/sign-in/social`, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: BASE },
+        body: JSON.stringify({ provider: "google", callbackURL: "/dashboard" }),
+      }),
+    );
+    const { url } = (await start.json()) as { url: string };
+    const state = new URL(url).searchParams.get("state");
+
+    const callback = await auth.handler(
+      new Request(
+        `${BASE}/api/auth/callback/google?error=access_denied&state=${state}`,
+        { headers: { cookie: cookieHeader(start) } },
+      ),
+    );
+
+    expect(callback.status).toBe(302);
+    expect(callback.headers.get("location")).toBe("/auth?error=access_denied");
+  });
+
+  it("comes back to the sign-in page when the attempt is unknown or too old", async () => {
+    const callback = await auth.handler(
+      new Request(
+        `${BASE}/api/auth/callback/google?code=test-code&state=unknown`,
+      ),
+    );
+
+    expect(callback.status).toBe(302);
+    expect(callback.headers.get("location")).toMatch(/^\/auth\?error=/);
+  });
+});
+
 describe("Google sign-in stores no Google tokens", () => {
   it("creates a new user and account without them", async () => {
     const profile = newProfile();

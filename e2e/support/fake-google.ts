@@ -8,9 +8,9 @@
 // callbackURL the app asked for. Nothing here is reachable from a deployed
 // site, because the code only exists in this test process.
 //
-// Not covered: Google's callback (/api/auth/callback/google) and the account
-// hooks that run there. The integration tests cover those.
-import type { BrowserContext, Page } from "@playwright/test";
+// Not covered: a successful Google callback (/api/auth/callback/google) and
+// the account hooks that run there. The integration tests cover those.
+import type { BrowserContext, Page, Route } from "@playwright/test";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { testUtils } from "better-auth/plugins";
@@ -71,6 +71,28 @@ export async function fakeGoogle(
   });
 
   return requests;
+}
+
+/**
+ * From now on the user presses "Cancel" at Google: the browser goes to the
+ * app's real callback with error=access_denied, as Google sends it. Returns
+ * a function that puts the normal fake back.
+ */
+export async function cancelAtGoogle(page: Page): Promise<() => Promise<void>> {
+  const pattern = "https://accounts.google.com/**";
+  const cancel = async (route: Route) => {
+    const asked = new URL(route.request().url()).searchParams;
+    const callback = new URL(asked.get("redirect_uri") ?? "");
+    callback.searchParams.set("error", "access_denied");
+    callback.searchParams.set("state", asked.get("state") ?? "");
+    await route.fulfill({
+      status: 302,
+      headers: { location: callback.href },
+    });
+  };
+  // Playwright asks the route added last first.
+  await page.route(pattern, cancel);
+  return () => page.unroute(pattern, cancel);
 }
 
 /** A new session for `account`, creating the user on the first sign-in. */
