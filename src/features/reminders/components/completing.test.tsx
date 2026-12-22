@@ -82,11 +82,11 @@ describe("completing today", () => {
     expect(title("繳房租").closest("li")).toHaveTextContent("5/7（四）");
 
     await userEvent.click(screen.getByRole("button", { name: "復原" }));
+    // The date on the sticker, how late it is on the badge.
     await waitFor(() =>
-      expect(title("繳房租").closest("li")).toHaveTextContent(
-        "4/7（二）・逾期 3 天",
-      ),
+      expect(title("繳房租").closest("li")).toHaveTextContent("4/7（二）"),
     );
+    expect(title("繳房租").closest("li")).toHaveTextContent("逾期 3 天");
     await waitFor(() => expect(server.items).toEqual([rent]));
 
     // Not pressed, the offer ends after 5 seconds.

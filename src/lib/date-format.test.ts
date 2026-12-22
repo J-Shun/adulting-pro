@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { formatDueDate, formatFullDate, formatShortDate } from "./date-format";
+import {
+  distanceText,
+  formatFullDate,
+  formatShortDate,
+  shortDateParts,
+} from "./date-format";
 
 const TODAY = "2026-04-28";
 
@@ -23,16 +28,31 @@ describe("formatShortDate", () => {
   });
 });
 
-describe("formatDueDate", () => {
+describe("shortDateParts", () => {
+  it("leaves out the current year", () => {
+    expect(shortDateParts("2026-12-19", TODAY)).toEqual({
+      year: null,
+      monthDay: "12/19",
+      weekday: "（六）",
+    });
+  });
+
   it.each([
-    [{ status: "due_soon", daysLeft: 3 }, "5/1（五）・還有 3 天"],
-    [{ status: "normal", daysLeft: 143 }, "5/1（五）・還有 143 天"],
-    [{ status: "due_soon", daysLeft: 0 }, "5/1（五）・今天到期"],
-    [{ status: "overdue", daysOverdue: 2 }, "5/1（五）・逾期 2 天"],
-    [{ status: "disabled" }, "5/1（五）"],
-    [{ status: "completed" }, "5/1（五）"],
-    [{ status: "needs_setup" }, "5/1（五）"],
+    ["2027-02-08", { year: 2027, monthDay: "2/8", weekday: "（一）" }],
+    ["2025-12-31", { year: 2025, monthDay: "12/31", weekday: "（三）" }],
+    ["2028-02-29", { year: 2028, monthDay: "2/29", weekday: "（二）" }],
+  ])("keeps the year of %s", (date, parts) => {
+    expect(shortDateParts(date, TODAY)).toEqual(parts);
+  });
+});
+
+describe("distanceText", () => {
+  it.each([
+    [{ status: "normal", daysLeft: 48 }, "還有 48 天"],
+    [{ status: "due_soon", daysLeft: 0 }, "今天到期"],
+    [{ status: "overdue", daysOverdue: 3 }, "逾期 3 天"],
+    [{ status: "needs_setup" }, null],
   ] as const)("writes %o as %s", (status, text) => {
-    expect(formatDueDate("2026-05-01", status, TODAY)).toBe(text);
+    expect(distanceText(status)).toBe(text);
   });
 });
