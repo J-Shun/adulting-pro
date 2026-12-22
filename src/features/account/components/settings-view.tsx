@@ -38,7 +38,7 @@ export function SettingsView({
     return (
       <div
         role="alert"
-        className="flex flex-col items-start gap-3 rounded-xl border p-4"
+        className="flex flex-col items-start gap-3 rounded-xl border bg-card p-4"
       >
         <p className="flex items-start gap-2">
           <CircleAlertIcon aria-hidden className="mt-0.5 size-4 shrink-0" />
@@ -221,9 +221,9 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section
       aria-labelledby={id}
-      className="flex flex-col gap-4 rounded-xl border p-4 md:p-6"
+      className="flex flex-col gap-4 rounded-xl border bg-card p-4 md:p-6"
     >
-      <h2 id={id} className="text-lg font-semibold">
+      <h2 id={id} className="text-xl">
         {title}
       </h2>
       {children}

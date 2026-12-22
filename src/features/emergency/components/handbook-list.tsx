@@ -28,7 +28,7 @@ function HandbookCard({ handbook }: { handbook: Handbook }) {
       aria-labelledby={id}
       className="relative flex flex-col gap-3 rounded-xl border bg-card p-4 focus-within:ring-3 focus-within:ring-ring hover:bg-muted/50 md:p-5"
     >
-      <h2 id={id} className="text-xl font-semibold">
+      <h2 id={id} className="text-2xl">
         {/* The ::after stretches the link over the whole card. */}
         <Link
           href={`/emergency/${handbook.slug}`}

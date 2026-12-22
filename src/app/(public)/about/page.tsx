@@ -15,9 +15,7 @@ export default function AboutPage() {
     <>
       <SiteHeader />
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-10 px-4 py-8 leading-relaxed md:px-6 md:py-12">
-        <h1 className="text-3xl font-semibold tracking-tight">
-          產品用途與資料使用原則
-        </h1>
+        <h1 className="text-4xl">產品用途與資料使用原則</h1>
 
         <Section title="這是什麼">
           <p>超越初級大人幫住在台灣的成年人，記住重要但容易忘記的生活責任。</p>
@@ -139,7 +137,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   const id = useId();
   return (
     <section aria-labelledby={id} className="flex flex-col gap-3">
-      <h2 id={id} className="text-xl font-semibold">
+      <h2 id={id} className="text-2xl">
         {title}
       </h2>
       {children}
