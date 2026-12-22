@@ -53,7 +53,7 @@ function HeaderFrame({ children }: { children: ReactNode }) {
       <div className="mx-auto flex h-14 w-full max-w-3xl items-center justify-between gap-4 px-4 md:px-6">
         <Link
           href="/"
-          className="rounded-sm font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring"
+          className="rounded-sm font-heading text-lg outline-none focus-visible:ring-3 focus-visible:ring-ring"
         >
           超越初級大人
         </Link>
