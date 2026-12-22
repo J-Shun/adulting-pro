@@ -72,6 +72,7 @@ describe("GET /api/cron/digest", () => {
       failed: expect.any(Number),
       skipped: expect.any(Number),
       held: expect.any(Number),
+      outOfTime: expect.any(Number),
     });
     expect(fake.current!.sentTo(owner.lineUserId)).toHaveLength(1);
   });

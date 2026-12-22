@@ -22,7 +22,16 @@ interface Failure {
   remaining: number;
 }
 
-export function fakeSender() {
+export function fakeSender({
+  onAttempt,
+}: {
+  /**
+   * Called as each attempt starts, before it fails or succeeds: tests
+   * advance a fake clock here to make every attempt take time, as a LINE
+   * request that times out does.
+   */
+  onAttempt?: () => void;
+} = {}) {
   const sent: SentDigest[] = [];
   /** Every attempt, sent or not, with the key it used. */
   const attempts: SentDigest[] = [];
@@ -33,6 +42,7 @@ export function fakeSender() {
   const sender: DigestSender = {
     async send(message: DigestMessage, { retryKey }: SendOptions) {
       attempts.push({ message, retryKey });
+      onAttempt?.();
       const failure = failing.get(message.to);
       if (failure && failure.remaining > 0) {
         failure.remaining -= 1;
@@ -68,6 +78,17 @@ export function fakeSender() {
       { times = Infinity, retryable = true } = {},
     ) => failing.set(lineUserId, { remaining: times, retryable }),
     recover: (lineUserId: string) => failing.delete(lineUserId),
+  };
+}
+
+/** A Clock that stands still until the test moves it forward. */
+export function fakeClock(start = 0) {
+  let now = start;
+  return {
+    clock: () => now,
+    advance: (ms: number) => {
+      now += ms;
+    },
   };
 }
 
