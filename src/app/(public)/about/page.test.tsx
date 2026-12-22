@@ -25,6 +25,7 @@ describe("the about page", () => {
     expect(
       screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent),
     ).toEqual([
+      "先看重點",
       "這是什麼",
       "這不是什麼",
       "我們保存哪些資料",
@@ -158,11 +159,9 @@ describe("the about page", () => {
     render(<AboutPage />);
 
     const what = screen.getByRole("region", { name: "這是什麼" });
-    expect(
-      within(what)
-        .getByText(/^每日摘要：/)
-        .closest("li"),
-    ).toHaveTextContent("推送到你的 LINE");
+    expect(within(what).getByText("每日摘要").closest("li")).toHaveTextContent(
+      "推送到你的 LINE",
+    );
 
     const delivery = screen.getByRole("region", { name: "怎麼推送給你" });
     expect(delivery).toHaveTextContent("不含備註");

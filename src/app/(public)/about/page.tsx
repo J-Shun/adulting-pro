@@ -1,11 +1,46 @@
+import {
+  BellIcon,
+  ChartNoAxesColumnIcon,
+  KeyRoundIcon,
+  MailXIcon,
+  MessageCircleIcon,
+  StethoscopeIcon,
+  Trash2Icon,
+} from "lucide-react";
 import type { Metadata } from "next";
-import { useId, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import { SiteHeader } from "@/components/app-shell/site-header";
+
+import { IconItem, Section } from "./parts";
 
 export const metadata: Metadata = {
   title: "產品用途與資料使用原則",
 };
+
+// What most people come here to find out. The sections below have the rest.
+const HIGHLIGHTS = [
+  {
+    title: "沒有廣告和流量分析",
+    icon: ChartNoAxesColumnIcon,
+    text: "我們不放廣告，也不使用流量分析工具。",
+  },
+  {
+    title: "讀不到你的信件",
+    icon: MailXIcon,
+    text: "登入只取得 Google 的基本資料，不能讀取你的信件、聯絡人或行事曆。",
+  },
+  {
+    title: "LINE 每天最多一則",
+    icon: MessageCircleIcon,
+    text: "有事要提醒的那天早上才推送，沒事就不打擾。",
+  },
+  {
+    title: "隨時可以刪除帳號",
+    icon: Trash2Icon,
+    text: "你的提醒、完成紀錄和 LINE 連結會一起刪除，無法復原。",
+  },
+] as const;
 
 // What this page says has to be true today (PRD 11.1). Change it together
 // with what is stored. A feature described before it works needs a
@@ -17,22 +52,46 @@ export default function AboutPage() {
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-10 px-4 py-8 leading-relaxed md:px-6 md:py-12">
         <h1 className="text-4xl">產品用途與資料使用原則</h1>
 
+        <Section title="先看重點">
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {HIGHLIGHTS.map(({ title, icon: Icon, text }) => (
+              <li key={title} className="rounded-xl border bg-card p-4">
+                <p className="flex items-center gap-2 font-semibold">
+                  <Icon aria-hidden className="size-5 shrink-0 text-primary" />
+                  {title}
+                </p>
+                <p className="mt-1 text-muted-foreground">{text}</p>
+              </li>
+            ))}
+          </ul>
+        </Section>
+
         <Section title="這是什麼">
           <p>超越初級大人幫住在台灣的成年人，記住重要但容易忘記的生活責任。</p>
-          <ul className="flex list-disc flex-col gap-2 pl-5">
-            <li>提醒：報稅、繳費、換證件、保養設備，完成後自動排好下一次。</li>
-            <li>每日摘要：把當天該處理的事推送到你的 LINE。</li>
+          <ul className="flex flex-col gap-4">
+            <IconItem icon={BellIcon}>
+              <strong className="block font-semibold">提醒</strong>
+              報稅、繳費、換證件、保養設備，完成後自動排好下一次。
+            </IconItem>
+            <IconItem icon={MessageCircleIcon}>
+              <strong className="block font-semibold">每日摘要</strong>
+              把當天該處理的事推送到你的 LINE。
+            </IconItem>
           </ul>
         </Section>
 
         <Section title="這不是什麼">
-          <ul className="flex list-disc flex-col gap-2 pl-5">
-            <li>
-              不是醫療、法律或稅務服務。提醒的週期只是參考，請以醫師、官方公告、契約或製造商的說明為準。
-            </li>
-            <li>
-              不是密碼管理器。請不要在任何欄位填入密碼、證件號碼或信用卡號。
-            </li>
+          <ul className="flex flex-col gap-4">
+            <IconItem icon={StethoscopeIcon}>
+              <strong className="block font-semibold">
+                不是醫療、法律或稅務服務
+              </strong>
+              提醒的週期只是參考，請以醫師、官方公告、契約或製造商的說明為準。
+            </IconItem>
+            <IconItem icon={KeyRoundIcon}>
+              <strong className="block font-semibold">不是密碼管理器</strong>
+              請不要在任何欄位填入密碼、證件號碼或信用卡號。
+            </IconItem>
           </ul>
         </Section>
 
@@ -72,7 +131,6 @@ export default function AboutPage() {
               第一次登入時歡迎視窗出現的時間，只用來讓它不再出現。
             </Fact>
           </dl>
-          <p>我們不放廣告，也不使用流量分析工具。</p>
         </Section>
 
         <Section title="資料放在哪裡">
@@ -129,18 +187,6 @@ export default function AboutPage() {
         </Section>
       </main>
     </>
-  );
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  const id = useId();
-  return (
-    <section aria-labelledby={id} className="flex flex-col gap-3">
-      <h2 id={id} className="text-2xl">
-        {title}
-      </h2>
-      {children}
-    </section>
   );
 }
 
