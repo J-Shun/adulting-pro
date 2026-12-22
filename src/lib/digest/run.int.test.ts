@@ -23,6 +23,7 @@ import {
   MAX_SEND_ATTEMPTS,
   OUT_OF_TIME,
   RETRY_DELAYS_MS,
+  SEND_CONCURRENCY,
   SEND_RESERVE_MS,
   recordDigests,
   runDigest,
@@ -1057,5 +1058,39 @@ describe("the run's time budget", () => {
       attempts: 0,
       lastError: null,
     });
+  });
+});
+
+describe("sending at once", () => {
+  it("sends up to SEND_CONCURRENCY digests at the same time, each once", async () => {
+    const day = "2028-07-01";
+    const owners: LinkedTestUser[] = [];
+    for (let i = 0; i < SEND_CONCURRENCY * 2; i += 1) {
+      const owner = await createLinkedUser();
+      const item = await itemOf(owner, { title: "繳房租", nextDueDate: day });
+      await digestOf(owner, { digestDate: day, itemIds: [item.id] });
+      owners.push(owner);
+    }
+    const mine = new Set(owners.map(({ lineUserId }) => lineUserId));
+    const sentTo: string[] = [];
+    let underWay = 0;
+    let mostAtOnce = 0;
+
+    const result = await sendPendingDigests(day, {
+      async send(message) {
+        if (!mine.has(message.to)) return { providerMessageId: null };
+        underWay += 1;
+        mostAtOnce = Math.max(mostAtOnce, underWay);
+        // Long enough for every worker to start its own send meanwhile.
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        underWay -= 1;
+        sentTo.push(message.to);
+        return { providerMessageId: null };
+      },
+    });
+
+    expect(mostAtOnce).toBe(SEND_CONCURRENCY);
+    expect(result.sent).toBe(owners.length);
+    expect(sentTo.toSorted()).toEqual([...mine].toSorted());
   });
 });

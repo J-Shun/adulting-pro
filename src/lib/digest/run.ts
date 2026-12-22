@@ -323,7 +323,8 @@ async function recordUserDigest(
 // ---------------------------------------------------------------------------
 
 /**
- * Sends every pending digest of `today` through `sender`, trying each up
+ * Sends every pending digest of `today` through `sender`, up to
+ * `concurrency` at once, in the order they were recorded, trying each up
  * to MAX_SEND_ATTEMPTS times while the failure is worth retrying. With
  * `lastTry`, a digest that still fails is marked failed instead of staying
  * pending; one that failed only because no sender is configured stays
@@ -335,7 +336,9 @@ async function recordUserDigest(
  * failed, so the user sees the notice.
  *
  * Once the monthly quota is used up, no more sends start, as the answer
- * would be the same: those digests count as failed with 0 attempts.
+ * would be the same: those digests count as failed with 0 attempts. Sends
+ * already under way then (at most `concurrency - 1`) finish on their own;
+ * LINE does not count a refused push against the quota.
  */
 export async function sendPendingDigests(
   today: CalendarDay,
@@ -344,6 +347,7 @@ export async function sendPendingDigests(
     sleep = sleepFor,
     deadline = Infinity,
     clock = Date.now,
+    concurrency = SEND_CONCURRENCY,
     lastTry = false,
   }: RunLimits & { lastTry?: boolean } = {},
 ): Promise<SendResult> {
@@ -429,9 +433,18 @@ export async function sendPendingDigests(
     if (updated) result.failed += 1;
   }
 
-  for (const digest of pending) {
-    await handle(digest);
+  // Each worker takes the next digest in line until none is left, so at
+  // most `concurrency` are under way and each digest is handled once.
+  // JavaScript runs one callback at a time, so `next++` needs no lock.
+  let next = 0;
+  async function worker(): Promise<void> {
+    while (next < pending.length) {
+      await handle(pending[next++]!);
+    }
   }
+  await Promise.all(
+    Array.from({ length: Math.min(concurrency, pending.length) }, worker),
+  );
 
   if (result.outOfTime > 0) {
     // Counts only: never who, or what.
