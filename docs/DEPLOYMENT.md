@@ -128,7 +128,7 @@ DATABASE_URL="<Neon 直連網址>" pnpm db:migrate
 
 - Hobby 的精準度是每小時（±59 分），符合 PRD 第 7 節「08:00～09:00 之間送出」。需要準時到分鐘時，可升級 Pro，或改用外部排程服務帶 `CRON_SECRET` 呼叫。
 - Vercel 不會重試失敗的排程，偶爾也可能觸發兩次。兩個排程都可以安全重跑，不會重複推送。
-- 單次執行上限與函式相同（Hobby 300 秒）。
+- 單次執行上限與函式相同：兩個排程路由都設 `maxDuration = 300`（Hobby 開啟 Fluid compute 時的上限；Settings → Functions 確認 Fluid compute 為開啟）。時間快用完時排程會自己停下，回應的 `outOfTime` 是沒輪到的摘要數：主排程留給補送，補送標記為寄送失敗。
 
 ### 3.7 LINE
 
@@ -258,7 +258,7 @@ curl.exe -i -H "Authorization: Bearer <CRON_SECRET>" https://<網址>/api/cron/d
 | 頁面出現資料庫錯誤 | `DATABASE_URL` 是否為 pooled 網址；新的 migration 是否已執行（3.3） |
 | 排程沒有執行 | 是否為 Production 部署、`CRON_SECRET` 是否設定、Vercel log 的排程紀錄 |
 | 排程有執行但沒收到 LINE 訊息，也沒有提示 | `LINE_MESSAGING_ACCESS_TOKEN`、`APP_URL` 是否都有設定（缺一個就維持 `pending`）；設定頁是否為「已連結 LINE」；當天是否有提醒踩中節點 |
-| 出現站內失敗提示 | `digests.last_error`：`401` 是 access token 不對；`monthly limit` 是每月額度用完；`400` 是卡片格式或收件者有誤（常見原因是兩個 channel 不在同一個 Provider） |
+| 出現站內失敗提示 | `digests.last_error`：`401` 是 access token 不對；`monthly limit` 是每月額度用完；`400` 是卡片格式或收件者有誤（常見原因是兩個 channel 不在同一個 Provider）；`ran out of time` 是補送排程時間不夠，沒輪到這份（LINE 長時間逾時，看 Vercel 函式紀錄的 `digest: ran out of time`） |
 | 按「連結 LINE」後，LINE 顯示 400 或 redirect_uri 錯誤 | LINE Login 的 Callback URL 是否與目前的網址完全一致（3.7.2） |
 | 設定頁顯示「目前無法連結 LINE」 | `LINE_LOGIN_*`、`LINE_MESSAGING_ACCESS_TOKEN` 是否設定，改完是否重新部署 |
 | 設定頁顯示「LINE 的驗證沒有通過」 | Vercel log 的 `LINE token／verify／profile failed`：`token` 400 多半是 Login channel secret 不對；`profile` 401 是 access token 不對 |
