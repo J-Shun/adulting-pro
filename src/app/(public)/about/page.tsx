@@ -22,7 +22,6 @@ export default function AboutPage() {
           <ul className="flex list-disc flex-col gap-2 pl-5">
             <li>提醒：報稅、繳費、換證件、保養設備，完成後自動排好下一次。</li>
             <li>每日摘要：把當天該處理的事推送到你的 LINE。</li>
-            <li>緊急手冊：交通事故、證件遺失時的處理順序，不用登入也能看。</li>
           </ul>
         </Section>
 

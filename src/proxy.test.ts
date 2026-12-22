@@ -61,7 +61,7 @@ describe("proxy", () => {
     expect(getRedirectUrl(response)).toBeNull();
   });
 
-  it.each(["/auth", "/about", "/emergency", "/api/auth/get-session"])(
+  it.each(["/auth", "/about", "/api/auth/get-session"])(
     "does not run on the public path %s",
     (path) => {
       expect(doesMatch(path)).toBe(false);

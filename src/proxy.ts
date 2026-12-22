@@ -26,8 +26,8 @@ export function proxy(request: NextRequest) {
 
 // Proxy runs only on these paths. `:path*` matches zero or more segments,
 // so "/dashboard" and "/dashboard/anything" both match; "/" matches only
-// the home page. The other public pages (/auth, /about, /emergency) and
-// /api are left out.
+// the home page. The other public pages (/auth, /about) and /api are left
+// out.
 export const config = {
   matcher: ["/", "/dashboard/:path*", "/settings/:path*"],
 };

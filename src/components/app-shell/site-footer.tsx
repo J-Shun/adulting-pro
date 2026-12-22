@@ -1,10 +1,7 @@
 import Link from "next/link";
 
 // UI spec 3.3. Pages that are not finished yet are left out.
-const LINKS = [
-  { href: "/about", label: "產品用途與資料使用原則" },
-  { href: "/emergency", label: "緊急手冊" },
-] as const;
+const LINKS = [{ href: "/about", label: "產品用途與資料使用原則" }] as const;
 
 /** At the end of every page, signed in or not (UI spec 3.3). */
 export function SiteFooter() {

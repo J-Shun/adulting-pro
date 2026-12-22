@@ -6,7 +6,7 @@ import { expectNoSeriousA11yIssues } from "@/test/axe";
 import Home from "./page";
 
 describe("the home page", () => {
-  it("US-01-AC6 offers Google sign-in with the data summary, and the handbooks without signing in", () => {
+  it("US-01-AC6 offers Google sign-in with the data summary", () => {
     render(<Home />);
 
     expect(
@@ -19,16 +19,13 @@ describe("the home page", () => {
       "href",
       "/about",
     );
-    expect(
-      screen.getByRole("link", { name: "直接查看緊急手冊" }),
-    ).toHaveAttribute("href", "/emergency");
   });
 
-  it("explains the four parts of the product and is no longer marked as in progress", () => {
+  it("explains the three parts of the product and is no longer marked as in progress", () => {
     render(<Home />);
 
     const features = screen.getByRole("region", { name: "可以幫你做什麼" });
-    for (const name of ["提醒", "Starter Pack", "LINE 每日摘要", "緊急手冊"]) {
+    for (const name of ["提醒", "Starter Pack", "LINE 每日摘要"]) {
       expect(features).toHaveTextContent(name);
     }
     expect(screen.queryByText(/開發中/)).toBeNull();
