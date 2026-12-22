@@ -170,6 +170,7 @@ DATABASE_URL="<Neon 直連網址>" pnpm db:migrate
 
 - [ ] 首頁、`/about`、`/auth`、`/emergency` 不需登入即可開啟
 - [ ] 未登入開啟 `/dashboard` 會導向 `/auth`
+- [ ] 已登入開啟首頁會直接到 `/dashboard`（US-01-AC7）；未登入時看得到首頁與「使用 Google 登入」
 - [ ] `/about` 的內容與實際上線的功能一致
 
 ### 4.3 登入與使用者 IP
