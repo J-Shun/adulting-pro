@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 
+import { DataUseSummary } from "@/features/auth/data-use-summary";
 import { GoogleSignInButton } from "@/features/auth/google-sign-in-button";
 
 export const metadata: Metadata = {
@@ -16,14 +16,8 @@ export default function AuthPage() {
         登入超越初級大人
       </h1>
       <GoogleSignInButton />
-      {/* One-sentence data summary only; the full text lives on /about
-          (US-21-AC3). */}
-      <p className="text-sm text-muted-foreground">
-        我們用你的 Google 名稱與 Email 登入，不會公開。{" "}
-        <Link href="/about" className="underline underline-offset-4">
-          了解更多
-        </Link>
-      </p>
+      {/* One-sentence data summary only (US-21-AC3). */}
+      <DataUseSummary />
     </main>
   );
 }
