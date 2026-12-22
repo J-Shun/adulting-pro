@@ -19,7 +19,7 @@
 `vercel.json` 的 `ignoreCommand` 只讓 `VERCEL_ENV=production` 的部署進入 build；其他分支與 PR 的部署會被取消（狀態 `CANCELED`）。原因：
 
 - Google OAuth 的 redirect URI 必須事先登記、完全相同、不能用萬用字元，而每個 Preview 的網址都不同，登入會失敗。
-- 合併前的檢查由 CI 負責：Playwright 在每個 PR 上對 production build 跑登入、Starter Pack、完成與復原、手冊、刪除帳號與 axe。
+- 合併前的檢查由 CI 負責：Playwright 在每個 PR 上對 production build 跑登入、Starter Pack、完成與復原、刪除帳號與 axe。
 - 不必替 Preview 準備資料庫，也不會有 Preview 連到正式資料庫或推送真實訊息的風險。
 
 即使日後開啟 Preview，也不會推送真實的摘要：Vercel Cron 只在 Production 部署上執行，而 `LINE_*`、`CRON_SECRET` 只設在 Production（沒有它們就不推送、`/api/cron/*` 一律回 401）。
@@ -168,7 +168,7 @@ DATABASE_URL="<Neon 直連網址>" pnpm db:migrate
 
 ### 4.2 基本
 
-- [ ] 首頁、`/about`、`/auth`、`/emergency` 不需登入即可開啟
+- [ ] 首頁、`/about`、`/auth` 不需登入即可開啟
 - [ ] 未登入開啟 `/dashboard` 會導向 `/auth`
 - [ ] 已登入開啟首頁會直接到 `/dashboard`（US-01-AC7）；未登入時看得到首頁與「使用 Google 登入」
 - [ ] `/about` 的內容與實際上線的功能一致
@@ -189,7 +189,6 @@ DATABASE_URL="<Neon 直連網址>" pnpm db:migrate
 
 - [ ] **Starter Pack**：從「使用模板」勾選幾個模板建立，儀表板上的數量正確
 - [ ] **完成並復原**：完成一筆週期提醒，到期日往後推；按復原，到期日回到原本的日期
-- [ ] **手冊**：登出狀態下開啟每一本手冊
 - [ ] **登出**：在設定頁登出後回到首頁，重新整理不會看到前一位使用者的資料
 - [ ] **刪除帳號**：用另一個 Google 帳號登入、建立提醒後刪除帳號（需重新以 Google 驗證）。回到首頁後，在 Neon 執行 `select count(*) from "user" where email = '<該帳號>';` 結果為 0
 - [ ] Vercel 的函式 log 沒有資料庫連線數過多或 SSL 相關錯誤

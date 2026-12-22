@@ -31,7 +31,7 @@
 Browser（React + TanStack Query；個人資料只暫存在瀏覽器記憶體，不落地）
   ▼
 Next.js on Vercel
-  ├─ App Router 頁面（/、/auth、/about、/emergency、/dashboard、/settings；歡迎視窗、使用模板與 Starter Pack 為儀表板上的 modal）
+  ├─ App Router 頁面（/、/auth、/about、/dashboard、/settings；歡迎視窗、使用模板與 Starter Pack 為儀表板上的 modal）
   ├─ Route Handlers /api/**（Zod 驗證 → ownership 檢查 → Drizzle）
   ├─ /api/cron/digest（00:00 UTC）、/api/cron/digest-retry（03:00 UTC），以 CRON_SECRET 保護
   ├─ /api/line/link、/api/line/callback（LINE Login 連結）、/api/line/webhook（好友狀態，驗證簽章）
@@ -45,13 +45,12 @@ PostgreSQL（Neon，新加坡）           LINE Platform（推送、LINE Login�
 ```
 src/
   app/                 頁面與 Route Handlers
-  features/            reminders、templates、emergency、settings（各自的元件、hooks、API client）
+  features/            reminders、templates、settings（各自的元件、hooks、API client）
   lib/date/            日期引擎（純函式＋測試）
   lib/digest/          節點判定、Flex 卡片組裝、推送與重試
   lib/line/            LINE API（推送、profile、LINE Login、webhook 簽章）
   db/                  Drizzle schema、migrations、seed
   content/
-    emergency/*.md     手冊（frontmatter：version、region、sources、verified_at、order）
     templates/*.json   模板（預填欄位、依據、來源、查證日期）
     packs/*.json       模板包（題目、出現條件、預設勾選；MVP 只有 starter）
 e2e/                   Playwright
@@ -141,7 +140,7 @@ e2e/                   Playwright
    - `POST /api/line/webhook`：以 Messaging API channel secret 驗證 `X-Line-Signature`（原始 body），不符回 401。只處理 `follow`／`unfollow`：依 `source.userId` 找 `line_links`，事件 `timestamp` 比 `friend_status_at` 新才更新；找不到就忽略。永遠快速回 200。
    - `DELETE /api/me/line`：刪除自己的 `line_links`。設定 API 回傳 `line`（`status` 為 `unlinked`／`linked`／`not_friend`，與台灣時間的 `linkedOn`）和 `addFriendUrl`，不回傳 LINE 識別碼。
    - 環境變數：`LINE_LOGIN_CHANNEL_ID`、`LINE_LOGIN_CHANNEL_SECRET`、`LINE_MESSAGING_CHANNEL_SECRET`、`LINE_MESSAGING_ACCESS_TOKEN`、`LINE_OA_BASIC_ID`（加入好友連結）。
-5. **緊急手冊**：`src/content/emergency/*.md` 在 build 時解析成完全靜態的頁面（`ensureStatic`），每個人拿到同一份 HTML。不使用 Service Worker，也不提供離線瀏覽（2026-12-15 移出 MVP，見 PRD §10）。
+5. （已移除）緊急手冊：2026-12-22 移除，見 PRD §8。編號保留。網站不使用 Service Worker，也不提供離線瀏覽（見 PRD §10）。
 6. **帳號刪除**：
    - 按「確認刪除」時 `POST /api/me/deletion-intent` 在 `verification` 表寫一筆刪除意圖（`account-deletion:{user_id}`，5 分鐘後過期），存在伺服器而不是瀏覽器。接著以 Google 重新登入（`loginHint` 預選原帳號），回到 `/settings/delete-account`。
    - `DELETE /api/me`：意圖未過期，且目前 session 在意圖之後建立（真的重新登入過）才繼續；換成另一個 Google 帳號時，該帳號沒有意圖，回 403。
@@ -156,10 +155,10 @@ e2e/                   Playwright
 | 2 | 提醒 API（CRUD、完成、復原、停用、重新啟用、刪除）＋儀表板清單（依狀態分組、搜尋與篩選）與抽屜表單 | REST 設計、交易、ownership 驗證、TanStack Query 樂觀更新 |
 | 3 | 歡迎視窗、使用模板（模板包＋單一模板）、Starter Pack（modal 內 4 題引導、勾選確認、批次建立防連點）、建立結果提示與逐項設定 | idempotency、內容驅動 UI |
 | 4 | 每日摘要排程、React Email 模板、寄送紀錄、通知設定頁、站內失敗提示 | 冪等排程、外部服務整合、cron 安全 |
-| 5 | 緊急手冊（Markdown 內容、步驟卡片、官方來源對照）。原訂的 PWA 離線與 Life Vault 已於 2026-12-15 移出 MVP（見 PRD §9、§10） | 內容驅動的靜態頁面、Cache Components |
+| 5 | 緊急手冊（Markdown 內容、步驟卡片、官方來源對照；已於 2026-12-22 移除，見 PRD §8）。原訂的 PWA 離線與 Life Vault 已於 2026-12-15 移出 MVP（見 PRD §9、§10） | 內容驅動的靜態頁面、Cache Components |
 | 6 | 帳號刪除、a11y 檢查（axe＋鍵盤巡覽）、Playwright E2E、部署、**每日摘要改用 LINE**（連結、webhook、推送，移除 Email）、README 展示（截圖、架構圖、排程時序圖） | 收尾與文件、OAuth 與 webhook 簽章 |
 
-**緩衝原則**：時程落後時，先縮減 Starter Pack 保養類模板，手冊維持現有篇數。日期引擎、摘要排程、帳號刪除不砍。
+**緩衝原則**：時程落後時，先縮減 Starter Pack 保養類模板。日期引擎、摘要排程、帳號刪除不砍。
 
 ## 6. 測試策略
 
@@ -171,7 +170,7 @@ e2e/                   Playwright
   - 色彩對比：jsdom 沒有版面配置，axe 量不到。`src/app/theme-contrast.test.ts` 讀取 `globals.css` 的色票，檢查 UI 用到的組合（文字 4.5:1、Focus Ring 3:1）。實際畫面在 E2E 以 `@axe-core/playwright` 檢查：`e2e/a11y.spec.ts` 在桌面與手機尺寸，對每個頁面、抽屜、面板、選單與對話框（含 hover 狀態）跑 axe，開啟 `color-contrast` 與 `target-size`（axe 4.14 預設關閉），無 critical／serious。停用的元件依 WCAG 不檢查對比。
   - 只能手動確認：螢幕閱讀器朗讀（Toast、狀態徽章、開關、抽屜標題）、手機的 Bottom Sheet 與點擊範圍、Focus Ring 在各底色上是否清楚、Tab 順序是否與畫面順序一致。
 - **API 整合**：以測試用 Postgres 驗證 ownership、交易、唯一鍵與冪等。
-- **E2E（Playwright）**：登入（測試帳號 mock）→ Starter Pack 建立 → 標記完成並復原 → 未登入閱讀手冊 → 刪除帳號。
+- **E2E（Playwright）**：登入（測試帳號 mock）→ Starter Pack 建立 → 標記完成並復原 → 刪除帳號。
   - 對 production build（`next build`＋`next start`，port 3100）執行，Chromium 桌面與手機（Pixel 7）兩種尺寸；CI 只在 PR 時執行。
   - **登入**：App 沒有任何測試用登入方式。Playwright 攔下前往 `accounts.google.com` 的請求，在測試程序內以 Better Auth 的 `testUtils` 外掛建立使用者與 session、寫入 cookie，再導回 App 要求的 `callbackURL`；刪除帳號的重新驗證也走同一路徑。Google callback 本身由整合測試涵蓋。
   - **資料庫**：使用獨立的 `adulting_pro_e2e`（與整合測試的 `adulting_pro_test` 分開），每次執行前重建並 migrate；每個測試是不同的使用者，彼此不共用資料。
@@ -183,6 +182,6 @@ e2e/                   Playwright
 
 1. 日期引擎的設計與測試（含 property-based test）。
 2. 冪等每日排程：唯一鍵設計、LINE retry key、重試與補送、時序圖；以及為什麼從 Email 改成 LINE。
-3. 資料儲存邊界：為什麼個人資料只放在資料庫與瀏覽器記憶體；以及範圍取捨的紀錄（為什麼離線手冊與 Life Vault 移出 MVP）。
+3. 資料儲存邊界：為什麼個人資料只放在資料庫與瀏覽器記憶體；以及範圍取捨的紀錄（為什麼移除緊急手冊、離線瀏覽與 Life Vault）。
 4. 無障礙：狀態不只靠顏色、抽屜焦點管理、axe 報告。
 5. 隱私設計：資料最小化、帳號刪除流程。
