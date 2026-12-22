@@ -52,7 +52,9 @@ function contrast(a: Rgb, b: Rgb): number {
   return (hi! + 0.05) / (lo! + 0.05);
 }
 
-const white = color("background");
+const white: Rgb = [1, 1, 1];
+const background = color("background");
+const card = color("card");
 const muted = color("muted");
 const destructive = color("destructive");
 
@@ -71,11 +73,18 @@ describe("theme contrast", () => {
     ["card-foreground", "card"],
     ["popover-foreground", "popover"],
     ["primary-foreground", "primary"],
+    ["primary-foreground", "primary-hover"],
     ["secondary-foreground", "secondary"],
     ["accent-foreground", "accent"],
     ["muted-foreground", "background"],
+    ["muted-foreground", "card"],
+    // Links, the selected navigation item and outline buttons.
+    ["primary", "background"],
+    ["primary", "card"],
+    ["accent-foreground", "accent"],
     ["muted-foreground", "muted"],
     ["destructive", "background"],
+    ["destructive", "card"],
     // Status badges (UI spec 1.3). 待設定 uses muted-foreground.
     ["status-overdue", "status-overdue-surface"],
     ["status-due-soon", "status-due-soon-surface"],
@@ -86,17 +95,26 @@ describe("theme contrast", () => {
     expect(contrast(color(text), color(surface))).toBeGreaterThanOrEqual(4.5);
   });
 
-  // Notices (bg-destructive/5), the delete button (/10) and its hover (/20).
-  it.each([0.05, 0.1, 0.2])(
-    "destructive text on destructive at %s over white is at least 4.5:1",
-    (alpha) => {
-      const surface = over(destructive, alpha, white);
+  // Notices (bg-destructive/5), the delete button (/10) and its hover (/20),
+  // on the page and on a card.
+  it.each([
+    [0.05, "background", background],
+    [0.1, "background", background],
+    [0.2, "background", background],
+    [0.05, "card", card],
+    [0.1, "card", card],
+    [0.2, "card", card],
+  ])(
+    "destructive text on destructive at %s over %s is at least 4.5:1",
+    (alpha, _, bottom) => {
+      const surface = over(destructive, alpha, bottom);
       expect(contrast(destructive, surface)).toBeGreaterThanOrEqual(4.5);
     },
   );
 
   it.each([
-    ["background", white],
+    ["background", background],
+    ["card", card],
     ["muted", muted],
   ])("the focus ring stands out from %s by at least 3:1", (_, surface) => {
     expect(contrast(color("ring"), surface)).toBeGreaterThanOrEqual(3);

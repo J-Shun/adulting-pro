@@ -147,9 +147,10 @@ describe("completion history", () => {
     expect(server.requests).toEqual([
       { action: "undo", id: rent.id, body: { logId: "log-0" } },
     ]);
-    expect(
-      screen.getByRole("heading", { name: "繳房租" }).closest("li"),
-    ).toHaveTextContent("3/7（六）・逾期 34 天");
+    // The date on the sticker, how late it is on the badge.
+    const row = screen.getByRole("heading", { name: "繳房租" }).closest("li");
+    expect(row).toHaveTextContent("3/7（六）");
+    expect(row).toHaveTextContent("逾期 34 天");
   });
 
   it("moves the focus along when undoing moves the reminder", async () => {

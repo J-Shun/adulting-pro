@@ -2,12 +2,13 @@ import { ChevronRightIcon, BellIcon, BellOffIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import type { CalendarDay } from "@/lib/date";
-import { formatDueDate } from "@/lib/date-format";
+import { distanceText } from "@/lib/date-format";
 
 import { scheduleSummary } from "../labels";
 import type { ReminderDto } from "../types";
 import type { CompleteVariables } from "../use-complete-reminder";
 import { CompletePopover } from "./complete-popover";
+import { DueSticker } from "./due-sticker";
 import { ReminderMenu } from "./reminder-menu";
 import { StatusBadge } from "./status-badge";
 
@@ -40,62 +41,69 @@ export function ReminderRow({
   return (
     <li
       data-reminder-row={item.id}
-      className="flex flex-col gap-2 rounded-xl border bg-card p-4 text-card-foreground"
+      className="flex rounded-xl border bg-card text-card-foreground"
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          {/* Takes the focus when the row before it moves away
+      <DueSticker date={item.nextDueDate} status={item.status} today={today} />
+      {/* The dashed left border is the sticker's tear line. */}
+      <div className="flex min-w-0 flex-1 flex-col gap-2 border-l-2 border-dashed p-4 md:pl-5">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            {/* Takes the focus when the row before it moves away
               (useListFocus). The button inside does not: pressing Enter once
               too often would open the panel. */}
-          <h3
-            tabIndex={-1}
-            className="min-w-0 rounded-sm font-medium wrap-anywhere outline-none focus-visible:ring-3 focus-visible:ring-ring"
-          >
-            <button
-              type="button"
-              aria-haspopup="dialog"
-              className="cursor-pointer rounded-sm text-left underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring"
-              onClick={(event) => onView(item, event.currentTarget)}
+            <h3
+              tabIndex={-1}
+              className="min-w-0 rounded-sm text-[1.0625rem] font-semibold wrap-anywhere outline-none focus-visible:ring-3 focus-visible:ring-ring"
             >
-              {item.title}
-              <ChevronRightIcon
-                aria-hidden
-                className="ml-0.5 inline size-4 align-[-0.15em] text-muted-foreground"
-              />
-            </button>
-          </h3>
-          <StatusBadge status={item.status} />
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                className="cursor-pointer rounded-sm text-left underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring"
+                onClick={(event) => onView(item, event.currentTarget)}
+              >
+                {item.title}
+                <ChevronRightIcon
+                  aria-hidden
+                  className="ml-0.5 inline size-4 align-[-0.15em] text-muted-foreground"
+                />
+              </button>
+            </h3>
+            <StatusBadge status={item.status} />
+          </div>
+          <ReminderMenu item={item} onChange={onLifecycleChange} />
         </div>
-        <ReminderMenu item={item} onChange={onLifecycleChange} />
-      </div>
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
-          {item.nextDueDate !== null && (
-            <span className="text-foreground">
-              {formatDueDate(item.nextDueDate, item.status, today)}
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+            {/* The date is on the sticker. How far away it is: the badge says
+              it for overdue and due-soon items, so only a normal one adds
+              it here (UI spec 1.2). */}
+            {item.status.status === "normal" && (
+              <span className="text-foreground">
+                {distanceText(item.status)}
+              </span>
+            )}
+            <span>{scheduleSummary(item)}</span>
+            {item.category !== null && (
+              <span className="wrap-anywhere">{item.category}</span>
+            )}
+            <span title={digestText}>
+              <DigestIcon aria-hidden className="size-4" />
+              <span className="sr-only">{digestText}</span>
             </span>
-          )}
-          <span>{scheduleSummary(item)}</span>
-          {item.category !== null && (
-            <span className="wrap-anywhere">{item.category}</span>
-          )}
-          <span title={digestText}>
-            <DigestIcon aria-hidden className="size-4" />
-            <span className="sr-only">{digestText}</span>
-          </span>
-        </div>
-        <div className="ml-auto flex items-center gap-2">
-          {item.lifecycle === "active" && (
-            <CompletePopover item={item} onComplete={onComplete} />
-          )}
-          <Button
-            variant="outline"
-            data-reminder-id={item.id}
-            aria-label={`${action}「${item.title}」`}
-            onClick={(event) => onEdit(item, event.currentTarget)}
-          >
-            {action}
-          </Button>
+          </div>
+          <div className="ml-auto flex items-center gap-2">
+            {item.lifecycle === "active" && (
+              <CompletePopover item={item} onComplete={onComplete} />
+            )}
+            <Button
+              variant="outline"
+              data-reminder-id={item.id}
+              aria-label={`${action}「${item.title}」`}
+              onClick={(event) => onEdit(item, event.currentTarget)}
+            >
+              {action}
+            </Button>
+          </div>
         </div>
       </div>
     </li>

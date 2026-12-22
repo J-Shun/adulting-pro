@@ -28,9 +28,7 @@ export function HandbookArticle({ handbook }: { handbook: Handbook }) {
         >
           所有緊急手冊
         </Link>
-        <h1 className="text-3xl font-semibold tracking-tight">
-          {handbook.title}
-        </h1>
+        <h1 className="text-4xl">{handbook.title}</h1>
         <HandbookFacts handbook={handbook} withSources />
         <p className="text-sm text-muted-foreground">{DISCLAIMER}</p>
       </div>
@@ -59,10 +57,7 @@ function StepCard({ step, number }: { step: Step; number: number }) {
       aria-labelledby={id}
       className="flex flex-col gap-3 rounded-xl border bg-card p-4 md:p-5"
     >
-      <h2
-        id={id}
-        className="flex flex-wrap items-baseline gap-x-3 text-xl font-semibold"
-      >
+      <h2 id={id} className="flex flex-wrap items-baseline gap-x-3 text-2xl">
         <span className="rounded-full bg-primary px-3 py-0.5 text-base text-primary-foreground">
           步驟 {number}
         </span>

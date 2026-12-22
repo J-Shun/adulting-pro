@@ -20,26 +20,32 @@ export function formatFullDate(date: CalendarDay): string {
 
 /** "5/1（五）", or "2027/5/1（六）" when the year is not today's. */
 export function formatShortDate(date: CalendarDay, today: CalendarDay): string {
-  const { year, month, day } = parseDay(date);
-  const yearPart = year === parseDay(today).year ? "" : `${year}/`;
-  return `${yearPart}${month}/${day}${weekday(date)}`;
+  const { year, monthDay, weekday } = shortDateParts(date, today);
+  return `${year === null ? "" : `${year}/`}${monthDay}${weekday}`;
 }
 
 /**
- * A due date in a list: "5/1（五）・還有 3 天". Only statuses that count
- * days add the second part; a disabled item shows its date alone.
+ * The pieces of a short date, for a layout that stacks them (the date
+ * sticker of a reminder card): { year: null, monthDay: "5/1", weekday:
+ * "（五）" }, with the year only when it is not today's.
  */
-export function formatDueDate(
+export function shortDateParts(
   date: CalendarDay,
-  status: ItemStatus,
   today: CalendarDay,
-): string {
-  const distance = distanceText(status);
-  const text = formatShortDate(date, today);
-  return distance === null ? text : `${text}・${distance}`;
+): { year: number | null; monthDay: string; weekday: string } {
+  const { year, month, day } = parseDay(date);
+  return {
+    year: year === parseDay(today).year ? null : year,
+    monthDay: `${month}/${day}`,
+    weekday: weekday(date),
+  };
 }
 
-function distanceText(status: ItemStatus): string | null {
+/**
+ * How far away a due date is: "還有 3 天", "今天到期" or "逾期 2 天";
+ * null for statuses that do not count days.
+ */
+export function distanceText(status: ItemStatus): string | null {
   switch (status.status) {
     case "overdue":
       return `逾期 ${status.daysOverdue} 天`;

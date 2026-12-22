@@ -41,14 +41,17 @@ export function LineLinkHint({ items }: { items: readonly ReminderDto[] }) {
   }
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl border p-3">
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl bg-accent px-4 py-3">
       <p className="flex items-start gap-2">
-        <CircleAlertIcon aria-hidden className="mt-0.5 size-4 shrink-0" />
+        <CircleAlertIcon
+          aria-hidden
+          className="mt-0.5 size-4 shrink-0 text-accent-foreground"
+        />
         {HINT_TEXT[settings.line.status]}
       </p>
       <Link
         href="/settings"
-        className="font-medium underline underline-offset-4 hover:text-foreground"
+        className="font-semibold text-accent-foreground underline underline-offset-4 hover:text-foreground"
       >
         前往設定
       </Link>
