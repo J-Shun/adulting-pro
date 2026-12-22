@@ -26,7 +26,7 @@ The digest is pushed to LINE. Send a real one to yourself (it uses one message o
 
 1. In `.env.local`, set the `LINE_*` variables, `APP_URL=http://localhost:3000` and `CRON_SECRET` ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) sections 2 and 3.7).
 2. `docker compose up -d && pnpm dev`, sign in, link LINE on the settings page, and create a reminder due today.
-3. Run the job: `curl -H "Authorization: Bearer <CRON_SECRET>" http://localhost:3000/api/cron/digest`. The response holds counts only (`sent`, `failed`, `skipped`, `held`).
+3. Run the job: `curl -H "Authorization: Bearer <CRON_SECRET>" http://localhost:3000/api/cron/digest`. The response holds counts only (`sent`, `failed`, `skipped`, `held`, `outOfTime`).
 
 A digest is sent at most once per user per day. Each digest has its own `retry_key`, sent as `X-Line-Retry-Key`, which stops LINE from delivering it twice for 24 hours. To try again the same day, delete today's row in `digests` (`pnpm db:studio`; its `digest_nodes` go with it): the job then records a new digest with a new key.
 

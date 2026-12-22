@@ -15,6 +15,13 @@
 //      retry job) sends the digest again with the same retry key. Once LINE
 //      says the monthly quota is used up, the run pushes nothing more.
 //
+// Time budget: the function hosting a run is stopped at a hard limit
+// (maxDuration, 300 s on Vercel Hobby). A run starts a digest's send only
+// while one whole send (every attempt and wait) still fits before the
+// deadline; the digests it has no time for are left pending for the retry
+// job, which marks them failed instead. Up to SEND_CONCURRENCY digests are
+// sent at once, so a LINE outage holds up fewer users.
+//
 // The retry job (runDigestRetry, 03:00 UTC) does step 2 only: it records
 // nothing, because a node missed by the morning run is never sent (PRD 7).
 // A digest it still cannot send is marked failed, which the signed-in user
@@ -67,6 +74,9 @@ const LAST_OVERDUE_NODE = 8;
 /** How much of a provider error is kept in digests.last_error. */
 const MAX_ERROR_LENGTH = 500;
 
+/** last_error of a digest the retry run had no time left to send. */
+export const OUT_OF_TIME = "not sent: the retry run ran out of time";
+
 /** Attempts at one digest within one run (PRD 7). */
 export const MAX_SEND_ATTEMPTS = 3;
 
@@ -76,6 +86,41 @@ export const MAX_SEND_ATTEMPTS = 3;
  * outages.
  */
 export const RETRY_DELAYS_MS = [500, 1500] as const;
+
+/**
+ * Time kept free before the deadline when a send starts: more than one
+ * digest's worst case (3 attempts of up to 10 s each, plus the waits), with
+ * room left for the database writes after it.
+ */
+export const SEND_RESERVE_MS = 60_000;
+
+/** Digests being sent at the same time. */
+export const SEND_CONCURRENCY = 5;
+
+/** The time now, in ms since the epoch. Tests pass a fake clock. */
+export type Clock = () => number;
+
+/**
+ * When a run must be done by: `seconds` (the route's maxDuration) after
+ * `startedAt`, in ms since the epoch.
+ */
+export function deadlineAfter(
+  seconds: number,
+  startedAt: number = Date.now(),
+): number {
+  return startedAt + seconds * 1000;
+}
+
+/** How one run may spend its time; every field has a default. */
+export interface RunLimits {
+  /** Waits between attempts; tests pass one that does not wait. */
+  sleep?: Sleep;
+  /** When the hosting function is stopped, in ms; none by default. */
+  deadline?: number;
+  clock?: Clock;
+  /** Digests sent at once; SEND_CONCURRENCY by default. */
+  concurrency?: number;
+}
 
 /** Waits `ms` milliseconds. Tests pass one that does not wait. */
 export type Sleep = (ms: number) => Promise<void>;
@@ -105,6 +150,12 @@ export interface SendResult {
   skipped: number;
   /** Pending digests left alone because the account is being deleted. */
   held: number;
+  /**
+   * Digests not tried because the run was running out of time. They stay
+   * pending for the retry job, except in the retry run, which marks them
+   * failed.
+   */
+  outOfTime: number;
 }
 
 export type DigestRunResult = { date: CalendarDay } & RecordResult & SendResult;
@@ -115,15 +166,14 @@ export type DigestRetryResult = { date: CalendarDay } & SendResult;
 export async function runDigest({
   now = new Date(),
   sender,
-  sleep,
+  ...limits
 }: {
   now?: Date;
   sender: DigestSender;
-  sleep?: Sleep;
-}): Promise<DigestRunResult> {
+} & RunLimits): Promise<DigestRunResult> {
   const today = todayInTaipei(now);
   const recorded = await recordDigests(today);
-  const sent = await sendPendingDigests(today, sender, sleep);
+  const sent = await sendPendingDigests(today, sender, limits);
   return { date: today, ...recorded, ...sent };
 }
 
@@ -134,14 +184,14 @@ export async function runDigest({
 export async function runDigestRetry({
   now = new Date(),
   sender,
-  sleep,
+  ...limits
 }: {
   now?: Date;
   sender: DigestSender;
-  sleep?: Sleep;
-}): Promise<DigestRetryResult> {
+} & RunLimits): Promise<DigestRetryResult> {
   const today = todayInTaipei(now);
-  const sent = await sendPendingDigests(today, sender, sleep, {
+  const sent = await sendPendingDigests(today, sender, {
+    ...limits,
     lastTry: true,
   });
   return { date: today, ...sent };
@@ -273,20 +323,32 @@ async function recordUserDigest(
 // ---------------------------------------------------------------------------
 
 /**
- * Sends every pending digest of `today` through `sender`, trying each up
+ * Sends every pending digest of `today` through `sender`, up to
+ * `concurrency` at once, in the order they were recorded, trying each up
  * to MAX_SEND_ATTEMPTS times while the failure is worth retrying. With
  * `lastTry`, a digest that still fails is marked failed instead of staying
  * pending; one that failed only because no sender is configured stays
  * pending, as nothing was really tried.
  *
- * Once the monthly quota is used up, the remaining digests are not pushed,
- * as the answer would be the same: they count as failed with 0 attempts.
+ * A send starts only while SEND_RESERVE_MS are left before `deadline`.
+ * After that, the remaining digests are still checked (and skipped or held
+ * as usual) but not sent: they stay pending, or with `lastTry` are marked
+ * failed, so the user sees the notice.
+ *
+ * Once the monthly quota is used up, no more sends start, as the answer
+ * would be the same: those digests count as failed with 0 attempts. Sends
+ * already under way then (at most `concurrency - 1`) finish on their own.
  */
 export async function sendPendingDigests(
   today: CalendarDay,
   sender: DigestSender,
-  sleep: Sleep = sleepFor,
-  { lastTry = false }: { lastTry?: boolean } = {},
+  {
+    sleep = sleepFor,
+    deadline = Infinity,
+    clock = Date.now,
+    concurrency = SEND_CONCURRENCY,
+    lastTry = false,
+  }: RunLimits & { lastTry?: boolean } = {},
 ): Promise<SendResult> {
   const pending = await db
     .select({
@@ -295,31 +357,49 @@ export async function sendPendingDigests(
       retryKey: digests.retryKey,
     })
     .from(digests)
-    .where(and(eq(digests.digestDate, today), eq(digests.status, "pending")));
+    .where(and(eq(digests.digestDate, today), eq(digests.status, "pending")))
+    .orderBy(asc(digests.createdAt), asc(digests.id));
 
-  const result: SendResult = { sent: 0, failed: 0, skipped: 0, held: 0 };
+  const result: SendResult = {
+    sent: 0,
+    failed: 0,
+    skipped: 0,
+    held: 0,
+    outOfTime: 0,
+  };
   let quotaError: QuotaExceededError | null = null;
-  for (const digest of pending) {
+
+  async function handle(digest: (typeof pending)[number]): Promise<void> {
     // Built right before sending, so whatever changed since the digest was
     // recorded (account, pause, LINE link, the items) is caught here.
     const built = await buildMessage(digest.id, digest.userId, today);
     if (built.kind === "hold") {
       result.held += 1;
-      continue;
+      return;
     }
     if (built.kind === "skip") {
       if (await updatePending(digest.id, { status: "skipped" })) {
         result.skipped += 1;
       }
-      continue;
+      return;
     }
-    const { message } = built;
+
+    if (clock() + SEND_RESERVE_MS > deadline) {
+      const settled =
+        !lastTry ||
+        (await updatePending(digest.id, {
+          status: "failed",
+          lastError: OUT_OF_TIME,
+        }));
+      if (settled) result.outOfTime += 1;
+      return;
+    }
 
     const outcome: SendOutcome = quotaError
       ? { ok: false, attempts: 0, error: quotaError }
       : await sendWithRetries(
           sender,
-          message,
+          built.message,
           { retryKey: digest.retryKey },
           sleep,
         );
@@ -331,25 +411,47 @@ export async function sendPendingDigests(
         lastError: null,
       });
       if (updated) result.sent += 1;
-    } else {
-      if (outcome.attempts > 0) {
-        console.error(
-          `digest: sending failed for digest ${digest.id}`,
-          outcome.error,
-        );
-      }
-      if (outcome.error instanceof QuotaExceededError) {
-        quotaError = outcome.error;
-      }
-      const giveUp =
-        lastTry && !(outcome.error instanceof SenderNotConfiguredError);
-      const updated = await updatePending(digest.id, {
-        ...(giveUp && { status: "failed" as const }),
-        attempts: sqlIncrement(outcome.attempts),
-        lastError: errorText(outcome.error),
-      });
-      if (updated) result.failed += 1;
+      return;
     }
+    if (outcome.attempts > 0) {
+      console.error(
+        `digest: sending failed for digest ${digest.id}`,
+        outcome.error,
+      );
+    }
+    if (outcome.error instanceof QuotaExceededError) {
+      quotaError = outcome.error;
+    }
+    const giveUp =
+      lastTry && !(outcome.error instanceof SenderNotConfiguredError);
+    const updated = await updatePending(digest.id, {
+      ...(giveUp && { status: "failed" as const }),
+      attempts: sqlIncrement(outcome.attempts),
+      lastError: errorText(outcome.error),
+    });
+    if (updated) result.failed += 1;
+  }
+
+  // Each worker takes the next digest in line until none is left, so at
+  // most `concurrency` are under way and each digest is handled once.
+  // JavaScript runs one callback at a time, so `next++` needs no lock.
+  let next = 0;
+  async function worker(): Promise<void> {
+    while (next < pending.length) {
+      await handle(pending[next++]!);
+    }
+  }
+  await Promise.all(
+    Array.from({ length: Math.min(concurrency, pending.length) }, worker),
+  );
+
+  if (result.outOfTime > 0) {
+    // Counts only: never who, or what.
+    console.warn(
+      `digest: ran out of time; ${result.outOfTime} digest(s) ${
+        lastTry ? "marked failed" : "left for the retry job"
+      }`,
+    );
   }
   return result;
 }

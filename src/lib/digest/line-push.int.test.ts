@@ -5,14 +5,22 @@ import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { storedDigests } from "@/test/db/test-digests";
-import { createLinkedUser } from "@/test/db/test-line-links";
+import {
+  createLinkedUser,
+  type LinkedTestUser,
+} from "@/test/db/test-line-links";
 import { itemOf } from "@/test/db/test-reminders";
 import { createTestUser } from "@/test/db/test-users";
 import { fakeSleep } from "@/test/digest/fake-sender";
 import { mockApi } from "@/test/msw/server";
 
 import { createLineSender } from "./line-sender";
-import { MAX_SEND_ATTEMPTS, runDigest, runDigestRetry } from "./run";
+import {
+  MAX_SEND_ATTEMPTS,
+  runDigest,
+  runDigestRetry,
+  SEND_CONCURRENCY,
+} from "./run";
 
 const api = mockApi();
 const { sleep } = fakeSleep();
@@ -117,26 +125,32 @@ describe("the daily digest through LINE", () => {
         { status: 429 },
       ),
     );
-    const owners = [await createLinkedUser(), await createLinkedUser()];
-    for (const owner of owners) {
+    // More users than the run sends to at once.
+    const owners: LinkedTestUser[] = [];
+    for (let i = 0; i < SEND_CONCURRENCY + 2; i += 1) {
+      const owner = await createLinkedUser();
       await itemOf(owner, { title: "繳房租", nextDueDate: day });
+      owners.push(owner);
     }
-    const digestsOfBoth = async () =>
+    const digestsOfAll = async () =>
       (await Promise.all(owners.map(({ id }) => storedDigests(id)))).flat();
+    const statuses = async () =>
+      new Set((await digestsOfAll()).map(({ status }) => status));
 
     await runDigest({ now: new Date(`${day}T00:05:00Z`), sender, sleep });
 
-    // One push for both users: the second would get the same answer.
-    expect(pushes).toHaveLength(1);
-    expect((await digestsOfBoth()).map(({ status }) => status)).toEqual([
-      "pending",
-      "pending",
-    ]);
+    // Each push tried once; after the first answer no new push starts, so
+    // only those already under way went out.
+    const morning = pushes.length;
+    expect(morning).toBeGreaterThanOrEqual(1);
+    expect(morning).toBeLessThanOrEqual(SEND_CONCURRENCY);
+    expect(new Set(pushes.map(({ to }) => to)).size).toBe(morning);
+    expect(await statuses()).toEqual(new Set(["pending"]));
 
     await runDigestRetry({ now: new Date(`${day}T03:05:00Z`), sender, sleep });
 
-    expect(pushes).toHaveLength(2);
-    for (const digest of await digestsOfBoth()) {
+    expect(pushes.length - morning).toBeLessThanOrEqual(SEND_CONCURRENCY);
+    for (const digest of await digestsOfAll()) {
       expect(digest).toMatchObject({
         status: "failed",
         lastError: expect.stringContaining("monthly limit"),

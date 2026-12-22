@@ -7,16 +7,24 @@ import { describe, expect, it } from "vitest";
 import { db } from "@/db";
 import { digests, lineLinks, maintenanceItems, user } from "@/db/schema";
 import { addDays, computeStatus } from "@/lib/date";
-import { fakeSender, fakeSleep } from "@/test/digest/fake-sender";
-import { storedDigests } from "@/test/db/test-digests";
+import { hasFailedDigest } from "@/features/account/server/digest-alert";
+import { fakeClock, fakeSender, fakeSleep } from "@/test/digest/fake-sender";
+import { digestOf, storedDigests } from "@/test/db/test-digests";
 import { itemOf } from "@/test/db/test-reminders";
-import { createLinkedUser, lineLinkOf } from "@/test/db/test-line-links";
+import {
+  createLinkedUser,
+  lineLinkOf,
+  type LinkedTestUser,
+} from "@/test/db/test-line-links";
 import { createTestUser } from "@/test/db/test-users";
 
 import { digestFlexMessage } from "./flex";
 import {
   MAX_SEND_ATTEMPTS,
+  OUT_OF_TIME,
   RETRY_DELAYS_MS,
+  SEND_CONCURRENCY,
+  SEND_RESERVE_MS,
   recordDigests,
   runDigest,
   runDigestRetry,
@@ -294,7 +302,7 @@ describe("runDigest", () => {
       await recordDigests(DAY4);
 
       failFor(owner.lineUserId, { times: 2 });
-      await sendPendingDigests(DAY4, sender, sleep);
+      await sendPendingDigests(DAY4, sender, { sleep });
 
       expect(sentTo(owner.lineUserId)).toHaveLength(1);
       const [digest] = await storedDigests(owner.id);
@@ -317,7 +325,7 @@ describe("runDigest", () => {
       await recordDigests(DAY4);
 
       failFor(owner.lineUserId);
-      await sendPendingDigests(DAY4, sender, sleep);
+      await sendPendingDigests(DAY4, sender, { sleep });
 
       expect(attemptsTo(owner.lineUserId)).toHaveLength(MAX_SEND_ATTEMPTS);
       const [digest] = await storedDigests(owner.id);
@@ -335,7 +343,7 @@ describe("runDigest", () => {
       await recordDigests(DAY4);
 
       failFor(owner.lineUserId, { retryable: false });
-      await sendPendingDigests(DAY4, sender, sleep);
+      await sendPendingDigests(DAY4, sender, { sleep });
 
       expect(attemptsTo(owner.lineUserId)).toHaveLength(1);
       const [digest] = await storedDigests(owner.id);
@@ -360,7 +368,7 @@ describe("runDigest", () => {
             return { providerMessageId: "after-network-error" };
           },
         },
-        sleep,
+        { sleep },
       );
 
       const [digest] = await storedDigests(owner.id);
@@ -864,7 +872,7 @@ describe("runDigestRetry", () => {
     await recordDigests(day);
 
     await Promise.all([
-      sendPendingDigests(day, sender, sleep),
+      sendPendingDigests(day, sender, { sleep }),
       runDigestRetry({ now: retryTimeOf(day), sender, sleep }),
     ]);
 
@@ -906,5 +914,183 @@ describe("runDigestRetry", () => {
       providerMessageId: "other-run",
       lastError: null,
     });
+  });
+});
+
+describe("the run's time budget", () => {
+  // Every send attempt takes this long on the fake clock, like a LINE
+  // request that runs into its 10 s timeout.
+  const attemptTakes = (ms: number) => {
+    const { clock, advance } = fakeClock();
+    return { clock, ...fakeSender({ onAttempt: () => advance(ms) }) };
+  };
+
+  /** Three linked users, each with one pending digest of `day`, in order. */
+  async function threePendingDigests(day: string) {
+    const owners = [];
+    for (const title of ["繳房租", "繳電費", "繳水費"]) {
+      const owner = await createLinkedUser();
+      const item = await itemOf(owner, { title, nextDueDate: day });
+      await digestOf(owner, { digestDate: day, itemIds: [item.id] });
+      owners.push(owner);
+    }
+    return owners as [LinkedTestUser, LinkedTestUser, LinkedTestUser];
+  }
+
+  it("US-16-AC6 when the morning run is running out of time, the digests it has not reached are sent by the 11:00 retry, and none twice", async () => {
+    const day = "2028-03-01";
+    const { sleep } = fakeSleep();
+    const { clock, sender, sentTo, attemptsTo } = attemptTakes(50_000);
+    const [first, second, third] = await threePendingDigests(day);
+
+    // One at a time, a send may start until 60 s before the deadline: at
+    // 0 s and 50 s, not at 100 s.
+    const morning = await runDigest({
+      now: morningOf(day),
+      sender,
+      sleep,
+      clock,
+      deadline: 120_000,
+      concurrency: 1,
+    });
+
+    expect(morning).toMatchObject({ sent: 2, outOfTime: 1 });
+    expect(sentTo(first.lineUserId)).toHaveLength(1);
+    expect(sentTo(second.lineUserId)).toHaveLength(1);
+    expect(attemptsTo(third.lineUserId)).toEqual([]);
+    const [waiting] = await storedDigests(third.id);
+    expect(waiting).toMatchObject({ status: "pending", attempts: 0 });
+
+    const retry = await runDigestRetry({
+      now: retryTimeOf(day),
+      sender,
+      sleep,
+    });
+
+    expect(retry).toMatchObject({ sent: 1, outOfTime: 0 });
+    expect(sentTo(first.lineUserId)).toHaveLength(1);
+    expect(sentTo(second.lineUserId)).toHaveLength(1);
+    expect(sentTo(third.lineUserId).map(({ retryKey }) => retryKey)).toEqual([
+      waiting!.retryKey,
+    ]);
+    const [sent] = await storedDigests(third.id);
+    expect(sent!.status).toBe("accepted");
+  });
+
+  it("US-16-AC7 when the retry run is running out of time too, the digests it has not reached are marked failed and the notice shows", async () => {
+    const day = "2028-04-01";
+    const { sleep } = fakeSleep();
+    const { clock, sender, attemptsTo, failFor } = attemptTakes(10_000);
+    const owners = await threePendingDigests(day);
+    for (const { lineUserId } of owners) failFor(lineUserId);
+    const [first, second, third] = owners;
+
+    // LINE times out: each digest takes 3 attempts, 30 s. Sends start at
+    // 0 s and 30 s; at 60 s only 40 s are left.
+    const result = await runDigestRetry({
+      now: retryTimeOf(day),
+      sender,
+      sleep,
+      clock,
+      deadline: 100_000,
+      concurrency: 1,
+    });
+
+    expect(result).toMatchObject({ failed: 2, outOfTime: 1 });
+    for (const owner of [first, second]) {
+      expect(attemptsTo(owner.lineUserId)).toHaveLength(MAX_SEND_ATTEMPTS);
+      const [digest] = await storedDigests(owner.id);
+      expect(digest).toMatchObject({
+        status: "failed",
+        attempts: MAX_SEND_ATTEMPTS,
+      });
+    }
+    expect(attemptsTo(third.lineUserId)).toEqual([]);
+    const [notReached] = await storedDigests(third.id);
+    expect(notReached).toMatchObject({
+      status: "failed",
+      attempts: 0,
+      lastError: OUT_OF_TIME,
+    });
+    expect(await hasFailedDigest(third.id, day)).toBe(true);
+  });
+
+  it("still marks skipped, not failed, a digest it has no time for when there is nothing to send", async () => {
+    const day = "2028-05-01";
+    const { sleep } = fakeSleep();
+    const { clock, sender, attemptsTo } = attemptTakes(0);
+    const [paused, waiting] = await threePendingDigests(day);
+    await db
+      .update(user)
+      .set({ digestPaused: true })
+      .where(eq(user.id, paused.id));
+
+    await runDigestRetry({
+      now: retryTimeOf(day),
+      sender,
+      sleep,
+      clock,
+      deadline: 0,
+    });
+
+    expect(attemptsTo(paused.lineUserId)).toEqual([]);
+    expect(attemptsTo(waiting.lineUserId)).toEqual([]);
+    expect((await storedDigests(paused.id))[0]!.status).toBe("skipped");
+    expect((await storedDigests(waiting.id))[0]!.status).toBe("failed");
+  });
+
+  it("leaves a digest it has no time for pending in the morning run, without counting an attempt", async () => {
+    const day = "2028-06-01";
+    const { clock, sender, attemptsTo } = attemptTakes(0);
+    const [owner] = await threePendingDigests(day);
+
+    const result = await runDigest({
+      now: morningOf(day),
+      sender,
+      clock,
+      deadline: SEND_RESERVE_MS - 1,
+    });
+
+    expect(result).toMatchObject({ sent: 0, failed: 0, outOfTime: 3 });
+    expect(attemptsTo(owner.lineUserId)).toEqual([]);
+    expect((await storedDigests(owner.id))[0]).toMatchObject({
+      status: "pending",
+      attempts: 0,
+      lastError: null,
+    });
+  });
+});
+
+describe("sending at once", () => {
+  it("sends up to SEND_CONCURRENCY digests at the same time, each once", async () => {
+    const day = "2028-07-01";
+    const owners: LinkedTestUser[] = [];
+    for (let i = 0; i < SEND_CONCURRENCY * 2; i += 1) {
+      const owner = await createLinkedUser();
+      const item = await itemOf(owner, { title: "繳房租", nextDueDate: day });
+      await digestOf(owner, { digestDate: day, itemIds: [item.id] });
+      owners.push(owner);
+    }
+    const mine = new Set(owners.map(({ lineUserId }) => lineUserId));
+    const sentTo: string[] = [];
+    let underWay = 0;
+    let mostAtOnce = 0;
+
+    const result = await sendPendingDigests(day, {
+      async send(message) {
+        if (!mine.has(message.to)) return { providerMessageId: null };
+        underWay += 1;
+        mostAtOnce = Math.max(mostAtOnce, underWay);
+        // Long enough for every worker to start its own send meanwhile.
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        underWay -= 1;
+        sentTo.push(message.to);
+        return { providerMessageId: null };
+      },
+    });
+
+    expect(mostAtOnce).toBe(SEND_CONCURRENCY);
+    expect(result.sent).toBe(owners.length);
+    expect(sentTo.toSorted()).toEqual([...mine].toSorted());
   });
 });
