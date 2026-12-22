@@ -14,7 +14,7 @@ export function SiteFooter() {
         aria-label="頁尾"
         className="mx-auto w-full max-w-3xl px-4 py-4 md:px-6"
       >
-        <ul className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground">
+        <ul className="flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm text-muted-foreground">
           {LINKS.map(({ href, label }) => (
             <li key={href}>
               <Link
