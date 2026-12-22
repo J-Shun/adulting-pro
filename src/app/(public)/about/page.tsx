@@ -8,11 +8,11 @@ import {
   Trash2Icon,
 } from "lucide-react";
 import type { Metadata } from "next";
-import type { ReactNode } from "react";
 
 import { SiteHeader } from "@/components/app-shell/site-header";
 
 import { IconItem, Section } from "./parts";
+import { StoredData } from "./stored-data";
 
 export const metadata: Metadata = {
   title: "產品用途與資料使用原則",
@@ -96,41 +96,7 @@ export default function AboutPage() {
         </Section>
 
         <Section title="我們保存哪些資料">
-          <dl className="flex flex-col gap-4">
-            <Fact name="Google 帳號資料">
-              名稱、Email、Google
-              帳號識別碼和大頭照網址。前三項用來辨識你的帳號；大頭照目前沒有用到。
-            </Fact>
-            <Fact name="Google 登入憑證">
-              登入時由 Google
-              提供，只用來確認你的身分，登入完成後就丟棄，不保存。它只能讀取上面的基本資料，不能讀取你的信件、聯絡人或行事曆。
-            </Fact>
-            <Fact name="LINE 連結">
-              你在設定頁連結 LINE 時，只保存 LINE
-              使用者識別碼、連結時間，以及你是否為官方帳號的好友（依 LINE
-              通知的加入好友或封鎖更新）。不保存 LINE 的暱稱、大頭照或
-              Email。解除連結就刪除這筆資料。
-            </Fact>
-            <Fact name="LINE 連結憑證">
-              連結時由 LINE 提供，只用來確認是哪個 LINE
-              帳號，確認後就丟棄，不保存。
-            </Fact>
-            <Fact name="登入紀錄">
-              登入時間、IP 位址和瀏覽器資訊。IP 位址和瀏覽器資訊目前沒有用到。
-            </Fact>
-            <Fact name="你建立的內容">
-              提醒的名稱、分類、日期、週期、提前天數、是否列入每日摘要、備註和完成紀錄，以及你的通知設定（暫停每日摘要）。一次建立多個提醒時，另外留一筆不含內容的紀錄，避免重複建立。Starter
-              Pack 的回答不會保存，只用來挑出建議的提醒。
-            </Fact>
-            <Fact name="摘要紀錄">
-              每則摘要的日期、推送狀態、嘗試次數、LINE
-              的訊息識別碼、避免重複推送的隨機代碼和錯誤訊息，以及摘要列了哪些提醒的哪個提醒時間點，用來避免重複推送。推送前，如果裡面的提醒都已經完成或處理掉，或你暫停了每日摘要、解除連結或封鎖官方帳號，就不推送，狀態記為「未推送」；11
-              點重試後仍送不出去，記為「沒有送出」。
-            </Fact>
-            <Fact name="歡迎視窗的顯示時間">
-              第一次登入時歡迎視窗出現的時間，只用來讓它不再出現。
-            </Fact>
-          </dl>
+          <StoredData />
         </Section>
 
         <Section title="資料放在哪裡">
@@ -187,14 +153,5 @@ export default function AboutPage() {
         </Section>
       </main>
     </>
-  );
-}
-
-function Fact({ name, children }: { name: string; children: ReactNode }) {
-  return (
-    <div>
-      <dt className="font-medium">{name}</dt>
-      <dd className="text-muted-foreground">{children}</dd>
-    </div>
   );
 }

@@ -1,5 +1,5 @@
 // Building blocks of the about page.
-import type { LucideIcon } from "lucide-react";
+import { ChevronDownIcon, type LucideIcon } from "lucide-react";
 import { useId, type ReactNode } from "react";
 
 export function Section({
@@ -35,5 +35,32 @@ export function IconItem({
       </span>
       <div className="min-w-0">{children}</div>
     </li>
+  );
+}
+
+/**
+ * Details most readers can skip, closed at first. Never put a warning in
+ * here (US-21-AC6): what cannot be undone has to be read without a click.
+ */
+export function MoreDetails({
+  summary,
+  children,
+}: {
+  summary: string;
+  children: ReactNode;
+}) {
+  return (
+    <details className="group rounded-xl border bg-card">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-4 py-3 font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+        {summary}
+        <ChevronDownIcon
+          aria-hidden
+          className="size-5 shrink-0 text-muted-foreground group-open:rotate-180"
+        />
+      </summary>
+      <div className="flex flex-col gap-3 px-4 pb-4 text-muted-foreground">
+        {children}
+      </div>
+    </details>
   );
 }

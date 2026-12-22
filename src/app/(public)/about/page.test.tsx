@@ -57,6 +57,24 @@ describe("the about page", () => {
     }
   });
 
+  it("says for each kind of data what it is for and when it is deleted", () => {
+    render(<AboutPage />);
+
+    const table = screen.getByRole("table", { name: "保存的資料" });
+    const [header, ...rows] = within(table).getAllByRole("row");
+    expect(
+      within(header!)
+        .getAllByRole("columnheader")
+        .map((cell) => cell.textContent),
+    ).toEqual(["資料", "保存什麼", "用來做什麼", "何時刪除"]);
+    expect(rows).toHaveLength(8);
+    for (const row of rows) {
+      const cells = within(row).getAllByRole("cell");
+      expect(cells).toHaveLength(3);
+      expect(cells[2]).toHaveTextContent("刪除");
+    }
+  });
+
   it("US-21-AC4 says everything the welcome dialog says", () => {
     const { container } = render(<AboutPage />);
 
@@ -89,8 +107,10 @@ describe("the about page", () => {
     const stored = screen.getByRole("region", { name: "我們保存哪些資料" });
     expect(stored).toHaveTextContent("摘要紀錄");
     expect(stored).toHaveTextContent(
-      "每則摘要的日期、推送狀態、嘗試次數、LINE 的訊息識別碼、避免重複推送的隨機代碼和錯誤訊息",
+      "嘗試次數、LINE 的訊息識別碼、避免重複推送的隨機代碼、錯誤訊息",
     );
+    const row = within(stored).getByRole("row", { name: /^摘要紀錄/ });
+    expect(row).toHaveTextContent("每則摘要的日期、推送狀態");
     expect(stored).toHaveTextContent("狀態記為「未推送」");
     expect(stored).toHaveTextContent("記為「沒有送出」");
   });
@@ -115,9 +135,10 @@ describe("the about page", () => {
     render(<AboutPage />);
 
     const stored = screen.getByRole("region", { name: "我們保存哪些資料" });
-    const link = within(stored).getByText("LINE 連結").closest("div");
-    expect(link).toHaveTextContent("不保存 LINE 的暱稱、大頭照或 Email");
-    expect(link).toHaveTextContent("解除連結就刪除這筆資料");
+    expect(stored).toHaveTextContent("不保存 LINE 的暱稱、大頭照或 Email");
+    expect(
+      within(stored).getByRole("row", { name: /^LINE 連結/ }),
+    ).toHaveTextContent("解除連結或刪除帳號時");
     const tokens = within(stored).getByText("LINE 連結憑證").closest("div");
     expect(tokens).toHaveTextContent("確認後就丟棄，不保存");
 
