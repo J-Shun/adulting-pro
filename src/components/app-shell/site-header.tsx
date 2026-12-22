@@ -18,21 +18,6 @@ export function SiteHeader() {
 }
 
 /**
- * The header of pages that must be the same for everyone, signed in or not:
- * the handbooks, built once as static HTML. It reads no cookie, so one link
- * serves both; a visitor following it lands on /auth.
- */
-export function StaticSiteHeader() {
-  return (
-    <HeaderFrame>
-      <Button asChild variant="outline">
-        <Link href="/dashboard">我的提醒</Link>
-      </Button>
-    </HeaderFrame>
-  );
-}
-
-/**
  * The header of the home page. Only visitors see that page (proxy sends
  * anyone with a session cookie to /dashboard), so "登入" needs no cookie
  * check and the page stays static.

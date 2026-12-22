@@ -14,7 +14,7 @@ const expected = {
   "strict-transport-security": "max-age=63072000",
 };
 
-for (const path of ["/emergency", "/auth", "/api/me/digest-alert"]) {
+for (const path of ["/", "/auth", "/api/me/digest-alert"]) {
   test(`${path} sends the security headers`, async ({ request }) => {
     const response = await request.get(path, { maxRedirects: 0 });
 

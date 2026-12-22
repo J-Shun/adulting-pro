@@ -16,27 +16,10 @@ import {
 import { expect, test } from "./support/test";
 
 test("public pages", async ({ page, expectNoA11yIssues }) => {
-  for (const path of ["/", "/auth", "/about", "/emergency"]) {
+  for (const path of ["/", "/auth", "/about"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expectNoA11yIssues(path);
-  }
-
-  await page.goto("/emergency");
-  const cards = page
-    .getByRole("main")
-    .getByRole("heading", { level: 2 })
-    .getByRole("link");
-  // A card under the pointer gets a background.
-  await cards.first().hover();
-  await expectNoA11yIssues("/emergency, card hovered");
-
-  for (const href of await cards.evaluateAll((links) =>
-    links.map((link) => link.getAttribute("href")!),
-  )) {
-    await page.goto(href);
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    await expectNoA11yIssues(href);
   }
 });
 

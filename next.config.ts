@@ -4,8 +4,8 @@ import type { NextConfig } from "next";
 // e2e/security-headers.spec.ts).
 //
 // The CSP is deliberately short. A nonce-based script policy would make
-// every page render per request, and the handbooks must stay static
-// (ensureStatic); React escapes text and the app renders no user HTML.
+// every page render per request, and the home page is static; React
+// escapes text and the app renders no user HTML.
 // What it does: no framing (clickjacking on "delete account"), no plugins,
 // and no <base> tag rewriting where relative URLs point.
 //
@@ -19,7 +19,7 @@ const securityHeaders = [
   // For browsers that predate frame-ancestors.
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
-  // Links to official sites (handbook sources) send only our origin.
+  // Links to other sites send only our origin.
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   {
     key: "Permissions-Policy",
@@ -40,12 +40,6 @@ const nextConfig: NextConfig = {
       "*.css": {
         loaders: ["@tailwindcss/turbopack"],
         as: "*.css",
-      },
-      // Handbooks: import.meta.glob("…/*.md", { query: "?raw" }) gives the
-      // text of each file. Vite (the tests) handles "?raw" by itself.
-      "*.md": {
-        condition: { query: "?raw" },
-        type: "raw",
       },
     },
   },
