@@ -337,8 +337,7 @@ async function recordUserDigest(
  *
  * Once the monthly quota is used up, no more sends start, as the answer
  * would be the same: those digests count as failed with 0 attempts. Sends
- * already under way then (at most `concurrency - 1`) finish on their own;
- * LINE does not count a refused push against the quota.
+ * already under way then (at most `concurrency - 1`) finish on their own.
  */
 export async function sendPendingDigests(
   today: CalendarDay,
