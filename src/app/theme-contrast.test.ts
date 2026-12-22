@@ -73,6 +73,7 @@ describe("theme contrast", () => {
     ["card-foreground", "card"],
     ["popover-foreground", "popover"],
     ["primary-foreground", "primary"],
+    ["primary-foreground", "primary-hover"],
     ["secondary-foreground", "secondary"],
     ["accent-foreground", "accent"],
     ["muted-foreground", "background"],
