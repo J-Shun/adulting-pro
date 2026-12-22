@@ -1,5 +1,9 @@
 // Building blocks of the about page.
-import { ChevronDownIcon, type LucideIcon } from "lucide-react";
+import {
+  ChevronDownIcon,
+  TriangleAlertIcon,
+  type LucideIcon,
+} from "lucide-react";
 import { useId, type ReactNode } from "react";
 
 export function Section({
@@ -62,5 +66,41 @@ export function MoreDetails({
         {children}
       </div>
     </details>
+  );
+}
+
+/** Numbered steps joined by a line. */
+export function Steps({
+  steps,
+}: {
+  steps: readonly { title: string; text: string }[];
+}) {
+  return (
+    <ol className="flex flex-col">
+      {steps.map(({ title, text }, index) => (
+        <li key={title} className="group flex gap-3">
+          <div aria-hidden className="flex flex-col items-center">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent font-heading text-accent-foreground">
+              {index + 1}
+            </span>
+            <span className="w-0.5 flex-1 bg-border group-last:hidden" />
+          </div>
+          <div className="min-w-0 pb-6 group-last:pb-0">
+            <p className="pt-0.5 font-semibold">{title}</p>
+            <p className="text-muted-foreground">{text}</p>
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** Something that cannot be undone: always in view, never in MoreDetails. */
+export function Warning({ children }: { children: ReactNode }) {
+  return (
+    <p className="flex gap-3 rounded-xl bg-status-overdue-surface px-4 py-3 text-status-overdue">
+      <TriangleAlertIcon aria-hidden className="mt-1 size-5 shrink-0" />
+      <span className="min-w-0">{children}</span>
+    </p>
   );
 }

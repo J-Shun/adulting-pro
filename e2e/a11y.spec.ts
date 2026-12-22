@@ -21,6 +21,13 @@ test("public pages", async ({ page, expectNoA11yIssues }) => {
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expectNoA11yIssues(path);
   }
+
+  // Still on /about: the details that are closed at first.
+  for (const summary of await page.locator("summary").all()) {
+    await summary.click();
+  }
+  await expect(page.locator("details:not([open])")).toHaveCount(0);
+  await expectNoA11yIssues("/about, details open");
 });
 
 test("first sign-in: welcome dialog and Starter Pack", async ({

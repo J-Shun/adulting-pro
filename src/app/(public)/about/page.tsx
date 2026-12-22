@@ -1,7 +1,9 @@
 import {
   BellIcon,
   ChartNoAxesColumnIcon,
+  DatabaseIcon,
   KeyRoundIcon,
+  LaptopIcon,
   MailXIcon,
   MessageCircleIcon,
   StethoscopeIcon,
@@ -11,7 +13,8 @@ import type { Metadata } from "next";
 
 import { SiteHeader } from "@/components/app-shell/site-header";
 
-import { IconItem, Section } from "./parts";
+import { DigestExample } from "./digest-example";
+import { IconItem, MoreDetails, Section, Steps, Warning } from "./parts";
 import { StoredData } from "./stored-data";
 
 export const metadata: Metadata = {
@@ -39,6 +42,51 @@ const HIGHLIGHTS = [
     title: "隨時可以刪除帳號",
     icon: Trash2Icon,
     text: "你的提醒、完成紀錄和 LINE 連結會一起刪除，無法復原。",
+  },
+] as const;
+
+const DELIVERY_STEPS = [
+  {
+    title: "早上 8 點到 9 點：推送",
+    text: "以台灣時間為準，把當天該處理的事整理成一則訊息。",
+  },
+  {
+    title: "11 點到 12 點：沒送成功就再試",
+    text: "早上送不出去時，會在 11 點到 12 點之間再試一次。",
+  },
+  {
+    title: "仍然失敗：改在網站上提示",
+    text: "不再補送，改在你登入後於網站上方顯示提示，請直接在網站上查看需處理的項目。",
+  },
+] as const;
+
+const LINK_STEPS = [
+  {
+    title: "在設定頁按「連結 LINE」",
+    text: "會前往 LINE 的同意畫面。",
+  },
+  {
+    title: "在 LINE 按同意",
+    text: "LINE 只提供你的使用者識別碼，不提供暱稱、大頭照或 Email。",
+  },
+  {
+    title: "加入官方帳號為好友",
+    text: "第一次同意後的畫面會邀請你加入。沒有加入或封鎖官方帳號時，就收不到每日摘要。",
+  },
+] as const;
+
+const DELETION_STEPS = [
+  {
+    title: "在設定頁按「刪除帳號」並確認",
+    text: "確認視窗會列出要刪除的資料。",
+  },
+  {
+    title: "5 分鐘內重新以 Google 登入同一個帳號",
+    text: "超過 5 分鐘或沒有完成登入，帳號就不會刪除。",
+  },
+  {
+    title: "完成",
+    text: "資料刪除後會回到首頁。",
   },
 ] as const;
 
@@ -100,56 +148,65 @@ export default function AboutPage() {
         </Section>
 
         <Section title="資料放在哪裡">
-          <p>
-            你的資料存放在伺服器的資料庫。在你的裝置上，提醒等個人資料只在網頁開著時暫存在瀏覽器的記憶體，關掉分頁就會消失。
-          </p>
-          <p>裝置上會留下登入用的 cookie，登出時會一併清除。</p>
+          <ul className="flex flex-col gap-4">
+            <IconItem icon={DatabaseIcon}>
+              <strong className="block font-semibold">伺服器</strong>
+              你的資料存放在伺服器的資料庫。
+            </IconItem>
+            <IconItem icon={LaptopIcon}>
+              <strong className="block font-semibold">你的裝置</strong>
+              提醒等個人資料只在網頁開著時暫存在瀏覽器的記憶體，關掉分頁就會消失。裝置上會留下登入用的
+              cookie，登出時會一併清除。
+            </IconItem>
+          </ul>
         </Section>
 
         <Section title="怎麼推送給你">
           <p>
             摘要由我們的 LINE 官方帳號推送到你連結的 LINE，不寄
-            Email。每天最多一則，在台灣時間早上 8 點到 9
-            點之間送出；當天沒有需要提醒的事就不推送。訊息裡只有提醒的名稱、到期日、狀態和回到網站的連結，不含備註；通知只顯示件數與日期，不顯示提醒的名稱。
+            Email。每天最多一則，當天沒有需要提醒的事就不推送。
           </p>
-          <p>
-            送不出去時，會在台灣時間 11 點到 12
-            點之間再試一次；仍然失敗就不再補送，改在你登入後於網站上方顯示提示，請直接在網站上查看需處理的項目。
-          </p>
-          <p>
-            你可以在編輯提醒時取消「列入每日摘要」，也可以在設定頁打開「暫停每日摘要」，暫停期間不會推送任何摘要；站內的提醒狀態照常顯示。
-          </p>
-          <p>
+          <div className="grid items-start gap-8 md:grid-cols-[minmax(0,1fr)_20rem]">
+            <div className="flex flex-col gap-6">
+              <Steps steps={DELIVERY_STEPS} />
+              <p>
+                訊息裡只有提醒的名稱、到期日、狀態和回到網站的連結，不含備註；通知只顯示件數與日期，不顯示提醒的名稱。
+              </p>
+            </div>
+            <DigestExample />
+          </div>
+          <Warning>
             送出的訊息會留在你的 LINE 聊天紀錄（含 LINE
-            的聊天備份），本站無法收回或刪除，刪除帳號後也會留著；訊息內容由
-            LINE（LY Corporation）處理，包括提醒的名稱與到期日。
-          </p>
+            的聊天備份），本站無法收回或刪除，刪除帳號後也會留著。
+          </Warning>
+          <MoreDetails summary="怎麼停止推送，以及 LINE 會處理哪些內容">
+            <p>
+              你可以在編輯提醒時取消「列入每日摘要」，也可以在設定頁打開「暫停每日摘要」，暫停期間不會推送任何摘要；站內的提醒狀態照常顯示。
+            </p>
+            <p>
+              訊息內容由 LINE（LY Corporation）處理，包括提醒的名稱與到期日。
+            </p>
+          </MoreDetails>
         </Section>
 
         <Section title="連結 LINE">
-          <p>
-            LINE 只用來接收每日摘要，不能用來登入。在設定頁按「連結 LINE」，在
-            LINE 同意後就完成連結；LINE
-            只提供你的使用者識別碼，不提供暱稱、大頭照或 Email。
-          </p>
-          <p>
-            第一次同意後的畫面會邀請你加入官方帳號為好友。沒有加入或封鎖官方帳號時，就收不到每日摘要。
-          </p>
+          <p>LINE 只用來接收每日摘要，不能用來登入。</p>
+          <Steps steps={LINK_STEPS} />
           <p>你可以隨時在設定頁解除連結，也可以在 LINE 封鎖官方帳號。</p>
         </Section>
 
         <Section title="如何刪除帳號">
-          <p>
-            在設定頁按「刪除帳號」並確認後，在 5 分鐘內重新以 Google
-            登入同一個帳號，就會刪除你的帳號、所有提醒、完成紀錄、每日摘要與寄送紀錄、LINE
-            連結，以及登入資料，無法復原。超過 5
-            分鐘或沒有完成登入，帳號就不會刪除。
-          </p>
-          <p>
-            已送到 LINE
-            的摘要不會因此消失。刪除帳號也不會讓你退出官方帳號好友，你可以自行在
-            LINE 封鎖或刪除。
-          </p>
+          <Steps steps={DELETION_STEPS} />
+          <Warning>刪除後無法復原。已送到 LINE 的摘要不會因此消失。</Warning>
+          <MoreDetails summary="會刪除哪些資料，以及 LINE 好友怎麼處理">
+            <p>
+              會刪除你的帳號、所有提醒、完成紀錄、每日摘要與寄送紀錄、LINE
+              連結，以及登入資料。
+            </p>
+            <p>
+              刪除帳號不會讓你退出官方帳號好友，你可以自行在 LINE 封鎖或刪除。
+            </p>
+          </MoreDetails>
         </Section>
       </main>
     </>

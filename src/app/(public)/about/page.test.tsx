@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { WELCOME_SUMMARY } from "@/features/account/welcome";
 import { expectNoSeriousA11yIssues } from "@/test/axe";
+import { digestFlexMessage } from "@/lib/digest/flex";
 import { config } from "@/proxy";
 
 import AboutPage from "./page";
@@ -156,6 +157,69 @@ describe("the about page", () => {
     );
     const deletion = screen.getByRole("region", { name: "如何刪除帳號" });
     expect(deletion).toHaveTextContent("已送到 LINE 的摘要不會因此消失");
+  });
+
+  it("US-21-AC6 shows what cannot be undone without opening any details", () => {
+    const { container } = render(<AboutPage />);
+
+    const details = container.querySelectorAll("details");
+    expect(details.length).toBeGreaterThan(0);
+    for (const element of details) {
+      expect(element).not.toHaveAttribute("open");
+      element.remove();
+    }
+    expect(container).toHaveTextContent(
+      "本站無法收回或刪除，刪除帳號後也會留著",
+    );
+    expect(container).toHaveTextContent("刪除後無法復原");
+  });
+
+  it("draws the LINE message as the real one looks", () => {
+    render(<AboutPage />);
+
+    const message = digestFlexMessage(
+      {
+        to: "U0",
+        digestDate: "2026-12-15",
+        today: [
+          {
+            itemId: "1",
+            title: "房租繳納",
+            dueDate: "2026-12-15",
+            status: { status: "due_soon", daysLeft: 0 },
+            node: "due",
+          },
+          {
+            itemId: "2",
+            title: "洗牙",
+            dueDate: "2026-12-29",
+            status: { status: "due_soon", daysLeft: 14 },
+            node: "lead",
+          },
+        ],
+        upcoming: [
+          {
+            itemId: "3",
+            title: "冷氣濾網清潔",
+            dueDate: "2026-12-17",
+            status: { status: "normal", daysLeft: 2 },
+          },
+        ],
+      },
+      "https://example.test",
+    );
+    expect(screen.getByTestId("notification").textContent).toBe(
+      message.altText,
+    );
+    // Every text of the real card, in order.
+    const texts: string[] = [];
+    JSON.stringify(message.contents, (key, value: unknown) => {
+      if ((key === "text" || key === "label") && typeof value === "string") {
+        texts.push(value);
+      }
+      return value;
+    });
+    expect(screen.getByTestId("card").textContent).toBe(texts.join(""));
   });
 
   it("describes account deletion as it works", () => {
