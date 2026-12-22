@@ -1,4 +1,5 @@
 import { ChevronRightIcon, BellIcon, BellOffIcon } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import type { CalendarDay } from "@/lib/date";
@@ -37,6 +38,12 @@ export function ReminderRow({
   const digestText = item.digestEnabled
     ? "列入每日摘要：開"
     : "列入每日摘要：關";
+  const digestIcon = (
+    <span title={digestText}>
+      <DigestIcon aria-hidden className="size-4" />
+      <span className="sr-only">{digestText}</span>
+    </span>
+  );
 
   return (
     <li
@@ -82,14 +89,18 @@ export function ReminderRow({
                 {distanceText(item.status)}
               </span>
             )}
-            <span>{scheduleSummary(item)}</span>
-            {item.category !== null && (
-              <span className="wrap-anywhere">{item.category}</span>
+            {item.category === null ? (
+              <WithDigestIcon icon={digestIcon}>
+                {scheduleSummary(item)}
+              </WithDigestIcon>
+            ) : (
+              <>
+                <span>{scheduleSummary(item)}</span>
+                <WithDigestIcon icon={digestIcon}>
+                  <span className="wrap-anywhere">{item.category}</span>
+                </WithDigestIcon>
+              </>
             )}
-            <span title={digestText}>
-              <DigestIcon aria-hidden className="size-4" />
-              <span className="sr-only">{digestText}</span>
-            </span>
           </div>
           <div className="ml-auto flex items-center gap-2">
             {item.lifecycle === "active" && (
@@ -107,5 +118,25 @@ export function ReminderRow({
         </div>
       </div>
     </li>
+  );
+}
+
+/**
+ * The last item of the details line with the digest icon after it, kept
+ * together: on a narrow screen the icon wraps with its neighbour instead of
+ * ending up alone on a line.
+ */
+function WithDigestIcon({
+  icon,
+  children,
+}: {
+  icon: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <span className="inline-flex min-w-0 items-center gap-x-4">
+      {children}
+      {icon}
+    </span>
   );
 }
