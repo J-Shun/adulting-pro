@@ -47,7 +47,21 @@ describe("proxy", () => {
     expect(doesMatch(path)).toBe(true);
   });
 
-  it.each(["/", "/auth", "/about", "/emergency", "/api/auth/get-session"])(
+  it("US-01-AC7 sends someone signed in from the home page to /dashboard", () => {
+    expect(doesMatch("/")).toBe(true);
+
+    const response = proxy(request("/", SESSION_COOKIE));
+
+    expect(getRedirectUrl(response)).toBe(`${BASE}/dashboard`);
+  });
+
+  it("shows the home page to a visitor", () => {
+    const response = proxy(request("/"));
+
+    expect(getRedirectUrl(response)).toBeNull();
+  });
+
+  it.each(["/auth", "/about", "/emergency", "/api/auth/get-session"])(
     "does not run on the public path %s",
     (path) => {
       expect(doesMatch(path)).toBe(false);

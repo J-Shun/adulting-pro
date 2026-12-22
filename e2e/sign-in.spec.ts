@@ -34,3 +34,23 @@ test("a new user signs in, skips the welcome dialog and never sees it again", as
   await expect(page.getByText("還沒有任何提醒")).toBeVisible();
   await expect(welcome).toBeHidden();
 });
+
+// Flow 1 from the home page (US-01-AC6, AC7): a visitor signs in right
+// there, and from then on the home page leads straight to the reminders.
+test("a visitor signs in from the home page, which then opens the dashboard", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { level: 1, name: "超越初級大人" }),
+  ).toBeVisible();
+
+  await page
+    .getByRole("main")
+    .getByRole("button", { name: "使用 Google 登入" })
+    .click();
+  await expect(page).toHaveURL("/dashboard");
+
+  await page.goto("/");
+  await expect(page).toHaveURL("/dashboard");
+});

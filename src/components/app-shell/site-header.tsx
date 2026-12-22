@@ -32,6 +32,21 @@ export function StaticSiteHeader() {
   );
 }
 
+/**
+ * The header of the home page. Only visitors see that page (proxy sends
+ * anyone with a session cookie to /dashboard), so "登入" needs no cookie
+ * check and the page stays static.
+ */
+export function VisitorSiteHeader() {
+  return (
+    <HeaderFrame>
+      <Button asChild variant="outline">
+        <Link href="/auth">登入</Link>
+      </Button>
+    </HeaderFrame>
+  );
+}
+
 function HeaderFrame({ children }: { children: ReactNode }) {
   return (
     <header className="border-b">
