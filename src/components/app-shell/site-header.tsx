@@ -18,21 +18,15 @@ export function SiteHeader() {
 }
 
 /**
- * The header of the home page. Only visitors see that page (proxy sends
- * anyone with a session cookie to /dashboard), so "登入" needs no cookie
- * check and the page stays static.
+ * The header of the home page: the name alone. Only visitors see that page
+ * (proxy sends anyone with a session cookie to /dashboard), and its sign-in
+ * button is right below, so a link to /auth would only be a detour.
  */
-export function VisitorSiteHeader() {
-  return (
-    <HeaderFrame>
-      <Button asChild variant="outline">
-        <Link href="/auth">登入</Link>
-      </Button>
-    </HeaderFrame>
-  );
+export function HomeSiteHeader() {
+  return <HeaderFrame />;
 }
 
-function HeaderFrame({ children }: { children: ReactNode }) {
+function HeaderFrame({ children }: { children?: ReactNode }) {
   return (
     <header className="border-b">
       <div className="mx-auto flex h-14 w-full max-w-3xl items-center justify-between gap-4 px-4 md:px-6">

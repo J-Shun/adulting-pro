@@ -31,15 +31,13 @@ describe("the home page", () => {
     expect(screen.queryByText(/開發中/)).toBeNull();
   });
 
-  it("has the visitor header with a sign-in link", () => {
+  it("signs in right here: nothing leads to the sign-in page", () => {
     render(<Home />);
 
-    const header = screen.getByRole("banner");
-    expect(header).toContainElement(screen.getByRole("link", { name: "登入" }));
-    expect(screen.getByRole("link", { name: "登入" })).toHaveAttribute(
-      "href",
-      "/auth",
-    );
+    expect(screen.getByRole("banner")).toHaveTextContent("超越初級大人");
+    for (const link of screen.getAllByRole("link")) {
+      expect(link).not.toHaveAttribute("href", "/auth");
+    }
   });
 
   it("passes axe", async () => {
